@@ -30,8 +30,8 @@ ensure_ansible_path() {
 }
 
 ansible_debug_variable() {
-  local ANSIBLE_INVENTORY_HOST=${1:-"control01"};
-  local ANSIBLE_VARIABLE_NAME=${2:-"group_names"};
+  local ANSIBLE_INVENTORY_HOST="${1:-control01}";
+  local ANSIBLE_VARIABLE_NAME="${2:-group_names}";
 
   local RUN_ANSIBLE_COMMAND_ARRAY=();
   RUN_ANSIBLE_COMMAND_ARRAY+=("ansible");

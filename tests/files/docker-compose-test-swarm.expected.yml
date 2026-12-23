@@ -1,0 +1,984 @@
+#
+# Ansible managed
+#
+networks:
+  net:
+    attachable: true
+    ipam:
+      config:
+        - subnet: 192.168.10.0/24
+  socket_proxy:
+    attachable: true
+    ipam:
+      config:
+        - subnet: 192.168.11.0/24
+    name: socket_proxy
+  traefik_public:
+    external: true
+
+secrets:
+  ansible_ssh_password:
+    external: true
+  ansible_ssh_private_key:
+    external: true
+  ansible_ssh_username:
+    external: true
+  ansible_vault_password:
+    external: true
+  bitbucket_cloud_oauth_password:
+    external: true
+  bitbucket_cloud_oauth_username:
+    external: true
+  bitbucket_ssh_private_key:
+    external: true
+  bitbucket_ssh_username:
+    external: true
+  docker_registry_admin_password:
+    external: true
+  docker_registry_admin_username:
+    external: true
+  docker_registry_password:
+    external: true
+  gitea_ssh_private_key:
+    external: true
+  gitea_ssh_username:
+    external: true
+  github_ssh_password:
+    external: true
+  github_ssh_username:
+    external: true
+  jenkins_admin_password:
+    external: true
+  jenkins_admin_username:
+    external: true
+  jenkins_agent_password:
+    external: true
+  jenkins_agent_username:
+    external: true
+  jenkins_git_password:
+    external: true
+  ldap_password:
+    external: true
+  ldap_username:
+    external: true
+  openwebui_secret_key:
+    external: true
+  packer_user_password:
+    external: true
+  packer_user_ssh_public_key:
+    external: true
+  packer_user_username:
+    external: true
+  vmware_esxi_password:
+    external: true
+  vsphere_password:
+    external: true
+  vsphere_username:
+    external: true
+
+services:
+  ########################
+  ## ARCHIVA GROUP SERVICES
+  archiva:
+    image: xetusoss/archiva:latest
+    user: 1102:1102
+    networks:
+      - traefik_public
+      - net
+    ports:
+      - 4080:8080
+    environment:
+      PROXY_BASE_URL: https://archiva.admin.example.int/
+      SMTP_HOST: mail.johnson.int
+      SMTP_PORT: '25'
+    deploy:
+      labels:
+        - traefik.enable=true
+        - traefik.http.routers.archiva.entrypoints=https
+        - traefik.http.routers.archiva.rule=Host(`archiva.admin.example.int`)
+        - traefik.http.services.archiva.loadbalancer.server.port=8080
+      mode: replicated
+      placement:
+        constraints:
+          - node.role == manager
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+        max_attempts: 3
+        window: 120s
+      update_config:
+        delay: 10s
+        order: stop-first
+        parallelism: 1
+    volumes:
+      - /data/home/container-user/docker/prod/admin/archiva:/archiva-data
+      - /etc/ssl/certs/java/cacerts:/etc/ssl/certs/java/cacerts
+
+  ########################
+  ## AUTH GROUP SERVICES
+  authelia:
+    image: authelia/authelia:latest
+    user: 1102:1102
+    depends_on:
+      - redis
+    networks:
+      - net
+      - traefik_public
+    env_file:
+      - authelia/authelia.env
+    deploy:
+      labels:
+        - traefik.enable=true
+        - traefik.http.routers.authelia-rtr.entrypoints=https
+        - traefik.http.routers.authelia-rtr.rule=Host(`authelia.admin.example.int`)
+        - traefik.http.routers.authelia-rtr.tls=true
+        - traefik.http.routers.authelia-rtr.middlewares=chain-authelia@file
+        - traefik.http.routers.authelia-rtr.service=authelia-svc
+        - traefik.http.services.authelia-svc.loadbalancer.server.port=9091
+      mode: replicated
+      placement:
+        constraints:
+          - node.role == manager
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+        max_attempts: 3
+        window: 120s
+    volumes:
+      - /home/container-user/docker/authelia/config:/config
+
+  oauth:
+    image: thomseddon/traefik-forward-auth:latest
+    networks:
+      - traefik_public
+    env_file:
+      - oauth/oauth.env
+    deploy:
+      labels:
+        - traefik.enable=true
+        - traefik.http.routers.oauth-rtr.tls=true
+        - traefik.http.routers.oauth-rtr.entrypoints=https
+        - traefik.http.routers.oauth-rtr.rule=Host(`oauth.admin.dettonville.cloud`)
+        - traefik.http.routers.oauth-rtr.middlewares=chain-oauth@file
+        - traefik.http.routers.oauth-rtr.service=oauth-svc
+        - traefik.http.services.oauth-svc.loadbalancer.server.port=4181
+
+  ########################
+  ## BASE GROUP SERVICES
+  dockergc:
+    image: clockworksoul/docker-gc-cron:latest
+    depends_on:
+      - socket-proxy
+    networks:
+      - socket_proxy
+    environment:
+      CLEAN_UP_VOLUMES: 1
+      CRON: 0 0 0 * * ?
+      DOCKER_HOST: tcp://socket-proxy:2375
+      DRY_RUN: 0
+      FORCE_CONTAINER_REMOVAL: 0
+      FORCE_IMAGE_REMOVAL: 1
+      GRACE_PERIOD_SECONDS: 604800
+      TZ: America/New_York
+    deploy:
+      mode: global
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+        max_attempts: 3
+        window: 120s
+    volumes:
+      - /home/container-user/docker/docker-gc/docker-gc-exclude:/etc/docker-gc-exclude
+
+  dozzle:
+    image: amir20/dozzle:latest
+    networks:
+      - traefik_public
+      - socket_proxy
+    ports:
+      - protocol: tcp
+        published: 8080
+        target: 8080
+    environment:
+      DOCKER_HOST: tcp://socket-proxy:2375
+      DOZZLE_FILTER: status=running
+      DOZZLE_LEVEL: info
+    deploy:
+      labels:
+        - traefik.enable=true
+        - traefik.http.routers.dozzle-rtr.entrypoints=https
+        - traefik.http.routers.dozzle-rtr.rule=Host(`dozzle.admin.example.int`)
+        - traefik.http.routers.dozzle-rtr.service=dozzle-svc
+        - traefik.http.services.dozzle-svc.loadbalancer.server.port=8080
+      mode: replicated
+      placement:
+        constraints:
+          - node.labels.traefik-enabled == true
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+        max_attempts: 3
+        window: 120s
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  portainer:
+    image: portainer/portainer-ce:sts
+    networks:
+      - traefik_public
+      - socket_proxy
+    ports:
+      - protocol: tcp
+        published: 9010
+        target: 9000
+    environment:
+      TZ: America/New_York
+    command: >-
+      -H tcp://tasks.portainer-agent:9001 --tlsskipverify
+    deploy:
+      labels:
+        - traefik.enable=true
+        - traefik.http.routers.portainer-rtr.entrypoints=https
+        - traefik.http.routers.portainer-rtr.rule=Host(`portainer.admin.example.int`)
+        - traefik.http.routers.portainer-rtr.priority=1000
+        - traefik.http.routers.portainer-rtr.service=portainer-svc
+        - traefik.http.routers.portainer-rtr.tls=true
+        - traefik.http.routers.portainer-rtr.middlewares=sslheaders@file
+        - traefik.http.services.portainer-svc.loadbalancer.server.port=9000
+        - traefik.http.services.portainer-svc.loadbalancer.server.scheme=http
+        - traefik.http.services.portainer-svc.loadbalancer.passhostheader=true
+      mode: replicated
+      placement:
+        constraints:
+          - node.labels.traefik-enabled == true
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 3
+        window: 120s
+      update_config:
+        order: stop-first
+        parallelism: 1
+    volumes:
+      - /etc/localtime:/etc/localtime
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /var/lib/docker/volumes:/var/lib/docker/volumes
+      - /home/container-user/docker/portainer/data:/data
+
+  portainer-agent:
+    image: portainer/agent:latest
+    networks:
+      - socket_proxy
+    deploy:
+      mode: replicated
+      placement:
+        constraints:
+          - node.labels.traefik-enabled == true
+      replicas: 1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /var/lib/docker/volumes:/var/lib/docker/volumes
+
+  socket-proxy:
+    image: tecnativa/docker-socket-proxy:latest
+    hostname: socket-proxy
+    networks:
+      - socket_proxy
+    ports:
+      - protocol: tcp
+        published: 2375
+        target: 2375
+    env_file:
+      - socket_proxy/socket-proxy.env
+    deploy:
+      mode: replicated
+      placement:
+        constraints:
+          - node.labels.traefik-enabled == true
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+        max_attempts: 3
+        window: 120s
+      update_config:
+        order: stop-first
+        parallelism: 1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  traefik:
+    image: traefik:v3.6
+    depends_on:
+      - socket-proxy
+    networks:
+      - traefik_public
+      - socket_proxy
+    ports:
+      - mode: host
+        protocol: tcp
+        published: 80
+        target: 80
+      - mode: host
+        protocol: tcp
+        published: 443
+        target: 443
+    env_file:
+      - traefik/traefik.env
+    deploy:
+      labels:
+        - traefik.enable=true
+        - traefik.http.middlewares.redirect-to-https.redirectscheme.scheme=https
+        - traefik.http.routers.http-catchall.entrypoints=http
+        - traefik.http.routers.http-catchall.middlewares=redirect-to-https
+        - traefik.http.routers.http-catchall.rule=HostRegexp(`{host:.+}`)
+        - traefik.http.routers.http-catchall.priority=1
+        - traefik.http.routers.ping.entrypoints=https
+        - traefik.http.routers.ping.rule=Host(`traefik.admin.example.int`) && PathPrefix(`/ping`)
+        - traefik.http.routers.ping.service=ping@internal
+        - traefik.http.routers.traefik-rtr.service=api@internal
+        - traefik.http.routers.traefik-rtr.entrypoints=https
+        - traefik.http.routers.traefik-rtr.rule=Host(`traefik.admin.example.int`)
+        - traefik.http.services.api.loadbalancer.server.port=8080
+      placement:
+        constraints:
+          - node.labels.traefik-enabled == true
+      restart_policy:
+        condition: on-failure
+        delay: 30s
+        max_attempts: 3
+        window: 60s
+      update_config:
+        order: start-first
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /home/container-user/docker/traefik:/etc/traefik
+      - /home/container-user/docker/traefik/certs:/certs
+      - /home/container-user/docker/dynamic:/dynamic
+      - /home/container-user/docker/shared:/shared
+
+  watchtower:
+    image: containrrr/watchtower:latest
+    depends_on:
+      - socket-proxy
+    networks:
+      - net
+      - socket_proxy
+    env_file:
+      - watchtower/watchtower.env
+    deploy:
+      mode: replicated
+      placement:
+        constraints:
+          - node.labels.traefik-enabled == true
+      replicas: 1
+
+  whoami:
+    image: containous/whoami
+    networks:
+      - traefik_public
+    ports:
+      - protocol: tcp
+        published: 9080
+        target: 80
+    deploy:
+      labels:
+        - traefik.enable=true
+        - traefik.http.routers.whoami.entrypoints=https
+        - traefik.http.routers.whoami.rule=Host(`whoami.admin.dettonville.cloud`) || Host(`whoami.admin.example.int`)
+        - traefik.http.services.whoami.loadbalancer.server.port=80
+      mode: global
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+        max_attempts: 3
+        window: 120s
+      update_config:
+        delay: 10s
+        order: start-first
+        parallelism: 1
+
+  ########################
+  ## GITEA GROUP SERVICES
+  gitea:
+    image: gitea/gitea:1.26
+    depends_on:
+      - postgres
+    networks:
+      - traefik_public
+      - net
+    ports:
+      - mode: host
+        protocol: tcp
+        published: 3080
+        target: 3000
+      - mode: host
+        protocol: tcp
+        published: 2222
+        target: 22
+    env_file:
+      - gitea/gitea.env
+    healthcheck:
+      interval: 30s
+      retries: 3
+      start_period: 280s
+      test:
+        - CMD
+        - curl
+        - -f
+        - http://localhost:3000/api/healthz
+      timeout: 10s
+    deploy:
+      labels:
+        - traefik.enable=true
+        - traefik.http.routers.gitea.entrypoints=https
+        - traefik.http.routers.gitea.rule=Host(`gitea.admin.example.int`)
+        - traefik.http.routers.gitea.service=gitea-svc
+        - traefik.http.services.gitea-svc.loadbalancer.server.port=3000
+      mode: replicated
+      placement:
+        constraints:
+          - node.role == manager
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+        delay: 40s
+        max_attempts: 3
+        window: 120s
+      update_config:
+        delay: 10s
+        order: stop-first
+        parallelism: 1
+    volumes:
+      - /home/container-user/docker/gitea/data:/data
+      - /etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
+      - /etc/timezone:/etc/timezone:ro
+      - /etc/localtime:/etc/localtime:ro
+
+  ########################
+  ## HEALTHCHECKS GROUP SERVICES
+  healthchecks:
+    image: ghcr.io/linuxserver/healthchecks
+    networks:
+      - traefik_public
+    ports:
+      - 8000:8000
+    env_file:
+      - healthchecks/healthchecks.env
+    deploy:
+      labels:
+        - traefik.enable=true
+        - traefik.http.routers.healthchecks.entrypoints=https
+        - traefik.http.routers.healthchecks.rule=Host(`healthchecks.admin.example.int`)
+        - traefik.http.routers.healthchecks.service=healthchecks-svc
+        - traefik.http.services.healthchecks-svc.loadbalancer.server.port=8000
+    volumes:
+      - /home/container-user/docker/healthchecks:/config
+
+  ########################
+  ## KEYCLOAK GROUP SERVICES
+  keycloak:
+    image: quay.io/keycloak/keycloak:11.0.3
+    depends_on:
+      - postgres
+    networks:
+      - traefik_public
+      - net
+    ports:
+      - 8081:8080
+    env_file:
+      - keycloak/keycloak.env
+    healthcheck:
+      interval: 5s
+      retries: 15
+      start_period: 240s
+      test:
+        - CMD
+        - curl
+        - -f
+        - http://localhost:8080/auth/
+      timeout: 2s
+    command:
+      - |
+        export KC_DB_PASSWORD=$$(cat /run/secrets/keycloak_postgres_password)
+        export KC_BOOTSTRAP_ADMIN_USERNAME=$$(cat /run/secrets/keycloak_admin_user)
+        export KC_BOOTSTRAP_ADMIN_PASSWORD=$$(cat /run/secrets/keycloak_admin_password)
+        /opt/keycloak/bin/kc.sh build
+        exec /opt/keycloak/bin/kc.sh start --optimized
+    entrypoint:
+      - /bin/bash
+      - -c
+    secrets:
+      - keycloak_admin_user
+      - keycloak_admin_password
+      - keycloak_postgres_password
+    deploy:
+      labels:
+        - traefik.enable=true
+        - traefik.http.routers.keycloak.entrypoints=https
+        - traefik.http.routers.keycloak.rule=Host(`auth.admin.dettonville.cloud`) || Host(`auth.admin.example.int`)
+        - traefik.http.routers.keycloak_insecure.entrypoints=http
+        - traefik.http.routers.keycloak_insecure.rule=Host(`auth.admin.example.int`)
+        - traefik.http.routers.keycloak_insecure.middlewares=https-only@file
+        - traefik.http.services.keycloak.loadbalancer.server.port=8080
+      mode: replicated
+      placement:
+        constraints:
+          - node.role == manager
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+        delay: 60s
+        max_attempts: 3
+        window: 120s
+      update_config:
+        delay: 60s
+        order: stop-first
+        parallelism: 1
+    volumes:
+      - /home/container-user/docker/keycloak/themes:/opt/jboss/keycloak/themes/custome/:rw
+      - keycloak_data:/data
+
+  ########################
+  ## LLM_AGENT GROUP SERVICES
+  crewai-workers:
+    image: python:3.11-slim
+    user: 1102:1102
+    working_dir: /app
+    networks:
+      - traefik_public
+    env_file:
+      - /home/container-user/docker/agent_stack/llm_agent.env
+    command: >-
+      python worker_daemon.py
+    deploy:
+      mode: replicated
+      replicas: 1
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - /home/container-user/docker/agent_stack/workers:/app
+
+  langgraph-router:
+    image: python:3.11-slim
+    user: 1102:1102
+    working_dir: /app
+    networks:
+      - traefik_public
+    env_file:
+      - /home/container-user/docker/agent_stack/llm_agent.env
+    command: >-
+      python -m uvicorn main:app --host 0.0.0.0 --port 8000
+    deploy:
+      labels:
+        - traefik.enable=true
+        - traefik.docker.network=traefik_public
+        - traefik.http.routers.llm_agent.rule=Host(`orchestrator.admin.example.int`)
+        - traefik.http.routers.llm_agent.entrypoints=https
+        - traefik.http.routers.llm_agent.tls=true
+        - traefik.http.services.llm_agent.loadbalancer.server.port=8000
+        - traefik.http.services.llm_agent.loadbalancer.server.scheme=http
+      mode: replicated
+      replicas: 1
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - /home/container-user/docker/agent_stack/router:/app
+
+  ########################
+  ## OPENBAO GROUP SERVICES
+  openbao:
+    image: lj020326/openbao-ansible:2.3.2
+    user: 1102:1102
+    cap_add:
+      - IPC_LOCK
+    networks:
+      - traefik_public
+      - net
+    ports:
+      - 8200:8200
+    env_file:
+      - openbao/openbao.env
+    healthcheck:
+      interval: 10s
+      retries: 10
+      start_period: 30s
+      test:
+        - CMD-SHELL
+        - openbao_info --is-vault-ready
+      timeout: 10s
+    secrets:
+      - ansible_vault_password
+    deploy:
+      labels:
+        - traefik.enable=true
+        - traefik.http.routers.openbao.entrypoints=https
+        - traefik.http.routers.openbao.rule=Host(`vault.admin.example.int`)
+        - traefik.http.routers.openbao.service=openbao-svc
+        - traefik.http.services.openbao-svc.loadbalancer.server.port=8200
+        - traefik.http.services.openbao-svc.loadbalancer.server.scheme=http
+        - traefik.http.middlewares.openbao-forwarded-headers.headers.customrequestheaders.X-Forwarded-Proto=https
+        - traefik.http.middlewares.openbao-forwarded-headers.headers.customrequestheaders.X-Forwarded-Host=vault.admin.example.int
+      mode: replicated
+      restart_policy:
+        condition: on-failure
+        max_attempts: 3
+      update_config:
+        delay: 10s
+        order: stop-first
+        parallelism: 1
+    volumes:
+      - /etc/timezone:/etc/timezone:ro
+      - /etc/localtime:/etc/localtime:ro
+      - /home/container-user/docker/openbao/passwd:/etc/passwd:ro
+      - /home/container-user/docker/openbao/group:/etc/group:ro
+      - /home/container-user/docker/openbao/home:/vault
+
+  ########################
+  ## OPENLDAP GROUP SERVICES
+  ldapadmin:
+    image: wheelybird/ldap-user-manager:v1.5
+    depends_on:
+      - openldap
+    networks:
+      - net
+      - traefik_public
+    ports:
+      - 18081:80
+    env_file:
+      - openldap/ldapadmin.env
+    deploy:
+      labels:
+        - traefik.enable=true
+        - traefik.http.routers.ldapadmin.entrypoints=https
+        - traefik.http.routers.ldapadmin.rule=Host(`ldapadmin.admin.example.int`)
+        - traefik.http.services.ldapadmin.loadbalancer.server.port=80
+      mode: replicated
+      placement:
+        constraints:
+          - node.role == manager
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+        max_attempts: 3
+        window: 120s
+
+  openldap:
+    image: osixia/openldap:1.5.0
+    networks:
+      - net
+    ports:
+      - 389:389
+      - 636:636
+    env_file:
+      - openldap/openldap.env
+    command: >-
+      --copy-service --loglevel debug
+    deploy:
+      mode: replicated
+      placement:
+        constraints:
+          - node.role == manager
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+        max_attempts: 3
+        window: 120s
+      update_config:
+        order: stop-first
+        parallelism: 1
+    volumes:
+      - /home/container-user/docker/openldap/slapd/database:/var/lib/ldap
+      - /home/container-user/docker/openldap/slapd/config:/etc/ldap/slapd.d
+      - /home/container-user/docker/openldap/slapd/certs:/container/service/slapd/assets/certs
+      - /home/container-user/docker/openldap/ldif:/container/service/slapd/assets/config/bootstrap/ldif/custom
+      - /home/container-user/docker/openldap/environment:/container/environment/01-custom
+      - /home/container-user/docker/openldap/schema:/container/service/slapd/assets/config/bootstrap/schema
+
+  phpldapadmin:
+    image: osixia/phpldapadmin:latest
+    depends_on:
+      - openldap
+    networks:
+      - traefik_public
+      - net
+    ports:
+      - 18080:80
+    environment:
+      PHPLDAPADMIN_HTTPS: 'false'
+      PHPLDAPADMIN_LDAP_HOSTS: openldap
+    deploy:
+      labels:
+        - traefik.enable=true
+        - traefik.http.routers.phpldapadmin.entrypoints=https
+        - traefik.http.routers.phpldapadmin.rule=Host(`phpldapadmin.admin.example.int`)
+        - traefik.http.services.phpldapadmin.loadbalancer.server.port=80
+      mode: replicated
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+        max_attempts: 3
+        window: 120s
+
+  ########################
+  ## POSTGRES GROUP SERVICES
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    user: 1102:1102
+    depends_on:
+      - postgres
+    networks:
+      - traefik_public
+      - net
+    ports:
+      - 5050:80
+    env_file:
+      - pgadmin/pgadmin.env
+    deploy:
+      labels:
+        - traefik.enable=true
+        - traefik.http.routers.pgadmin.entrypoints=https
+        - traefik.http.routers.pgadmin.rule=Host(`pgadmin.admin.example.int`)
+        - traefik.http.routers.pgadmin_insecure.entrypoints=http
+        - traefik.http.routers.pgadmin_insecure.rule=Host(`pgadmin.admin.example.int`)
+        - traefik.http.routers.pgadmin_insecure.middlewares=https-only@file
+        - traefik.http.services.pgadmin.loadbalancer.server.port=80
+      mode: replicated
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+        max_attempts: 3
+        window: 20s
+      update_config:
+        delay: 10s
+    volumes:
+      - /home/container-user/docker/pgadmin/passwd:/etc/passwd:ro
+      - /home/container-user/docker/pgadmin/group:/etc/group:ro
+      - /home/container-user/docker/pgadmin/data:/var/lib/pgadmin
+      - /home/container-user/docker/pgadmin/log/pgadmin:/var/log/pgadmin
+
+  postgres:
+    image: postgres:11
+    user: 1102:1102
+    networks:
+      - net
+    ports:
+      - mode: host
+        protocol: tcp
+        published: 5432
+        target: 5432
+    env_file:
+      - postgres/postgres.env
+    healthcheck:
+      interval: 30s
+      retries: 5
+      start_period: 180s
+      test:
+        - CMD-SHELL
+        - pg_isready -U postgres
+      timeout: 10s
+    deploy:
+      mode: replicated
+      placement:
+        constraints:
+          - node.role == manager
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+        delay: 30s
+        max_attempts: 3
+        window: 120s
+      update_config:
+        delay: 10s
+        order: stop-first
+        parallelism: 1
+    volumes:
+      - /home/container-user/docker/postgres/passwd:/etc/passwd:ro
+      - /home/container-user/docker/postgres/group:/etc/group:ro
+      - /home/container-user/docker/postgres/multiple-dbs:/docker-entrypoint-initdb.d
+      - /home/container-user/docker/postgres/config:/config
+      - /home/container-user/docker/postgres/data:/var/lib/postgresql/data
+
+  ########################
+  ## REDIS GROUP SERVICES
+  redis:
+    image: redis:6.2.14
+    networks:
+      - net
+    environment:
+      PGID: '1102'
+      PUID: '1102'
+      TZ: America/New_York
+    entrypoint: >-
+      redis-server
+        --appendonly yes
+        --requirepass ev9v0emv0rjf
+        --maxmemory 512mb
+        --maxmemory-policy
+        noeviction
+    volumes:
+      - /home/container-user/docker/redis:/data
+
+  rediscom:
+    image: ghcr.io/joeferner/redis-commander:latest
+    depends_on:
+      - redis
+    networks:
+      - net
+      - traefik_public
+    env_file:
+      - redis/rediscom.env
+    deploy:
+      labels:
+        - traefik.enable=true
+        - traefik.http.routers.rediscom.entrypoints=https
+        - traefik.http.routers.rediscom.rule=Host(`rediscom.admin.example.int`)
+        - traefik.http.services.rediscom.loadbalancer.server.port=8081
+      mode: replicated
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+        max_attempts: 3
+        window: 120s
+
+  ########################
+  ## REGISTRY GROUP SERVICES
+  registry:
+    image: registry:2.8.2
+    networks:
+      - net
+    ports:
+      - 5000:5000
+    env_file:
+      - docker-registry/registry.env
+    deploy:
+      mode: replicated
+      placement:
+        constraints:
+          - node.role == manager
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+        max_attempts: 3
+        window: 120s
+    volumes:
+      - /data/docker_registry:/var/lib/registry
+      - /home/container-user/docker/docker-registry/config/certs:/certs
+      - /home/container-user/docker/docker-registry/config/files/auth:/auth
+      - /home/container-user/docker/docker-registry/config/config.yml:/etc/docker/registry/config.yml:ro
+
+  registry-ui:
+    image: joxit/docker-registry-ui:2.5.7
+    depends_on:
+      - registry
+    networks:
+      - traefik_public
+      - net
+    env_file:
+      - docker-registry/registry-ui.env
+    deploy:
+      labels:
+        - traefik.enable=true
+        - traefik.http.routers.registryfe-rtr.entrypoints=https
+        - traefik.http.routers.registryfe-rtr.rule=Host(`registry.admin.example.int`)
+        - traefik.http.routers.registryfe-rtr.service=registryfe-svc
+        - traefik.http.services.registryfe-svc.loadbalancer.server.port=80
+        - traefik.http.services.registryfe-svc.loadbalancer.server.scheme=http
+      mode: replicated
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+        max_attempts: 3
+        window: 120s
+    volumes:
+      - /home/container-user/docker/docker-registry/config/certs/admin.example.int.chain.pem:/etc/apache2/server.crt:ro
+      - /home/container-user/docker/docker-registry/config/certs/admin.example.int-key.pem:/etc/apache2/server.key:ro
+
+  ########################
+  ## SAMBA GROUP SERVICES
+  samba:
+    image: andrespp/samba-ldap:latest
+    depends_on:
+      - openldap
+    networks:
+      - net
+      - traefik_public
+    ports:
+      - 139:139
+      - 445:445
+    env_file:
+      - samba/samba.env
+    deploy:
+      mode: replicated
+      placement:
+        constraints:
+          - node.role == manager
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+        delay: 30s
+        max_attempts: 3
+        window: 120s
+      update_config:
+        delay: 10s
+        order: stop-first
+        parallelism: 1
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - /home/container-user/docker/samba/libnss-ldap.conf:/etc/libnss-ldap.conf:ro
+      - /home/container-user/docker/samba/smb.conf:/etc/samba/smb.conf:ro
+      - /home/container-user/docker/samba/smbldap.conf:/etc/smbldap-tools/smbldap.conf:ro
+      - /home/container-user/docker/samba/smbldap_bind.conf:/etc/smbldap-tools/smbldap_bind.conf:ro
+      - /data:/data
+
+  ########################
+  ## VIKUNJA GROUP SERVICES
+  vikunja:
+    image: vikunja/vikunja:latest
+    user: 1102:1102
+    depends_on:
+      - vikunja-db
+    networks:
+      - traefik_public
+      - net
+    env_file:
+      - vikunja/vikunja.env
+    deploy:
+      labels:
+        - traefik.enable=true
+        - traefik.docker.network=traefik_public
+        - traefik.http.routers.vikunja.rule=Host(`kanban.admin.example.int`)
+        - traefik.http.routers.vikunja.entrypoints=https
+        - traefik.http.routers.vikunja.tls=true
+        - traefik.http.services.vikunja.loadbalancer.server.port=3456
+        - traefik.http.services.vikunja.loadbalancer.server.scheme=http
+      placement:
+        constraints:
+          - node.role == manager
+    volumes:
+      - /home/container-user/docker/vikunja/files:/app/vikunja/files
+      - /home/container-user/docker/vikunja/config.yml:/etc/vikunja/config.yml:ro
+
+  vikunja-db:
+    image: postgres:16-alpine
+    user: 1102:1102
+    networks:
+      - net
+    env_file:
+      - vikunja/postgres.env
+    healthcheck:
+      interval: 10s
+      test:
+        - CMD-SHELL
+        - pg_isready -U vikunja
+    volumes:
+      - /home/container-user/docker/vikunja/db:/var/lib/postgresql/data

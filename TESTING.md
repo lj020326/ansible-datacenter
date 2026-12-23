@@ -10,7 +10,9 @@ This repository employs a multi-layered testing strategy, ranging from static an
 - [Pre-commit hooks](#pre-commit-hooks)
 - [Automation Scripts](#automation-scripts)
 - [Environment Setup](#prepare-collection-test-environment)
-- [Molecule Functional Testing](#run-molecule-tests)
+- [Molecule Functional Testing](#molecule-functional-testing)
+- [IDE & Tooling Consistency](#ide--tooling-consistency)
+- [Backlinks](#backlinks)
 
 ---
 
@@ -46,6 +48,34 @@ python3 verify_inventory.py test verify_yml_sortorder
 # Run checks via pytest framework wrapper with JUnit XML reporting
 python3 verify_inventory.py test -p
 python3 verify_inventory.py test -r .test-results/junit-inventory-report.xml
+```
+
+In order to run the tests using the same environment used by the jenkins CICD ansible container:
+```shell
+# From the root of your local ansible-datacenter repo on lees-mbp:
+docker run --rm -it \
+  -u 0:0 \
+  -v "$(pwd):/workspace/ansible-datacenter:rw" \
+  -v "$(pwd)/verify_inventory.py:/workspace/ansible-datacenter/verify_inventory.py:ro" \
+  -w /workspace/ansible-datacenter \
+  lj020326/jenkins-docker-agent:latest \
+  bash -c 'python3 verify_inventory.py test -p'
+```
+
+To run a specific test case from the container:
+```shell
+# From the root of your local ansible-datacenter repo on lees-mbp:
+docker run --rm -it \
+  -u 0:0 \
+  -v "$(pwd):/workspace/ansible-datacenter:rw" \
+  -v "$(pwd)/verify_inventory.py:/workspace/ansible-datacenter/verify_inventory.py:ro" \
+  -w /workspace/ansible-datacenter \
+  lj020326/jenkins-docker-agent:latest \
+  bash -c '
+    python3 verify_inventory.py --version && \
+    python3 verify_inventory.py test verify_child_inventories && \
+    python3 verify_inventory.py test -p -r .test-results/junit-local.xml verify_child_inventories
+  '
 ```
 
 ---
@@ -87,7 +117,6 @@ pre-commit install
 pre-commit install --hook-type pre-commit
 pre-commit install --hook-type pre-push
 ```
-
 
 3. **Verify it works**:
 You can manually test that the hooks fire across all files without needing to make a commit:
@@ -165,7 +194,7 @@ ln -s ../inventory/DEV inventory
 
 ---
 
-## Run Molecule Tests
+## Molecule Functional Testing
 
 ### What is Molecule?
 
@@ -181,6 +210,10 @@ The `tests/molecule_exec.sh` wrapper manages the `MOLECULE_IMAGE_LABEL` to simpl
 | **Debug Mode**        | `tests/molecule_exec.sh centos9 --debug converge`             |
 | **Manual Inspection** | `tests/molecule_exec.sh redhat8 login`                        |
 | **Cleanup**           | `molecule destroy --all`                                      |
+
+### How to run tests
+
+See the [molecule/README.md](molecule/README.md) for information on how to run molecule tests.
 
 ---
 

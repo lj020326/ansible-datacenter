@@ -1,64 +1,218 @@
 {{ 'Ansible managed' | comment(format="# {}") }}
-{% macro render_service_option(key, container, swarm_mode, filter_type='scalar', indent=4) %}
-  {%- set skip_key = (swarm_mode | bool and key in __docker_stack__swarm_restricted_keys) or (not swarm_mode | bool and key in __docker_stack__standalone_restricted_keys) %}
-  {%- if not skip_key %}
-    {%- if container[key] is defined %}
-      {%- set padding = " " * indent %}
+{%- set swarm_restricted_keys = [
+    "container_name",
+    "devices",
+    "group_add",
+    "labels",
+    "links",
+    "network_mode",
+    "privileged",
+    "profiles",
+    "restart",
+    "security_opt",
+    "sysctls",
+    "tmpfs",
+    "ulimits"
+] %}
+{%- set standalone_restricted_keys = [
+    "configs",
+    "init",
+    "logging",
+    "secrets",
+    "stop_grace_period"
+] %}
+{%- set service_options = [
+    ("container_name", "auto"),
+    ("network_mode", "auto"),
+    ("restart", "auto"),
+    ("user", "auto"),
+    ("group_add", "auto"),
+    ("privileged", "auto"),
+    ("security_opt", "auto"),
+    ("mem_limit", "auto"),
+    ("working_dir", "auto"),
+    ("configs", "auto"),
+    ("logging", "auto"),
+    ("ulimits", "auto"),
+    ("stop_grace_period", "auto"),
+    ("init", "auto"),
+    ("profiles", "auto"),
+    ("shm_size", "auto"),
+    ("sysctls", "auto"),
+    ("tmpfs", "auto"),
+    ("hostname", "auto"),
+    ("extra_hosts", "auto"),
+    ("cap_add", "auto"),
+    ("devices", "auto"),
+    ("depends_on", "list_loop"),
+    ("links", "list_loop"),
+    ("networks", "auto"),
+    ("ports", "auto"),
+    ("environment", "auto"),
+    ("env_file", "auto"),
+    ("healthcheck", "auto"),
+    ("command", "auto"),
+    ("entrypoint", "auto"),
+    ("dns", "auto"),
+    ("secrets", "auto"),
+    ("labels", "auto")
+] %}
+{%- macro clean_yaml_block(text, indent_width, first=True) -%}
+  {%- set normalized = (text | string) | replace('\r\n', '\n') | replace('\r', '\n') | regex_replace('^\n+', '') -%}
+  {%- set pad = ' ' * indent_width -%}
+  {%- set lines = [] -%}
+  {%- for line in normalized.splitlines() -%}
+    {%- set cleaned_line = line | regex_replace('[ \t]+$', '') -%}
+    {%- if loop.first and not first -%}
+      {%- set _ = lines.append(cleaned_line) -%}
+    {%- elif cleaned_line | length > 0 -%}
+      {%- set _ = lines.append(pad ~ cleaned_line) -%}
+    {%- else -%}
+      {%- set _ = lines.append('') -%}
+    {%- endif -%}
+  {%- endfor -%}
+  {{- lines | join('\n') -}}
+{%- endmacro -%}
+{%- macro format_cmd_list_item(item) -%}
+  {%- set trimmed = item | string | trim -%}
+  {%- if item is string and trimmed | regex_search('^\d+$') -%}
+    {{- "'" ~ (trimmed | replace("'", "''")) ~ "'" -}}
+  {%- else -%}
+    {{- trimmed -}}
+  {%- endif -%}
+{%- endmacro -%}
+{%- macro normalize_ports(ports_val, swarm_mode) -%}
+  {%- set is_swarm = swarm_mode | bool -%}
+  {%- if ports_val is iterable and ports_val is not string and ports_val is not mapping -%}
+    {%- set ns = namespace(items=[]) -%}
+    {%- for port_item in ports_val -%}
+      {%- if port_item is mapping -%}
+        {%- set clean_port = {} -%}
+        {%- for k, v in port_item.items() -%}
+          {%- if is_swarm or k != 'mode' -%}
+            {%- if k in ['published', 'target'] and v is string and v | regex_search('^\d+$') -%}
+              {%- set _ = clean_port.update({k: v | int}) -%}
+            {%- else -%}
+              {%- set _ = clean_port.update({k: v}) -%}
+            {%- endif -%}
+          {%- endif -%}
+        {%- endfor -%}
+        {%- set _ = ns.items.append(clean_port) -%}
+      {%- else -%}
+        {%- set _ = ns.items.append(port_item) -%}
+      {%- endif -%}
+    {%- endfor -%}
+    {{- ns.items | to_json -}}
+  {%- else -%}
+    {{- ports_val | to_json -}}
+  {%- endif -%}
+{%- endmacro -%}
+{%- macro render_service_option(key, container, swarm_mode, filter_type='auto', indent=4) -%}
+  {%- set is_swarm = swarm_mode | bool -%}
+  {%- set skip_key = (is_swarm and key in swarm_restricted_keys) or (not is_swarm and key in standalone_restricted_keys) -%}
+  {%- if not skip_key and container[key] is defined and container[key] is not none -%}
+    {%- set val = normalize_ports(container[key], is_swarm) | from_json if key == 'ports' else container[key] -%}
+    {%- set f_type = filter_type -%}
+    {%- if f_type == 'auto' -%}
+      {%- if key in ['command', 'entrypoint'] -%}
+        {%- if val is not string and val is not mapping and val is iterable -%}
+          {%- set ns = namespace(has_multiline=false) -%}
+          {%- for item in val -%}
+            {%- set item_str = item | string -%}
+            {%- if '\n' in item_str or '\r' in item_str -%}
+              {%- set ns.has_multiline = true -%}
+            {%- endif -%}
+          {%- endfor -%}
+          {%- set f_type = 'block_list' if ns.has_multiline else 'list_loop' -%}
+        {%- else -%}
+          {%- set f_type = 'command' -%}
+        {%- endif -%}
+      {%- elif val is string or val is number or val is boolean -%}
+        {%- set f_type = 'scalar' -%}
+      {%- elif val is mapping -%}
+        {%- set f_type = 'yaml' -%}
+      {%- else -%}
+        {%- set f_type = 'list_loop' -%}
+      {%- endif -%}
+    {%- endif -%}
+    {%- set padding = " " * indent -%}
 {{ "\n" }}{{ padding }}{{ key }}:
-      {%- if filter_type == 'scalar' %} {{ container[key] }}
-      {%- elif filter_type == 'list_loop' %}
-        {%- for item in container[key] %}
-{{ "\n" }}{{ padding }}  - {{ item }}
-        {%- endfor %}
-      {%- elif filter_type == 'yaml' %}
-{{ "\n" }}{{ padding }}  {{ container[key]
-    | dettonville.utils.to_nice_yaml
-    | indent(indent + 2, first=True) | trim }}
-      {%- elif filter_type == 'command' %}
-        {%- if container[key] is not string and container[key] is not mapping and container[key] is iterable %}
-{{ "\n" }}{{ padding }}  {{ container[key]
-    | dettonville.utils.to_nice_yaml
-    | indent(indent + 2, first=True) | trim }}
-        {%- else %} >-
-{{ padding }}  {{ container[key] | indent(indent + 2, first=True) | trim }}
-        {%- endif %}
-      {%- endif %}
-    {%- endif %}
-  {%- endif %}
-{% endmacro %}
+    {%- if f_type == 'scalar' %} {{ val | string | trim }}
+    {%- elif f_type == 'list_loop' -%}
+      {%- for item in val -%}
+        {%- if item is mapping -%}
+{{ "\n" }}{{ padding }}  - {{ clean_yaml_block(item | dettonville.utils.to_nice_yaml | trim, indent + 4, first=False) }}
+        {%- elif key in ['command', 'entrypoint'] -%}
+{{ "\n" }}{{ padding }}  - {{ format_cmd_list_item(item) }}
+        {%- else -%}
+{{ "\n" }}{{ padding }}  - {{ item | string | trim }}
+        {%- endif -%}
+      {%- endfor -%}
+    {%- elif f_type == 'yaml' -%}
+{{ "\n" }}{{ clean_yaml_block(val | dettonville.utils.to_nice_yaml | trim, indent + 2, first=True) }}
+    {%- elif f_type == 'block_list' -%}
+      {%- for item in val -%}
+        {%- set raw_block = (item | string) | replace('\r\n', '\n') | replace('\r', '\n') -%}
+        {%- set trimmed_block = raw_block | regex_replace('^([ \t]*\n)+', '') -%}
+{{ "\n" }}{{ padding }}  - |
+{{ clean_yaml_block(trimmed_block, indent + 4, first=True) }}
+      {%- endfor -%}
+    {%- elif f_type == 'command' -%}
+      {%- if val is not string and val is not mapping and val is iterable -%}
+        {%- for item in val -%}
+{{ "\n" }}{{ padding }}  - {{ format_cmd_list_item(item) }}
+        {%- endfor -%}
+      {%- else -%}
+        {%- set raw_lines = ((val | string) | replace('\r\n', '\n') | replace('\r', '\n')).splitlines() -%}
+        {%- set cmd_lines = [] -%}
+        {%- for line in raw_lines -%}
+          {%- set cleaned_line = line | regex_replace('[ \t]+$', '') -%}
+          {%- if cleaned_line | trim | length > 0 -%}
+            {%- if cmd_lines | length == 0 -%}
+              {%- set _ = cmd_lines.append((' ' * (indent + 2)) ~ (cleaned_line | trim)) -%}
+            {%- else -%}
+              {%- set lead_spaces = (cleaned_line | regex_replace('^([ \t]*).*', '\\1') | length) -%}
+              {%- set extra_indent = 2 if lead_spaces > 0 else 0 -%}
+              {%- set _ = cmd_lines.append((' ' * (indent + 2 + extra_indent)) ~ (cleaned_line | trim)) -%}
+            {%- endif -%}
+          {%- endif -%}
+        {%- endfor -%}
+        {%- if cmd_lines | length > 0 -%}
+          {{- ' >-' -}}
+          {{- "\n" }}{{ cmd_lines | join('\n') }}
+        {%- endif -%}
+      {%- endif -%}
+    {%- endif -%}
+  {%- endif -%}
+{%- endmacro -%}
+{%- set is_swarm_mode = docker_stack__swarm_mode | d(false, false) | bool -%}
 
-{% if __docker_stack__networks | d({}) | length > 0 %}
+{% if __docker_stack__networks | d({}, true) | length > 0 %}
 
 networks:
   {%- for _network_key, _network_config in __docker_stack__networks.items() %}
 {{ "\n" }}  {{ _network_key }}:
-    {%- if _network_config.external | d(False) | bool %}
+    {%- if _network_config.external | d(false, false) | bool %}
 {{ "\n" }}    external: true
     {%- else %}
-      {%- if docker_stack__swarm_mode | d(False) | bool %}
-{{ "\n" }}    {{ _network_config
-      | ansible.utils.remove_keys(target=['ipam_config','scope'])
+      {%- set net_drop_keys = ['ipam_config', 'scope'] if is_swarm_mode else ['driver', 'ipam_config', 'scope'] -%}
+{{ "\n" }}{{ clean_yaml_block(_network_config
+      | ansible.utils.remove_keys(target=net_drop_keys)
       | dettonville.utils.to_nice_yaml
-      | indent(4, first=False) | trim }}
-      {%- else %}
-{{ "\n" }}    {{ _network_config
-      | ansible.utils.remove_keys(target=['driver','ipam_config','scope'])
-      | dettonville.utils.to_nice_yaml
-      | indent(4, first=False) | trim }}
-      {%- endif %}
+      | trim, 4, first=True) }}
     {%- endif %}
   {%- endfor %}
 
 {% endif %}
 
-{%- if __docker_stack__volumes | d({}) | length > 0 %}
+{%- if __docker_stack__volumes | d({}, true) | length > 0 %}
 
 volumes:
-  {{ __docker_stack__volumes | dettonville.utils.to_nice_yaml | indent(2, first=False) | trim }}
+{{ clean_yaml_block(__docker_stack__volumes | dettonville.utils.to_nice_yaml | trim, 2, first=True) }}
 {% endif %}
 
-{%- if docker_stack__swarm_mode | d(False) | bool %}
-  {%- if __docker_stack__secrets | d({}) | length > 0 %}
+{%- if is_swarm_mode %}
+  {%- if __docker_stack__secrets | d({}, true) | length > 0 %}
 
 secrets:
     {%- for _secret_name in __docker_stack__secrets.keys() | sort %}
@@ -69,85 +223,64 @@ secrets:
 
 {% endif %}
 
-{%- if docker_stack__configs | d({}) | length > 0 %}
+{%- if docker_stack__configs | d({}, true) | length > 0 %}
 
 configs:
-  {{ docker_stack__configs | dettonville.utils.to_nice_yaml | indent(2, first=False) | trim }}
-
-{%- endif %}
+{{ clean_yaml_block(docker_stack__configs | dettonville.utils.to_nice_yaml | trim, 2, first=True) }}
+{% endif %}
 
 services:
+{% set _svc_ns = namespace(rendered_any_group=false) %}
 {% for service_group in __docker_stack__service_groups | sort(attribute='name') %}
-  {%- if __docker_stack__service_group_configs_tpl[service_group.name] | d([]) | length > 0 %}
+  {%- set group_services = __docker_stack__service_group_configs_tpl[service_group.name] | d({}, true) %}
+  {%- set active_ns = namespace(has_active=false, rendered_in_group=false) %}
+  {%- for _k, _c in group_services.items() %}
+    {%- if _c.active | d(true, false) %}
+      {%- set active_ns.has_active = true %}
+    {%- endif %}
+  {%- endfor %}
+  {%- if group_services | length > 0 and active_ns.has_active %}
+    {%- if _svc_ns.rendered_any_group %}
+{{ "\n\n" }}
+    {%- endif %}
+    {%- set _svc_ns.rendered_any_group = true %}
   ########################
   ## {{ service_group.name | upper }} GROUP SERVICES
-    {%- for key, container in __docker_stack__service_group_configs_tpl[service_group.name].items() %}
-      {%- if (container.active | d(True)) %}
-      {%- if not loop.first %}
+    {%- for key, container in group_services.items() %}
+      {%- if (container.active | d(true, false)) %}
+        {%- if active_ns.rendered_in_group %}
 {{ "\n" }}
-      {%- endif %}
+        {%- endif %}
+        {%- set active_ns.rendered_in_group = true %}
 {{ "\n" }}  {{ container.service_name if container.service_name is defined else key }}:
     image: {{ container.image }}
-    {{- render_service_option("container_name", container, docker_stack__swarm_mode) }}
-    {{- render_service_option("network_mode", container, docker_stack__swarm_mode) }}
-    {{- render_service_option("restart", container, docker_stack__swarm_mode) }}
-    {{- render_service_option("user", container, docker_stack__swarm_mode) }}
-    {{- render_service_option("group_add", container, docker_stack__swarm_mode, filter_type='yaml') }}
-    {{- render_service_option("privileged", container, docker_stack__swarm_mode) }}
-    {{- render_service_option("security_opt", container, docker_stack__swarm_mode, filter_type='yaml') }}
-    {{- render_service_option("mem_limit", container, docker_stack__swarm_mode) }}
-    {{- render_service_option("working_dir", container, docker_stack__swarm_mode) }}
-    {{- render_service_option("configs", container, docker_stack__swarm_mode, filter_type='yaml') }}
-    {{- render_service_option("logging", container, docker_stack__swarm_mode, filter_type='yaml') }}
-    {{- render_service_option("ulimits", container, docker_stack__swarm_mode, filter_type='yaml') }}
-    {{- render_service_option("stop_grace_period", container, docker_stack__swarm_mode) }}
-    {{- render_service_option("init", container, docker_stack__swarm_mode) }}
-    {{- render_service_option("profiles", container, docker_stack__swarm_mode) }}
-    {{- render_service_option("shm_size", container, docker_stack__swarm_mode) }}
-    {{- render_service_option("sysctls", container, docker_stack__swarm_mode) }}
-    {{- render_service_option("tmpfs", container, docker_stack__swarm_mode) }}
-    {{- render_service_option("hostname", container, docker_stack__swarm_mode) }}
-    {{- render_service_option("extra_hosts", container, docker_stack__swarm_mode, filter_type='yaml') }}
-    {{- render_service_option("cap_add", container, docker_stack__swarm_mode, filter_type='yaml') }}
-    {{- render_service_option("devices", container, docker_stack__swarm_mode, filter_type='yaml') }}
-    {{- render_service_option("depends_on", container, docker_stack__swarm_mode, filter_type='list_loop') }}
-    {{- render_service_option("links", container, docker_stack__swarm_mode, filter_type='list_loop') }}
-    {{- render_service_option("networks", container, docker_stack__swarm_mode, filter_type='yaml') }}
-    {{- render_service_option("ports", container, docker_stack__swarm_mode, filter_type='yaml') }}
-    {{- render_service_option("environment", container, docker_stack__swarm_mode, filter_type='yaml') }}
-    {{- render_service_option("env_file", container, docker_stack__swarm_mode, filter_type='yaml') }}
-    {{- render_service_option("healthcheck", container, docker_stack__swarm_mode, filter_type='yaml') }}
-    {{- render_service_option("command", container, docker_stack__swarm_mode, filter_type='command') }}
-    {{- render_service_option("entrypoint", container, docker_stack__swarm_mode, filter_type='command') }}
-    {{- render_service_option("dns", container, docker_stack__swarm_mode, filter_type='yaml') }}
-    {{- render_service_option("secrets", container, docker_stack__swarm_mode, filter_type='yaml') }}
-    {{- render_service_option("labels", container, docker_stack__swarm_mode, filter_type='yaml') }}
-
-        {#- Handle complex deploy block conditional fallback separately #}
-        {%- set _deploy_config = {} %}
-        {%- if container.deploy is defined %}
-            {%- if docker_stack__swarm_mode | d(False) | bool %}
-                {%- set _deploy_config = container.deploy %}
-            {%- else %}
-                {%- set _deploy_config = container.deploy | dettonville.utils.keep_keys(['resources']) %}
-            {%- endif %}
-        {%- endif %}
-        {%- if docker_stack__swarm_mode | d(False) | bool %}
-            {%- if container.labels is defined %}
-                {%- set _ = _deploy_config.update({ 'labels': container.labels }) %}
-            {%- endif %}
-            {%- if container.devices is defined %}
-                {%- set _ = _deploy_config.update({ 'reservations': container.devices }) %}
-            {%- endif %}
-        {%- endif %}
+    {%- for opt_key, opt_filter in service_options -%}
+      {{- render_service_option(opt_key, container, is_swarm_mode, filter_type=opt_filter) }}
+    {%- endfor -%}
+        {#- Handle complex deploy block conditional fallback separately -#}
+        {%- set _deploy_config = {} -%}
+        {%- if container.deploy is defined -%}
+          {%- if is_swarm_mode -%}
+            {%- set _deploy_config = container.deploy -%}
+          {%- else -%}
+            {%- set _deploy_config = container.deploy | ansible.utils.keep_keys(['resources']) -%}
+          {%- endif -%}
+        {%- endif -%}
+        {%- if is_swarm_mode -%}
+          {%- if container.labels is defined -%}
+            {%- set _ = _deploy_config.update({ 'labels': container.labels }) -%}
+          {%- endif -%}
+          {%- if container.devices is defined -%}
+            {%- set _ = _deploy_config.update({ 'reservations': container.devices }) -%}
+          {%- endif -%}
+        {%- endif -%}
         {%- if _deploy_config.keys() | length > 0 %}
-{{ "\n" }}    deploy:
-      {{ _deploy_config | dettonville.utils.to_nice_yaml | indent(6, first=False) | trim }}
-        {%- endif %}
 
-    {{- render_service_option("volumes", container, docker_stack__swarm_mode, filter_type='yaml') }}
-      {%- endif %}
-    {%- endfor %}
-  {%- endif %}
-{{ "\n" }}
-{% endfor %}
+    deploy:
+{{ clean_yaml_block(_deploy_config | dettonville.utils.to_nice_yaml | trim, 6, first=True) }}
+        {%- endif -%}
+    {{- render_service_option("volumes", container, is_swarm_mode) }}
+      {%- endif -%}
+    {%- endfor -%}
+  {%- endif -%}
+{%- endfor -%}

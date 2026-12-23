@@ -9,8 +9,8 @@ Key Capabilities:
 
 - **Cross-Environment Linking:** Automatically manages and recreates
     relative symlinks for host files (*.yml), group variables
-    (group_vars), and host variables (host_vars) across environments
-    (e.g., PROD, QA, DEV).
+    (group_vars), host variables (host_vars), and optionally the global
+    vault file across environments (e.g., PROD, QA, DEV) when configured.
 - **Comment-Preserving Key Sorting:** Leverages Ruamel.YAML to sort
     keys within multi-environment mapping configurations while
     strictly preserving comments and structural formatting.
@@ -28,20 +28,19 @@ Key Capabilities:
     XML paths (-r / --junitxml).
 """
 
-from __future__ import absolute_import, annotations, division, print_function
-
-__metaclass__ = type
+from __future__ import annotations
 
 import argparse
 import importlib.metadata
 import logging
 import os
 import re
+import shlex
 import subprocess
 import sys
 from abc import ABC, ABCMeta, abstractmethod
 from pathlib import Path
-from typing import Any, Dict, Optional, Union
+from typing import Any
 
 import yaml
 
@@ -54,7 +53,6 @@ except ImportError as imp_exc:
     YAML_RUAMEL_LIB_IMPORT_ERROR = imp_exc
 else:
     YAML_RUAMEL_LIB_IMPORT_ERROR = None
-
 
 CONFIG_YAML_DEFAULT = {
     "typ": "rt",
@@ -85,12 +83,12 @@ logging.basicConfig(
 )
 log = logging.getLogger(__scriptName__)
 
-SCRIPT_VERSION = "2026.8.2"
+SCRIPT_VERSION = "2026.11.2"
 
 
 def print_version():
     """Print script version, Python version, and essential library versions."""
-    libs = ["ruamel.yaml", "ansible"]
+    libs = ["ruamel.yaml", "ansible-core"]
     version_info = []
 
     for lib in libs:
@@ -115,8 +113,7 @@ def get_project_root() -> Path:
     try:
         res = subprocess.run(
             ["git", "rev-parse", "--show-toplevel"],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            capture_output=True,
             text=True,
             check=False,
         )
@@ -124,7 +121,7 @@ def get_project_root() -> Path:
             root_path = Path(res.stdout.strip())
             if (root_path / "inventory").is_dir():
                 return root_path
-    except Exception:
+    except OSError:
         pass
 
     # Fallback: check if current working directory or script directory contains an 'inventory' subdirectory
@@ -146,7 +143,7 @@ def load_runtime_config() -> dict:
     (e.g., .verify_inventory.yml) located at the project root."""
     try:
         project_dir = get_project_root()
-    except Exception:
+    except OSError:
         project_dir = Path.cwd()
 
     script_stem = Path(__file__).stem
@@ -162,6 +159,7 @@ def load_runtime_config() -> dict:
         "global_xenv_hosts_file": "xenv_hosts.yml",
         "envs": ["PROD", "QA", "DEV"],
         "inventory_yml_list": ["hosts.yml", "xenv_hosts.yml", "xenv_groups.yml"],
+        "link_vault": False,
     }
 
     if config_path.exists():
@@ -171,8 +169,8 @@ def load_runtime_config() -> dict:
                 if isinstance(user_config, dict):
                     default_config.update(user_config)
                     log.debug(f"Loaded runtime configuration from {config_path}")
-        except Exception as e:
-            log.warning(f"Failed to load config file {config_path}: {e}")
+        except (OSError, UnicodeError, yaml.YAMLError) as e:
+            log.warning("Failed to load config file %s: %s", config_path, e)
 
     return default_config
 
@@ -185,6 +183,7 @@ INVENTORY_YML_LIST = RUNTIME_CONFIG.get(
 )
 GLOBAL_XENV_GROUP_FILE = RUNTIME_CONFIG.get("global_xenv_group_file", "xenv_groups.yml")
 GLOBAL_XENV_HOSTS_FILE = RUNTIME_CONFIG.get("global_xenv_hosts_file", "xenv_hosts.yml")
+LINK_VAULT = RUNTIME_CONFIG.get("link_vault", False)
 
 
 class MissingLibError(Exception):
@@ -198,26 +197,24 @@ class MissingLibError(Exception):
 class GitInventoryParserMeta(ABCMeta):
     """Custom metaclass handling potential metaclass conflicts."""
 
-    pass
-
 
 class GitInventoryParser(ABC, metaclass=GitInventoryParserMeta):
     """Abstract base class for YAML parsers."""
 
-    def __init__(self, yaml_lib: str, yaml_config: Optional[Dict[str, Any]] = None):
+    def __init__(self, yaml_lib: str, yaml_config: dict[str, Any] | None = None):
         self.yaml_lib = yaml_lib
         self.yaml_config = yaml_config or CONFIG_YAML_DEFAULT
 
     @abstractmethod
-    def load(self, yaml_content: Union[str, bytes]) -> Any:
+    def load(self, yaml_content: str | bytes) -> Any:
         pass
 
     @abstractmethod
-    def dump(self, data: Any) -> str:
+    def dump(self, data: Any) -> str | None:
         pass
 
     @abstractmethod
-    def load_from_file(self, file_path: Union[str, Path]) -> Union[dict, list]:
+    def load_from_file(self, file_path: str | Path) -> dict | list:
         pass
 
     @abstractmethod
@@ -234,6 +231,11 @@ class RuamelYamlParser(GitInventoryParser):
         if YAML_RUAMEL_LIB_IMPORT_ERROR:
             # Needs: from ansible.module_utils.basic import
             # missing_required_lib
+            raise MissingLibError(
+                "ruamel.yaml", "python ruamel.yaml library is missing"
+            ) from YAML_RUAMEL_LIB_IMPORT_ERROR
+
+        if YAML is None:
             raise MissingLibError(
                 "ruamel.yaml", "python ruamel.yaml library is missing"
             ) from YAML_RUAMEL_LIB_IMPORT_ERROR
@@ -270,12 +272,11 @@ class RuamelYamlParser(GitInventoryParser):
         if "typ" in self.yaml_config:
             self.yaml.typ = self.yaml_config["typ"]
 
-        # ref: https://stackoverflow.com/questions/44313992/how-to-keep-null-value-in-yaml-file-while-dumping-though-ruamel-yaml # noqa: E501 url size exceeds 120
-        # noinspection PyShadowingNames
-        def my_represent_none(self_rep, data):
+        # ref: https://stackoverflow.com/questions/44313992/how-to-keep-null-value-in-yaml-file-while-dumping-though-ruamel-yaml
+        def my_represent_none(self_rep, _data):
             return self_rep.represent_scalar("tag:yaml.org,2002:null", "null")
 
-        # ref: https://stackoverflow.com/questions/44313992/how-to-keep-null-value-in-yaml-file-while-dumping-though-ruamel-yaml # noqa: E501 url size exceeds 120
+        # ref: https://stackoverflow.com/questions/44313992/how-to-keep-null-value-in-yaml-file-while-dumping-though-ruamel-yaml
         self.yaml.representer.add_representer(type(None), my_represent_none)
         # self.yaml.representer.add_representer(self.my_represent_none)
 
@@ -284,9 +285,9 @@ class RuamelYamlParser(GitInventoryParser):
         #   False)
 
     def __str__(self):
-        return "RuamelYamlParser(yaml_config=%s)" % self.yaml_config
+        return f"RuamelYamlParser(yaml_config={self.yaml_config})"
 
-    def load(self, yaml_content: Union[str, bytes]) -> Any:
+    def load(self, yaml_content: str | bytes) -> Any:
         """Load YAML content using Ruamel.YAML."""
         try:
             from io import StringIO
@@ -295,10 +296,9 @@ class RuamelYamlParser(GitInventoryParser):
                 yaml_content = yaml_content.decode("utf-8")
             return self.yaml.load(StringIO(yaml_content))
         except Exception as e:
-            # noinspection PyUnresolvedReferences
             raise yaml.YAMLError(f"Ruamel.YAML parsing error: {e}") from e
 
-    def load_from_file(self, file_path: Union[str, Path]) -> Union[dict, list]:
+    def load_from_file(self, file_path: str | Path) -> dict | list:
         """Load YAML content from file using Ruamel.YAML."""
         try:
             with open(file_path, "r", encoding="utf-8") as file:
@@ -306,13 +306,11 @@ class RuamelYamlParser(GitInventoryParser):
         except FileNotFoundError as e:
             raise FileNotFoundError(f"YAML file not found: {file_path}") from e
         except Exception as e:
-            # noinspection PyUnresolvedReferences
             raise yaml.YAMLError(f"Ruamel.YAML file parsing error: {e}") from e
 
     # ref: https://pyyaml.org/wiki/PyYAMLDocumentation
-    def dump(self, data: Any, stream: Optional[Any] = None) -> Optional[str]:
-        """Serialize data to YAML string or write to stream using
-        Ruamel.YAML."""
+    def dump(self, data: Any, stream: Any | None = None) -> str | None:
+        """Serialize data to YAML string or write to stream using Ruamel.YAML."""
         try:
             if stream is not None:
                 return self.yaml.dump(data, stream)
@@ -324,7 +322,7 @@ class RuamelYamlParser(GitInventoryParser):
         except Exception as e:
             raise yaml.YAMLError(f"Ruamel.YAML serialization error: {e}") from e
 
-    def dump_to_file(self, data: Any, file_path: str) -> None:
+    def dump_to_file(self, data: Any, file_path: str | Path) -> None:
         """Write data to YAML file using Ruamel.YAML."""
         try:
             with open(file_path, "w", encoding="utf-8") as file:
@@ -356,8 +354,8 @@ class RuamelYamlParser(GitInventoryParser):
                     obj[key], level=level + 1, reverse_sort=reverse_sort
                 )
             # Now sort keys. For CommentedMap use insert to keep comment bindings.
-            if isinstance(obj, CommentedMap):
-                keys = sorted(list(obj.keys()), key=str, reverse=not reverse_sort)
+            if CommentedMap is not None and isinstance(obj, CommentedMap):
+                keys = sorted(obj.keys(), key=str, reverse=not reverse_sort)
                 for key in keys:
                     value = obj.pop(key)
                     obj.insert(0, key, value)
@@ -379,6 +377,23 @@ class RuamelYamlParser(GitInventoryParser):
 
 
 # --- Autofix Functions ---
+
+
+def create_vault_link(project_dir: Path, inventory_dir: Path):
+    """Ensure inventory/group_vars/all/vault.yml is symlinked to vars/vault.yml."""
+    vault_file = project_dir / "vars" / "vault.yml"
+    if vault_file.exists():
+        group_vars_all_dir = inventory_dir / "group_vars" / "all"
+        group_vars_all_dir.mkdir(parents=True, exist_ok=True)
+        vault_link = group_vars_all_dir / "vault.yml"
+
+        rel_path = os.path.relpath(vault_file, group_vars_all_dir)
+        if vault_link.is_symlink() or vault_link.exists():
+            vault_link.unlink()
+        vault_link.symlink_to(rel_path)
+        log.debug(f"Created symlink for inventory/group_vars/all/vault.yml -> {rel_path}")
+    else:
+        log.warning(f"Vault file not found at {vault_file}, skipping vault symlink creation.")
 
 
 def create_host_links_yml(inventory_dir: Path, envs: list):
@@ -434,9 +449,8 @@ def create_groupvars_links_yml(inventory_dir: Path, envs: list):
                 if sub_dir.is_dir() and sub_dir.name != "all":
                     rel_path = os.path.relpath(sub_dir, env_group_vars)
                     target_link = env_group_vars / sub_dir.name
-                    if target_link.is_symlink() or target_link.exists():
-                        if target_link.is_symlink():
-                            target_link.unlink()
+                    if (target_link.is_symlink() or target_link.exists()) and target_link.is_symlink():
+                        target_link.unlink()
                     if not target_link.exists():
                         target_link.symlink_to(rel_path)
 
@@ -450,6 +464,9 @@ def create_groupvars_links_yml(inventory_dir: Path, envs: list):
         parent_all_dir = base_group_vars / "all"
         if parent_all_dir.exists():
             for yml_file in parent_all_dir.glob("*.yml"):
+                # If vault linking is disabled, skip symlinking vault.yml inside group_vars/all
+                if yml_file.name == "vault.yml" and not LINK_VAULT:
+                    continue
                 rel_path = os.path.relpath(yml_file, env_group_all)
                 target_link = env_group_all / yml_file.name
                 if target_link.exists() or target_link.is_symlink():
@@ -471,9 +488,8 @@ def create_hostvars_links_yml(inventory_dir: Path, envs: list):
         if not env_dir.exists():
             continue
         target_link = env_dir / "host_vars"
-        if target_link.is_symlink() or target_link.exists():
-            if target_link.is_symlink():
-                target_link.unlink()
+        if (target_link.is_symlink() or target_link.exists()) and target_link.is_symlink():
+            target_link.unlink()
         if base_host_vars.exists() and not target_link.exists():
             rel_path = os.path.relpath(base_host_vars, env_dir)
             target_link.symlink_to(rel_path)
@@ -492,8 +508,8 @@ def sort_xenv_files(inventory_dir: Path, file_list: list):
                         sorted_data = parser.recursive_sort(data)
                         parser.dump_to_file(sorted_data, file_path)
                     log.debug(f"Sorted keys for {file_path}")
-                except Exception as e:
-                    log.error(f"Failed to sort {file_path}: {e}")
+                except (OSError, yaml.YAMLError) as e:
+                    log.error("Failed to sort %s: %s", file_path, e)
                     return 1
     return 0
 
@@ -501,10 +517,8 @@ def sort_xenv_files(inventory_dir: Path, file_list: list):
 # --- Helper Functions for Validation Logic ---
 
 
-def get_all_subkeys(input_dict: dict, key_list: list, parent_key: str = None):
+def get_all_subkeys(input_dict: dict, key_list: list, parent_key: str | None = None):
     """Recursively finds all keys that are children of the specified parent keys."""
-    if not isinstance(input_dict, dict):
-        return
     for i, j in input_dict.items():
         if parent_key and parent_key in key_list:
             yield i
@@ -514,8 +528,6 @@ def get_all_subkeys(input_dict: dict, key_list: list, parent_key: str = None):
 
 def search_key_values(input_dict: dict, key: str):
     """Searches for a specific key in a nested dictionary and yields its values."""
-    if not isinstance(input_dict, dict):
-        return
     for i, j in input_dict.items():
         if i == key:
             yield j
@@ -589,7 +601,7 @@ def verify_yml_sortorder(inventory_dir: Path) -> tuple[int, list[str]]:
                     if current_normalized.strip() != sorted_content.strip():
                         error_messages.append(f"===> Sort diff found in {file_path}")
                         error_count += 1
-                except Exception as e:
+                except (OSError, UnicodeError, yaml.YAMLError) as e:
                     error_messages.append(
                         f"Error parsing {file_path} for sort validation: {e}"
                     )
@@ -613,8 +625,8 @@ def verify_xenv_group_hierarchy(inventory_dir: Path) -> tuple[int, list[str]]:
         nonlocal error_count
         if not file_path.exists():
             return
-        with open(file_path) as f:
-            file_dict = yaml.safe_load(f) or {}
+        with open(file_path) as _f:
+            file_dict = yaml.safe_load(_f) or {}
 
         children_groups = list(get_all_subkeys(file_dict, ["children"]))
         for group in children_groups:
@@ -642,22 +654,30 @@ def verify_xenv_group_hierarchy(inventory_dir: Path) -> tuple[int, list[str]]:
 def verify_child_inventories(inventory_dir: Path) -> tuple[int, list[str]]:
     error_count = 0
     error_messages = []
+    env_vars = os.environ.copy()
+    # Suppress CryptographyDeprecationWarning from Ansible's _ssh_agent import
+    existing_pw = env_vars.get("PYTHONWARNINGS", "")
+    dsa_ignore = "ignore::cryptography.utils.CryptographyDeprecationWarning"
+    env_vars["PYTHONWARNINGS"] = f"{existing_pw},{dsa_ignore}" if existing_pw else dsa_ignore
+
     for env in ENVS:
         env_path = inventory_dir / env
         if env_path.exists():
             res = subprocess.run(
                 ["ansible-inventory", "--graph", "-i", str(env_path)],
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
+                capture_output=True,
                 text=True,
+                env=env_vars,
+                check=False,
             )
             if (
                 res.returncode != 0
                 or "error" in res.stdout.lower()
                 or "warning" in res.stdout.lower()
             ):
+                details = res.stderr.strip() or res.stdout.strip()
                 error_messages.append(
-                    f"Ansible inventory graph validation failed for environment '{env}':\n{res.stdout.strip()}"
+                    f"Ansible inventory graph validation failed for environment '{env}' (rc={res.returncode}):\n{details}"
                 )
                 error_count += 1
     return error_count, error_messages
@@ -671,7 +691,7 @@ def verify_child_groupvars(inventory_dir: Path) -> tuple[int, list[str]]:
         env_gv = inventory_dir / env / "group_vars"
         if base_gv.exists() and env_gv.exists():
             # Simple check comparing items excluding env_specific.yml
-            base_files = {f.name for f in base_gv.glob("*.yml")}
+            base_files = {f.name for f in base_gv.glob("*.yml") if f.name != "vault.yml" or LINK_VAULT}
             env_files = {
                 f.name for f in env_gv.glob("*.yml") if f.name != "env_specific.yml"
             }
@@ -714,7 +734,7 @@ def verify_host_mutual_exclusive_group_labels(
                 if hosts_in_group is None:
                     hosts_in_group = {}
 
-                for host in hosts_in_group.keys():
+                for host in hosts_in_group:
                     if host not in host_to_full_groups:
                         host_to_full_groups[host] = set()
                     host_to_full_groups[host].add(group_name)
@@ -739,7 +759,7 @@ def verify_host_mutual_exclusive_group_labels(
             for host, envs_map in host_group_label_mapping.items():
                 if len(envs_map) > 1:
                     details = ", ".join(
-                        ["%s %s" % (label, list(gs)) for label, gs in envs_map.items()]
+                        [f"{label} {list(gs)}" for label, gs in envs_map.items()]
                     )
                     error_messages.append(
                         f"Host mutual exclusivity check failed for environment '{env}' using {hosts_file.name}:\n"
@@ -753,9 +773,16 @@ def verify_host_mutual_exclusive_group_labels(
 # --- CLI Routing & JUnit Pytest Execution ---
 
 
-def cmd_autofix(args):
+def cmd_autofix():
     project_dir = get_project_root()
     inventory_dir = project_dir / "inventory"
+
+    # Conditionally establish symlink for inventory/group_vars/all/vault.yml -> vars/vault.yml
+    if LINK_VAULT:
+        create_vault_link(project_dir, inventory_dir)
+    else:
+        log.debug("Vault symlinking is disabled (link_vault=False). Skipping vault link creation.")
+
     os.chdir(inventory_dir)
 
     log.debug(f"==> PROJECT_DIR={project_dir}")
@@ -769,7 +796,7 @@ def cmd_autofix(args):
 
 
 def run_pytests(
-    test_cases: Optional[list] = None, junit_xml_path: Optional[str] = None
+    test_cases: list | None = None, junit_xml_path: str | None = None
 ) -> int:
     """Conditionally execute pytest to generate JUnit XML reports for pipelines."""
     try:
@@ -783,6 +810,10 @@ def run_pytests(
     script_self = Path(__file__).resolve()
 
     pytest_args = [str(script_self)]
+    if test_cases:
+        # Sanitize/quote each test case name for pytest -k expression matching
+        k_expr = " or ".join(shlex.quote(tc) for tc in test_cases)
+        pytest_args.extend(["-k", k_expr])
     if junit_xml_path:
         pytest_args.extend(["--junitxml", junit_xml_path])
 
@@ -921,7 +952,7 @@ class CustomArgumentParser(argparse.ArgumentParser):
         script_name = Path(sys.argv[0]).name
         examples_text = f"""
 Examples:
-       {script_name} 
+       {script_name}
        {script_name} test verify_file_extensions
        {script_name} test verify_yml_sortorder
        {script_name} test -p
@@ -937,17 +968,17 @@ def main():
     parser = CustomArgumentParser(
         description=f"""
         Standalone script to ensure cross-environment inventory consistency,
-        group hierarchy alignment, and structural sanity across the 
+        group hierarchy alignment, and structural sanity across the
         multi-environment data center configuration.
 
         Version: {SCRIPT_VERSION}
-        
+
         Key Capabilities:
-        
+
         - **Cross-Environment Linking:** Automatically manages and recreates
             relative symlinks for host files (*.yml), group variables
-            (group_vars), and host variables (host_vars) across environments
-            (e.g., PROD, QA, DEV).
+            (group_vars), host variables (host_vars), and optionally the global
+            vault file across environments (e.g., PROD, QA, DEV) when configured.
         - **Comment-Preserving Key Sorting:** Leverages Ruamel.YAML to sort
             keys within multi-environment mapping configurations while
             strictly preserving comments and structural formatting.
@@ -1025,13 +1056,13 @@ def main():
     log.debug(f"Starting with log level: {log_level}")
 
     if args.command == "autofix":
-        cmd_autofix(args)
+        cmd_autofix()
     elif args.command == "test":
         sys.exit(cmd_test(args))
     else:
         # Default behavior when no subcommand is specified: run 'autofix' followed by 'test'
         log.info("No command specified. Running 'autofix' followed by 'test'...")
-        cmd_autofix(args)
+        cmd_autofix()
         exit_code = cmd_test(args)
         sys.exit(exit_code)
 

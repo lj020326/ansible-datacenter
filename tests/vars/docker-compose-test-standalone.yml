@@ -1,0 +1,690 @@
+docker_stack__swarm_mode: false
+
+__docker_stack__networks:
+  net:
+    attachable: true
+    ipam:
+      config:
+        - subnet: 192.168.10.0/24
+  socket_proxy:
+    attachable: true
+    ipam:
+      config:
+        - subnet: 192.168.11.0/24
+    name: socket_proxy
+  traefik_public:
+    attachable: true
+    external: true
+    ipam_config:
+      - subnet: 192.168.12.0/24
+    scope: local
+
+#__docker_stack__service_groups:
+#  - name: base
+#    source: role
+#  - name: llama
+#    source: role
+#  - name: ollama
+#    source: role
+#  - name: openwebui
+#    source: role
+
+__docker_stack__service_groups:
+  - name: base
+    source: role
+  - name: gluetun
+    source: role
+  - name: registry
+    source: role
+  - name: redis
+    source: role
+  - name: openldap
+    source: role
+  - name: samba
+    source: role
+  - name: llmfit
+    source: role
+  - name: vllm-coder
+    source: role
+
+## keys only for testing purposes
+__docker_stack__secrets: []
+
+__docker_stack__service_group_configs_tpl:
+  base:
+    certdumper:
+      container_name: traefik_certdumper
+      deploy:
+        placement:
+          constraints:
+            - node.labels.traefik-enabled == true
+        replicas: 1
+        restart_policy:
+          condition: on-failure
+          delay: 10s
+          max_attempts: 3
+          window: 120s
+      environment:
+        DOMAIN: media.dettonville.cloud
+      image: 'humenius/traefik-certs-dumper:latest'
+      networks:
+        - net
+      security_opt:
+        - no-new-privileges=true
+      user: '1003:895'
+      volumes:
+        - '/home/media/docker/traefik/acme:/traefik:ro'
+        - '/home/media/docker/shared/certs:/output:rw'
+    dockergc:
+      container_name: docker-gc
+      depends_on:
+        - socket-proxy
+      deploy:
+        mode: global
+        restart_policy:
+          condition: on-failure
+          delay: 10s
+          max_attempts: 3
+          window: 120s
+      environment:
+        CLEAN_UP_VOLUMES: 1
+        CRON: 0 0 0 * * ?
+        DOCKER_HOST: 'tcp://socket-proxy:2375'
+        DRY_RUN: 0
+        FORCE_CONTAINER_REMOVAL: 0
+        FORCE_IMAGE_REMOVAL: 1
+        GRACE_PERIOD_SECONDS: 604800
+        TZ: America/New_York
+      image: 'clockworksoul/docker-gc-cron:latest'
+      networks:
+        - socket_proxy
+      restart: unless-stopped
+      volumes:
+        - '/home/media/docker/docker-gc/docker-gc-exclude:/etc/docker-gc-exclude'
+    dozzle:
+      container_name: dozzle
+      deploy:
+        mode: replicated
+        placement:
+          constraints:
+            - node.labels.traefik-enabled == true
+        replicas: 1
+        restart_policy:
+          condition: on-failure
+          delay: 10s
+          max_attempts: 3
+          window: 120s
+      environment:
+        DOCKER_HOST: 'tcp://socket-proxy:2375'
+        DOZZLE_FILTER: status=running
+        DOZZLE_LEVEL: info
+      image: 'amir20/dozzle:latest'
+      labels:
+        - traefik.enable=true
+        - traefik.http.routers.dozzle-rtr.entrypoints=https
+        - traefik.http.routers.dozzle-rtr.rule=Host(`dozzle.media.johnson.int`)
+        - traefik.http.routers.dozzle-rtr.service=dozzle-svc
+        - traefik.http.services.dozzle-svc.loadbalancer.server.port=8080
+      networks:
+        - traefik_public
+        - socket_proxy
+      ports:
+        - protocol: tcp
+          published: 8080
+          target: 8080
+      restart: unless-stopped
+      security_opt:
+        - no-new-privileges=true
+      volumes:
+        - '/var/run/docker.sock:/var/run/docker.sock'
+    portainer:
+      command: '-H tcp://tasks.portainer-agent:9001 --tlsskipverify'
+      container_name: portainer
+      deploy:
+        mode: replicated
+        placement:
+          constraints:
+            - node.labels.traefik-enabled == true
+        replicas: 1
+        restart_policy:
+          condition: on-failure
+          delay: 5s
+          max_attempts: 3
+          window: 120s
+        update_config:
+          order: stop-first
+          parallelism: 1
+      environment:
+        TZ: America/New_York
+      image: 'portainer/portainer-ce:sts'
+      labels:
+        - traefik.enable=true
+        - traefik.http.routers.portainer-rtr.entrypoints=https
+        - >-
+          traefik.http.routers.portainer-rtr.rule=Host(`portainer.media.johnson.int`)
+        - traefik.http.routers.portainer-rtr.priority=1000
+        - traefik.http.routers.portainer-rtr.service=portainer-svc
+        - traefik.http.routers.portainer-rtr.tls=true
+        - traefik.http.routers.portainer-rtr.middlewares=sslheaders@file
+        - traefik.http.services.portainer-svc.loadbalancer.server.port=9000
+        - traefik.http.services.portainer-svc.loadbalancer.server.scheme=http
+        - traefik.http.services.portainer-svc.loadbalancer.passhostheader=true
+      networks:
+        - traefik_public
+        - socket_proxy
+      ports:
+        - protocol: tcp
+          published: 9010
+          target: 9000
+      restart: unless-stopped
+      security_opt:
+        - no-new-privileges=true
+      volumes:
+        - '/etc/localtime:/etc/localtime'
+        - '/var/run/docker.sock:/var/run/docker.sock'
+        - '/var/lib/docker/volumes:/var/lib/docker/volumes'
+        - '/home/media/docker/portainer/data:/data'
+    portainer-agent:
+      container_name: portainer-agent
+      deploy:
+        mode: replicated
+        placement:
+          constraints:
+            - node.labels.traefik-enabled == true
+        replicas: 1
+      image: 'portainer/agent:latest'
+      networks:
+        - socket_proxy
+      volumes:
+        - '/var/run/docker.sock:/var/run/docker.sock'
+        - '/var/lib/docker/volumes:/var/lib/docker/volumes'
+    socket-proxy:
+      container_name: socket-proxy
+      deploy:
+        mode: replicated
+        placement:
+          constraints:
+            - node.labels.traefik-enabled == true
+        replicas: 1
+        restart_policy:
+          condition: on-failure
+          delay: 10s
+          max_attempts: 3
+          window: 120s
+        update_config:
+          order: stop-first
+          parallelism: 1
+      env_file:
+        - socket_proxy/socket-proxy.env
+      hostname: socket-proxy
+      image: 'tecnativa/docker-socket-proxy:latest'
+      networks:
+        - socket_proxy
+      ports:
+        - protocol: tcp
+          published: 2375
+          target: 2375
+      privileged: true
+      restart: always
+      volumes:
+        - '/var/run/docker.sock:/var/run/docker.sock'
+    traefik:
+      container_name: traefik
+      depends_on:
+        - socket-proxy
+      deploy:
+        placement:
+          constraints:
+            - node.labels.traefik-enabled == true
+        restart_policy:
+          condition: on-failure
+          delay: 30s
+          max_attempts: 3
+          window: 60s
+        update_config:
+          order: start-first
+      env_file:
+        - traefik/traefik.env
+      image: 'traefik:v3.6'
+      labels:
+        - traefik.enable=true
+        - traefik.http.middlewares.redirect-to-https.redirectscheme.scheme=https
+        - traefik.http.routers.http-catchall.entrypoints=http
+        - traefik.http.routers.http-catchall.middlewares=redirect-to-https
+        - 'traefik.http.routers.http-catchall.rule=HostRegexp(`{host:.+}`)'
+        - traefik.http.routers.http-catchall.priority=1
+        - traefik.http.routers.ping.entrypoints=https
+        - >-
+          traefik.http.routers.ping.rule=Host(`traefik.media.johnson.int`) &&
+          PathPrefix(`/ping`)
+        - traefik.http.routers.ping.service=ping@internal
+        - traefik.http.routers.traefik-rtr.service=api@internal
+        - traefik.http.routers.traefik-rtr.entrypoints=https
+        - >-
+          traefik.http.routers.traefik-rtr.rule=Host(`traefik.media.johnson.int`)
+        - traefik.http.services.api.loadbalancer.server.port=8080
+      networks:
+        - traefik_public
+        - socket_proxy
+      ports:
+        - mode: host
+          protocol: tcp
+          published: 80
+          target: 80
+        - mode: host
+          protocol: tcp
+          published: 443
+          target: 443
+      restart: unless-stopped
+      volumes:
+        - '/var/run/docker.sock:/var/run/docker.sock:ro'
+        - '/home/media/docker/traefik:/etc/traefik'
+        - '/home/media/docker/traefik/certs:/certs'
+        - '/home/media/docker/dynamic:/dynamic'
+        - '/home/media/docker/shared:/shared'
+    watchtower:
+      container_name: watchtower
+      depends_on:
+        - socket-proxy
+      deploy:
+        mode: replicated
+        placement:
+          constraints:
+            - node.labels.traefik-enabled == true
+        replicas: 1
+      env_file:
+        - watchtower/watchtower.env
+      image: 'containrrr/watchtower:latest'
+      networks:
+        - net
+        - socket_proxy
+      restart: unless-stopped
+    whoami:
+      container_name: whoami
+      deploy:
+        mode: global
+        restart_policy:
+          condition: on-failure
+          delay: 10s
+          max_attempts: 3
+          window: 120s
+        update_config:
+          delay: 10s
+          order: start-first
+          parallelism: 1
+      image: containous/whoami
+      labels:
+        - traefik.enable=true
+        - traefik.http.routers.whoami.entrypoints=https
+        - >-
+          traefik.http.routers.whoami.rule=Host(`whoami.media.dettonville.cloud`)
+          || Host(`whoami.media.johnson.int`)
+        - traefik.http.services.whoami.loadbalancer.server.port=80
+      networks:
+        - traefik_public
+      ports:
+        - protocol: tcp
+          published: 9080
+          target: 80
+  gluetun:
+    openvpn:
+      cap_add:
+        - net_admin
+      container_name: openvpn
+      devices:
+        - '/dev/net/tun:/dev/net/tun'
+      env_file:
+        - gluetun/gluetun.env
+      image: 'lj020326/gluetun:latest'
+      networks:
+        - traefik_public
+      ports:
+        - '8168:8168'
+        - '8888:8888/tcp'
+        - '8388:8388/tcp'
+        - '8388:8388/udp'
+      restart: unless-stopped
+      volumes:
+        - '/home/media/docker/gluetun/config:/gluetun'
+  openldap:
+    ldapadmin:
+      container_name: ldapadmin
+      depends_on:
+        - openldap
+      deploy:
+        mode: replicated
+        placement:
+          constraints:
+            - node.role == manager
+        replicas: 1
+        restart_policy:
+          condition: on-failure
+          delay: 10s
+          max_attempts: 3
+          window: 120s
+      env_file:
+        - openldap/ldapadmin.env
+      image: 'wheelybird/ldap-user-manager:v1.5'
+      labels:
+        - traefik.enable=true
+        - traefik.http.routers.ldapadmin.entrypoints=https
+        - >-
+          traefik.http.routers.ldapadmin.rule=Host(`ldapadmin.media.johnson.int`)
+        - traefik.http.services.ldapadmin.loadbalancer.server.port=80
+      networks:
+        - net
+        - traefik_public
+      ports:
+        - '18081:80'
+      restart: unless-stopped
+    openldap:
+      command: '--copy-service --loglevel debug'
+      container_name: openldap
+      deploy:
+        mode: replicated
+        placement:
+          constraints:
+            - node.role == manager
+        replicas: 1
+        restart_policy:
+          condition: on-failure
+          delay: 10s
+          max_attempts: 3
+          window: 120s
+        update_config:
+          order: stop-first
+          parallelism: 1
+      env_file:
+        - openldap/openldap.env
+      image: 'osixia/openldap:1.5.0'
+      networks:
+        - net
+      ports:
+        - '389:389'
+        - '636:636'
+      restart: unless-stopped
+      volumes:
+        - '/home/media/docker/openldap/slapd/database:/var/lib/ldap'
+        - '/home/media/docker/openldap/slapd/config:/etc/ldap/slapd.d'
+        - >-
+          /home/media/docker/openldap/slapd/certs:/container/service/slapd/assets/certs
+        - >-
+          /home/media/docker/openldap/ldif:/container/service/slapd/assets/config/bootstrap/ldif/custom
+        - >-
+          /home/media/docker/openldap/environment:/container/environment/01-custom
+        - >-
+          /home/media/docker/openldap/schema:/container/service/slapd/assets/config/bootstrap/schema
+    phpldapadmin:
+      container_name: phpldapadmin
+      depends_on:
+        - openldap
+      deploy:
+        mode: replicated
+        replicas: 1
+        restart_policy:
+          condition: on-failure
+          delay: 10s
+          max_attempts: 3
+          window: 120s
+      environment:
+        PHPLDAPADMIN_HTTPS: 'false'
+        PHPLDAPADMIN_LDAP_HOSTS: openldap
+      image: 'osixia/phpldapadmin:latest'
+      labels:
+        - traefik.enable=true
+        - traefik.http.routers.phpldapadmin.entrypoints=https
+        - >-
+          traefik.http.routers.phpldapadmin.rule=Host(`phpldapadmin.media.johnson.int`)
+        - traefik.http.services.phpldapadmin.loadbalancer.server.port=80
+      networks:
+        - traefik_public
+        - net
+      ports:
+        - '18080:80'
+      restart: unless-stopped
+  redis:
+    redis:
+      container_name: redis
+      entrypoint: |-
+        redis-server
+          --appendonly yes
+          --maxmemory 512mb
+          --maxmemory-policy
+          noeviction
+      environment:
+        PGID: '895'
+        PUID: '1003'
+        TZ: America/New_York
+      image: 'redis:6.2.14'
+      networks:
+        - net
+      restart: unless-stopped
+      security_opt:
+        - no-new-privileges=true
+      volumes:
+        - '/home/media/docker/redis:/data'
+    rediscom:
+      container_name: rediscom
+      depends_on:
+        - redis
+      deploy:
+        mode: replicated
+        replicas: 1
+        restart_policy:
+          condition: on-failure
+          delay: 10s
+          max_attempts: 3
+          window: 120s
+      env_file:
+        - redis/rediscom.env
+      image: 'ghcr.io/joeferner/redis-commander:latest'
+      labels:
+        - traefik.enable=true
+        - traefik.http.routers.rediscom.entrypoints=https
+        - traefik.http.routers.rediscom.rule=Host(`rediscom.media.johnson.int`)
+        - traefik.http.services.rediscom.loadbalancer.server.port=8081
+      networks:
+        - net
+        - traefik_public
+      restart: unless-stopped
+      security_opt:
+        - no-new-privileges=true
+  registry:
+    registry:
+      container_name: registry
+      deploy:
+        mode: replicated
+        placement:
+          constraints:
+            - node.role == manager
+        replicas: 1
+        restart_policy:
+          condition: on-failure
+          delay: 10s
+          max_attempts: 3
+          window: 120s
+      env_file:
+        - docker-registry/registry.env
+      image: 'registry:2.8.2'
+      networks:
+        - net
+      ports:
+        - '5000:5000'
+      restart: unless-stopped
+      volumes:
+        - '/data/docker_registry_local:/var/lib/registry'
+        - '/home/media/docker/docker-registry/config/certs:/certs'
+        - '/home/media/docker/docker-registry/config/files/auth:/auth'
+        - >-
+          /home/media/docker/docker-registry/config/config.yml:/etc/docker/registry/config.yml:ro
+    registry-ui:
+      container_name: registry-ui
+      depends_on:
+        - registry
+      deploy:
+        mode: replicated
+        replicas: 1
+        restart_policy:
+          condition: on-failure
+          delay: 10s
+          max_attempts: 3
+          window: 120s
+      env_file:
+        - docker-registry/registry-ui.env
+      image: 'joxit/docker-registry-ui:2.5.7'
+      labels:
+        - traefik.enable=true
+        - traefik.http.routers.registryfe-rtr.entrypoints=https
+        - >-
+          traefik.http.routers.registryfe-rtr.rule=Host(`registry.media.johnson.int`)
+        - traefik.http.routers.registryfe-rtr.service=registryfe-svc
+        - traefik.http.services.registryfe-svc.loadbalancer.server.port=80
+        - traefik.http.services.registryfe-svc.loadbalancer.server.scheme=http
+      links:
+        - 'registry:registry'
+      networks:
+        - traefik_public
+        - net
+      restart: unless-stopped
+      volumes:
+        - >-
+          /home/media/docker/docker-registry/config/certs/media.johnson.int.chain.pem:/etc/apache2/server.crt:ro
+        - >-
+          /home/media/docker/docker-registry/config/certs/media.johnson.int-key.pem:/etc/apache2/server.key:ro
+  samba:
+    samba:
+      container_name: samba
+      depends_on:
+        - openldap
+      deploy:
+        mode: replicated
+        placement:
+          constraints:
+            - node.role == manager
+        replicas: 1
+        restart_policy:
+          condition: on-failure
+          delay: 30s
+          max_attempts: 3
+          window: 120s
+        update_config:
+          delay: 10s
+          order: stop-first
+          parallelism: 1
+      env_file:
+        - samba/samba.env
+      image: 'andrespp/samba-ldap:latest'
+      networks:
+        - net
+        - traefik_public
+      ports:
+        - '139:139'
+        - '445:445'
+      restart: unless-stopped
+      volumes:
+        - '/etc/localtime:/etc/localtime:ro'
+        - '/home/media/docker/samba/libnss-ldap.conf:/etc/libnss-ldap.conf:ro'
+        - '/home/media/docker/samba/smb.conf:/etc/samba/smb.conf:ro'
+        - >-
+          /home/media/docker/samba/smbldap.conf:/etc/smbldap-tools/smbldap.conf:ro
+        - >-
+          /home/media/docker/samba/smbldap_bind.conf:/etc/smbldap-tools/smbldap_bind.conf:ro
+        - '/data:/data'
+
+  llmfit:
+    llmfit:
+      image: lj020326/llmfit:latest
+      container_name: llmfit
+      restart: unless-stopped
+      networks:
+        - traefik_public
+      env_file:
+        - llmfit/llmfit.env
+      healthcheck:
+        interval: 30s
+        retries: 3
+        start_period: 15s
+        test:
+          - CMD
+          - curl
+          - -f
+          - http://localhost:8787/api/v1/system
+        timeout: 10s
+      command:
+        - serve
+        - --host
+        - 0.0.0.0
+        - --port
+        - '8787'
+      labels:
+        - traefik.enable=true
+        - traefik.http.routers.llmfit.entrypoints=https
+        - traefik.http.routers.llmfit.rule=Host(`llmfit.llm-gb10.johnson.int`)
+        - traefik.http.routers.llmfit.service=llmfit-svc
+        - traefik.http.services.llmfit-svc.loadbalancer.server.port=8787
+        - traefik.http.services.llmfit-svc.loadbalancer.server.scheme=http
+      volumes:
+        - /etc/timezone:/etc/timezone:ro
+        - /etc/localtime:/etc/localtime:ro
+        - /home/container-user/docker/llmfit/passwd:/etc/passwd:ro
+        - /home/container-user/docker/llmfit/group:/etc/group:ro
+        - /home/container-user/docker/llmfit/cache:/tmp/.npm
+
+  vllm-coder:
+    vllm-coder:
+      image: vllm/vllm-openai:nightly-aarch64
+      container_name: vllm-coder
+      restart: unless-stopped
+      working_dir: /app
+      networks:
+        - traefik_public
+      ports:
+        - 8002:8000
+      env_file:
+        - vllm/vllm.env
+      healthcheck:
+        interval: 15s
+        retries: 3
+        start_period: 10m
+        test: 'curl -f -H ''Authorization: Bearer "$${VLLM_API_KEY}"'' http://localhost:8000/health || exit 1'
+        timeout: 5s
+      command: >-
+        bullpoint/Qwen3-Coder-Next-AWQ-4bit
+        --served-model-name qwen-coder
+        --gpu-memory-utilization 0.60
+        --max-model-len 32768
+        --max-num-seqs 2
+        --kv-cache-memory 47013785763
+        --kv-cache-dtype fp8
+        --attention-backend FLASHINFER
+        --enable-auto-tool-choice
+        --tool-call-parser qwen3_coder
+        --enable-prefix-caching
+        --enable-chunked-prefill
+        --max-num-batched-tokens 8192
+        --safetensors-load-strategy=prefetch
+        --enforce-eager
+      labels:
+        - traefik.enable=true
+        - traefik.http.routers.vllm-coder.entrypoints=https
+        - traefik.http.routers.vllm-coder.rule=Host(`vllm-coder.llm-gb10.johnson.int`)
+        - traefik.http.routers.vllm-coder.service=vllm-coder-svc
+        - traefik.http.services.vllm-coder-svc.loadbalancer.server.port=8000
+        - traefik.http.services.vllm-coder-svc.loadbalancer.server.scheme=http
+      deploy:
+        resources:
+          reservations:
+            devices:
+              - capabilities:
+                  - gpu
+                count: all
+                driver: nvidia
+      volumes:
+        - /etc/timezone:/etc/timezone:ro
+        - /etc/localtime:/etc/localtime:ro
+        - /home/container-user/docker/vllm/passwd:/etc/passwd:ro
+        - /home/container-user/docker/vllm/group:/etc/group:ro
+        - /home/container-user/docker/vllm/cache-coder:/app/.cache
+        - /home/container-user/docker/vllm/models:/models
+        - /home/container-user/docker/vllm/config:/app/.config
+        - /home/container-user/docker/vllm/data:/data

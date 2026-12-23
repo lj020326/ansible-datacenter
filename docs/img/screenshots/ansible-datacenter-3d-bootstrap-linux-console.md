@@ -89,7 +89,6 @@ Running on admin02 in /workspace/dettonville/infra/ansible-datacenter/dev/bootst
 11:46:57  Skipping 'community.docker' as it is already installed
 11:46:57  Skipping 'dellemc.openmanage' as it is already installed
 11:46:57  Skipping 'sivel.toiletwater' as it is already installed
-11:46:57  Skipping 'lvrfrc87.git_acp' as it is already installed
 [Pipeline] fileExists (hide)
 [Pipeline] sh (hide)
 11:46:57  + ansible-galaxy install -r ./roles/requirements.yml
