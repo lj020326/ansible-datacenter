@@ -1,8 +1,5 @@
 ## source: https://github.com/freeipa/ansible-freeipa
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
     "metadata_version": "1.0",
@@ -85,21 +82,23 @@ RETURN = """
 """
 
 
-from ansible.module_utils.ansible_freeipa_module import \
-    IPAAnsibleModule, gen_add_del_lists, gen_add_list, gen_intersection_list, \
-    servicedelegation_normalize_principals
-from ansible.module_utils import six
-
-if six.PY3:
-    unicode = str
+from ansible.module_utils.ansible_freeipa_module import (
+    IPAAnsibleModule,
+    gen_add_del_lists,
+    gen_add_list,
+    gen_intersection_list,
+    ipalib_errors,
+    servicedelegation_normalize_principals,
+)
 
 
 def find_servicedelegationtarget(module, name):
     """Find if a servicedelegationtarget with the given name already exist."""
     try:
-        _result = module.ipa_command("servicedelegationtarget_show", name,
-                                     {"all": True})
-    except Exception:  # pylint: disable=broad-except
+        _result = module.ipa_command(
+            "servicedelegationtarget_show", name, {"all": True}
+        )
+    except ipalib_errors.NotFound:
         # An exception is raised if servicedelegationtarget name is not found.
         return None
     return _result["result"]
@@ -107,20 +106,33 @@ def find_servicedelegationtarget(module, name):
 
 def main():
     ansible_module = IPAAnsibleModule(
-        argument_spec=dict(
+        argument_spec={
             # general
-            name=dict(type="list", elements="str", aliases=["cn"],
-                      required=True),
+            "name": {
+                "type": "list",
+                "elements": "str",
+                "aliases": ["cn"],
+                "required": True,
+            },
             # present
-            principal=dict(required=False, type='list', elements="str",
-                           default=None),
-
-            action=dict(type="str", default="servicedelegationtarget",
-                        choices=["member", "servicedelegationtarget"]),
+            "principal": {
+                "required": False,
+                "type": "list",
+                "elements": "str",
+                "default": None,
+            },
+            "action": {
+                "type": "str",
+                "default": "servicedelegationtarget",
+                "choices": ["member", "servicedelegationtarget"],
+            },
             # state
-            state=dict(type="str", default="present",
-                       choices=["present", "absent"]),
-        ),
+            "state": {
+                "type": "str",
+                "default": "present",
+                "choices": ["present", "absent"],
+            },
+        },
         supports_check_mode=True,
     )
 
@@ -143,10 +155,10 @@ def main():
 
     invalid = []
 
-    if state == "present":
-        if len(names) != 1:
-            ansible_module.fail_json(
-                msg="Only one servicedelegationtarget can be added at a time.")
+    if state == "present" and len(names) != 1:
+        ansible_module.fail_json(
+            msg="Only one servicedelegationtarget can be added at a time."
+        )
 
     if state == "absent":
         if len(names) < 1:
@@ -163,11 +175,11 @@ def main():
 
     # Connect to IPA API
     with ansible_module.ipa_connect():
-
         # Normalize principals
         if principal:
             principal = servicedelegation_normalize_principals(
-                ansible_module, principal, state == "present")
+                ansible_module, principal, state == "present"
+            )
 
         commands = []
         principal_add = principal_del = []
@@ -177,78 +189,88 @@ def main():
 
             # Create command
             if state == "present":
-
                 if action == "servicedelegationtarget":
                     # A servicedelegationtarget does not have normal options.
                     # There is no servicedelegationtarget-mod command.
                     # Principal members are handled with the _add_member and
                     # _remove_member commands further down.
                     if res_find is None:
-                        commands.append([name, "servicedelegationtarget_add",
-                                         {}])
+                        commands.append([name, "servicedelegationtarget_add", {}])
                         res_find = {}
 
                     # Generate addition and removal lists
                     principal_add, principal_del = gen_add_del_lists(
-                        principal, res_find.get("memberprincipal"))
+                        principal, res_find.get("memberprincipal")
+                    )
 
                 elif action == "member":
                     if res_find is None:
                         ansible_module.fail_json(
-                            msg="No servicedelegationtarget '%s'" % name)
+                            msg=f"No servicedelegationtarget '{name}'"
+                        )
 
                     # Reduce add lists for principal
                     # to new entries only that are not in res_find.
-                    if principal is not None and \
-                       "memberprincipal" in res_find:
+                    if principal is not None and "memberprincipal" in res_find:
                         principal_add = gen_add_list(
-                            principal, res_find["memberprincipal"])
+                            principal, res_find["memberprincipal"]
+                        )
                     else:
                         principal_add = principal
 
             elif state == "absent":
                 if action == "servicedelegationtarget":
                     if res_find is not None:
-                        commands.append([name, "servicedelegationtarget_del",
-                                         {}])
+                        commands.append([name, "servicedelegationtarget_del", {}])
 
                 elif action == "member":
                     if res_find is None:
                         ansible_module.fail_json(
-                            msg="No servicedelegationtarget '%s'" % name)
+                            msg=f"No servicedelegationtarget '{name}'"
+                        )
 
                     # Reduce del lists of principal
                     # to the entries only that are in res_find.
                     if principal is not None:
                         principal_del = gen_intersection_list(
-                            principal, res_find.get("memberprincipal"))
+                            principal, res_find.get("memberprincipal")
+                        )
                     else:
                         principal_del = principal
 
             else:
-                ansible_module.fail_json(msg="Unkown state '%s'" % state)
+                ansible_module.fail_json(msg=f"Unkown state '{state}'")
 
             # Handle members
 
             # Add principal members
             if principal_add is not None and len(principal_add) > 0:
                 commands.append(
-                    [name, "servicedelegationtarget_add_member",
-                     {
-                         "principal": principal_add,
-                     }])
+                    [
+                        name,
+                        "servicedelegationtarget_add_member",
+                        {
+                            "principal": principal_add,
+                        },
+                    ]
+                )
             # Remove principal members
             if principal_del is not None and len(principal_del) > 0:
                 commands.append(
-                    [name, "servicedelegationtarget_remove_member",
-                     {
-                         "principal": principal_del,
-                     }])
+                    [
+                        name,
+                        "servicedelegationtarget_remove_member",
+                        {
+                            "principal": principal_del,
+                        },
+                    ]
+                )
 
         # Execute commands
 
         changed = ansible_module.execute_ipa_commands(
-            commands, fail_on_member_errors=True)
+            commands, fail_on_member_errors=True
+        )
 
     # Done
 

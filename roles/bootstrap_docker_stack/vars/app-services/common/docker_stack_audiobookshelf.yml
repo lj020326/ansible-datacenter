@@ -1,0 +1,97 @@
+---
+
+__docker_stack__audiobookshelf__stack_dir: "{{ docker_stack__dir | d('/home/user/docker-dirs') }}"
+__docker_stack__audiobookshelf__base_dir_default: "{{ __docker_stack__audiobookshelf__stack_dir }}/audiobookshelf"
+__docker_stack__audiobookshelf__base_dir: "{{ docker_stack__audiobookshelf__dir
+  | d(__docker_stack__audiobookshelf__base_dir_default, true) }}"
+__docker_stack__audiobookshelf__config_dir: "{{ __docker_stack__audiobookshelf__base_dir }}/config"
+__docker_stack__audiobookshelf__metadata_dir: "{{ __docker_stack__audiobookshelf__base_dir }}/metadata"
+
+__docker_stack__audiobookshelf__books_path_default: "{{ __docker_stack__media__nas_path }}/{{ __docker_stack__media__books }}"
+__docker_stack__audiobookshelf__books_path: "{{ docker_stack__audiobookshelf__books_path
+  | d(__docker_stack__audiobookshelf__books_path_default, true) }}"
+__docker_stack__audiobookshelf__audiobooks_path_default: "{{ __docker_stack__audiobookshelf__books_path }}/audiobooks"
+__docker_stack__audiobookshelf__audiobooks_path: "{{ docker_stack__audiobookshelf__audiobooks_path
+  | d(__docker_stack__audiobookshelf__audiobooks_path_default, true) }}"
+
+# official, always up-to-date
+__docker_stack__audiobookshelf__image_default: "ghcr.io/advplyr/audiobookshelf:latest"
+__docker_stack__audiobookshelf__image: "{{ docker_stack__audiobookshelf__image
+  | d(__docker_stack__audiobookshelf__image_default, true) }}"
+
+__docker_stack__audiobookshelf__domain: "{{ docker_stack__internal_domain | d('example.int') }}"
+__docker_stack__audiobookshelf__host_addr_default: "abs.{{ __docker_stack__audiobookshelf__domain }}"
+__docker_stack__audiobookshelf__host_addr: "{{ docker_stack__audiobookshelf__host_addr
+  | d(__docker_stack__audiobookshelf__host_addr_default, true) }}"
+
+# Listener bind ports
+__docker_stack__audiobookshelf__internal_http_port: "80"
+
+__docker_stack__audiobookshelf__environment_default:
+  PUID: "{{ docker_stack__user_uid }}"
+  PGID: "{{ docker_stack__user_gid }}"
+  TZ: "{{ docker_stack__timezone }}"
+  ROUTER_BASE_PATH: ""
+
+__docker_stack__audiobookshelf__environment: "{{ docker_stack__audiobookshelf__environment
+  | d(__docker_stack__audiobookshelf__environment_default, true) }}"
+
+__docker_stack__audiobookshelf__config_dirs:
+  - path: "{{ __docker_stack__audiobookshelf__base_dir }}"
+  - path: "{{ __docker_stack__audiobookshelf__config_dir }}"
+  - path: "{{ __docker_stack__audiobookshelf__metadata_dir }}"
+  - path: "{{ __docker_stack__audiobookshelf__audiobooks_path }}"
+
+__docker_stack__audiobookshelf__config_templates:
+  - src: "audiobookshelf/audiobookshelf.env.j2"
+    dest: "{{ __docker_stack__audiobookshelf__base_dir }}/audiobookshelf.env"
+
+__docker_stack__audiobookshelf__firewalld_ports: []
+
+docker_stack__appspec__audiobookshelf:
+  dirs: "{{ __docker_stack__audiobookshelf__config_dirs | d([], true) }}"
+  files: "{{ __docker_stack__audiobookshelf__config_files | d([], true) }}"
+  templates: "{{ __docker_stack__audiobookshelf__config_templates | d([], true) }}"
+  secrets: "{{ __docker_stack__audiobookshelf__secrets | d([], true) }}"
+  firewalld_services: "{{ __docker_stack__audiobookshelf__firewalld_services | d([], true) }}"
+  firewalld_ports: "{{ __docker_stack__audiobookshelf__firewalld_ports | d([], true) }}"
+  docker_services: "{{ __docker_stack__audiobookshelf__services | d({}, true) }}"
+
+__docker_stack__audiobookshelf__traefik_labels: "{{ docker_stack__audiobookshelf__traefik_labels
+  | d(__docker_stack__audiobookshelf__traefik_labels_default, true) }}"
+
+__docker_stack__audiobookshelf__services:
+  ########################
+  ## AUDIOBOOKSHELF BACKEND API SERVICE
+  audiobookshelf:
+    image: "{{ __docker_stack__audiobookshelf__image }}"
+    container_name: audiobookshelf
+    restart: unless-stopped
+    env_file:
+      - audiobookshelf/audiobookshelf.env
+    depends_on:
+      - openvpn
+    network_mode: service:openvpn
+    labels: "{{ __docker_stack__audiobookshelf__traefik_labels }}"
+    deploy:
+      mode: replicated
+      placement:
+        constraints:
+          - node.role == manager
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+        max_attempts: 3
+        window: 120s
+      update_config:
+        parallelism: 1
+        delay: 10s
+        order: stop-first
+    volumes:
+      - /etc/timezone:/etc/timezone:ro
+      - /etc/localtime:/etc/localtime:ro
+      - "{{ __docker_stack__ca_cert_bundle }}:/etc/ssl/certs/ca-certificates.crt:ro"
+      - "{{ __docker_stack__audiobookshelf__config_dir }}:/config"
+      - "{{ __docker_stack__audiobookshelf__metadata_dir }}:/metadata"
+      - "{{ __docker_stack__audiobookshelf__audiobooks_path }}:/audiobooks"

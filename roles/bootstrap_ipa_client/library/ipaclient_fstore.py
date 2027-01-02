@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-
 # Authors:
 #   Thomas Woerner <twoerner@redhat.com>
 #
@@ -21,17 +19,14 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
-    'metadata_version': '1.0',
-    'supported_by': 'community',
-    'status': ['preview'],
+    "metadata_version": "1.0",
+    "supported_by": "community",
+    "status": ["preview"],
 }
 
-DOCUMENTATION = '''
+DOCUMENTATION = """
 ---
 module: ipaclient_fstore
 short_description: Backup files using IPA client sysrestore
@@ -43,35 +38,38 @@ options:
     required: yes
 author:
     - Thomas Woerner (@t-woerner)
-'''
+"""
 
-EXAMPLES = '''
+EXAMPLES = """
 - name: Backup /etc/krb5.conf
   ipaclient_fstore:
     backup: "/etc/krb5.conf"
-'''
+"""
 
-RETURN = '''
-'''
+RETURN = """
+"""
 
-from ansible.module_utils.basic import AnsibleModule
 from ansible.module_utils.ansible_ipa_client import (
-    setup_logging, check_imports, paths, sysrestore
+    check_imports,
+    paths,
+    setup_logging,
+    sysrestore,
 )
+from ansible.module_utils.basic import AnsibleModule
 
 
 def main():
     module = AnsibleModule(
-        argument_spec=dict(
-            backup=dict(required=True, type='str'),
-        ),
+        argument_spec={
+            "backup": {"required": True, "type": "str"},
+        },
     )
 
     module._ansible_debug = True
     check_imports(module)
     setup_logging()
 
-    backup = module.params.get('backup')
+    backup = module.params.get("backup")
 
     fstore = sysrestore.FileStore(paths.IPA_CLIENT_SYSRESTORE)
     if not fstore.has_file(backup):
@@ -81,5 +79,5 @@ def main():
     module.exit_json(changed=False)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

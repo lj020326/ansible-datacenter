@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-
 # Authors:
 #   Thomas Woerner <twoerner@redhat.com>
 #
@@ -21,38 +19,94 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-from __future__ import (absolute_import, division, print_function)
 
-__metaclass__ = type
+__all__ = [
+    "DN",
+    "EXTERNAL_CA_TRUST_FLAGS",
+    "IPA_CA_TRUST_FLAGS",
+    "IPA_PYTHON_VERSION",
+    "NUM_VERSION",
+    "CalledProcessError",
+    "Env",
+    "IPAChangeConf",
+    "ReplicaConfig",
+    "ReplicationManager",
+    "SSSDConfig",
+    "ScriptError",
+    "adtrust",
+    "adtrustinstance",
+    "api",
+    "bindinstance",
+    "ca",
+    "certs",
+    "certstore",
+    "check_dirsrv",
+    "check_dns_resolution",
+    "check_domain_level_is_supported",
+    "check_remote_fips_mode",
+    "check_remote_version",
+    "common_check",
+    "configure_certmonger",
+    "configure_krb5_conf",
+    "constants",
+    "contextlib",
+    "create_api",
+    "create_ipa_conf",
+    "current_domain_level",
+    "custodiainstance",
+    "dns",
+    "dnsexception",
+    "dnsname",
+    "dnsresolver",
+    "dnsreversename",
+    "dsinstance",
+    "errors",
+    "find_providing_server",
+    "find_providing_servers",
+    "getargspec",
+    "httpinstance",
+    "install_ca_cert",
+    "install_dns_records",
+    "install_http",
+    "install_krb",
+    "install_replica_ds",
+    "installutils",
+    "ipa_generate_password",
+    "ipaldap",
+    "ipautil",
+    "is_ipa_configured",
+    "kernel_keyring",
+    "kinit_keytab",
+    "kra",
+    "krbinstance",
+    "load_pkcs12",
+    "no_matching_interface_for_ip_address_warning",
+    "ntpinstance",
+    "otpdinstance",
+    "parse_version",
+    "paths",
+    "preserve_enrollment_state",
+    "promote_openldap_conf",
+    "promote_sssd",
+    "promotion_check_ipa_domain",
+    "purge_host_keytab",
+    "remove_replica_info_dir",
+    "replica_conn_check",
+    "rpc",
+    "rpc_client",
+    "service",
+    "services",
+    "sysrestore",
+    "tasks",
+    "timeconf",
+    "uninstall_client",
+    "upgradeinstance",
+    "validate_domain_name",
+    "x509",
+]
 
-__all__ = ["contextlib", "dnsexception", "dnsresolver", "dnsreversename",
-           "parse_version", "IPAChangeConf",
-           "certstore", "sysrestore", "ipa_generate_password", "kinit_keytab",
-           "IPA_CA_TRUST_FLAGS", "EXTERNAL_CA_TRUST_FLAGS", "DN",
-           "ScriptError", "services", "tasks", "constants", "errors", "rpc",
-           "x509", "validate_domain_name",
-           "no_matching_interface_for_ip_address_warning",
-           "configure_krb5_conf", "purge_host_keytab", "adtrust",
-           "bindinstance", "ca", "certs", "dns", "httpinstance", "kra",
-           "otpdinstance", "custodiainstance", "service", "upgradeinstance",
-           "find_providing_servers", "find_providing_server", "load_pkcs12",
-           "is_ipa_configured", "ReplicationManager", "replica_conn_check",
-           "install_replica_ds", "install_krb", "install_ca_cert",
-           "install_http", "install_dns_records", "create_ipa_conf",
-           "check_dirsrv", "check_dns_resolution", "configure_certmonger",
-           "remove_replica_info_dir", "preserve_enrollment_state",
-           "uninstall_client", "promote_sssd", "promote_openldap_conf",
-           "rpc_client", "check_remote_fips_mode", "check_remote_version",
-           "common_check", "current_domain_level",
-           "check_domain_level_is_supported", "promotion_check_ipa_domain",
-           "SSSDConfig", "CalledProcessError", "timeconf", "ntpinstance",
-           "dnsname", "kernel_keyring", "krbinstance", "getargspec",
-           "adtrustinstance", "paths", "api", "dsinstance", "ipaldap", "Env",
-           "ipautil", "installutils", "IPA_PYTHON_VERSION", "NUM_VERSION",
-           "ReplicaConfig", "create_api"]
-
-import sys
 import logging
+import sys
 
 # Import getargspec from inspect or provide own getargspec for
 # Python 2 compatibility with Python 3.11+.
@@ -65,26 +119,28 @@ except ImportError:
     # The code is copied from Python 3.10 inspect.py
     # Authors: Ka-Ping Yee <ping@lfw.org>
     #          Yury Selivanov <yselivanov@sprymix.com>
-    ArgSpec = namedtuple('ArgSpec', 'args varargs keywords defaults')
+    ArgSpec = namedtuple("ArgSpec", "args varargs keywords defaults")
 
     def getargspec(func):
-        args, varargs, varkw, defaults, kwonlyargs, _kwonlydefaults, \
-            ann = getfullargspec(func)
+        args, varargs, varkw, defaults, kwonlyargs, _kwonlydefaults, ann = (
+            getfullargspec(func)
+        )
         if kwonlyargs or ann:
             raise ValueError(
                 "Function has keyword-only parameters or annotations"
-                ", use inspect.signature() API which can support them")
+                ", use inspect.signature() API which can support them"
+            )
         return ArgSpec(args, varargs, varkw, defaults)
 
 
 try:
     from contextlib import contextmanager as contextlib_contextmanager
+
     from ipapython.version import NUM_VERSION, VERSION
 
     if NUM_VERSION < 30201:
         # See ipapython/version.py
-        IPA_MAJOR, IPA_MINOR, IPA_RELEASE = [int(x) for x in
-                                             VERSION.split(".", 2)]
+        IPA_MAJOR, IPA_MINOR, IPA_RELEASE = [int(x) for x in VERSION.split(".", 2)]
         IPA_PYTHON_VERSION = IPA_MAJOR * 10000 + IPA_MINOR * 100 + IPA_RELEASE
     else:
         IPA_PYTHON_VERSION = NUM_VERSION
@@ -98,70 +154,96 @@ try:
         import dns.name as dnsname
         import dns.resolver as dnsresolver
         import dns.reversename as dnsreversename
-
-        from pkg_resources import parse_version
-
         from ipaclient.install.ipachangeconf import IPAChangeConf
         from ipalib.install import certstore, sysrestore
         from ipapython.ipautil import ipa_generate_password
+        from pkg_resources import parse_version
+
         try:
             from ipalib.kinit import kinit_keytab
         except ImportError:
             from ipalib.install.kinit import kinit_keytab
-        from ipapython import ipaldap, ipautil, kernel_keyring
-        from ipapython.certdb import IPA_CA_TRUST_FLAGS, \
-            EXTERNAL_CA_TRUST_FLAGS
-        from ipapython.dn import DN
-        from ipapython.admintool import ScriptError
-        from ipapython.ipa_log_manager import standard_logging_setup
-        from ipaplatform import services
-        from ipaplatform.tasks import tasks
-        from ipaplatform.paths import paths
+        from ipaclient.install.client import configure_krb5_conf, purge_host_keytab
         from ipalib import api, constants, create_api, errors, rpc, x509
         from ipalib.config import Env
         from ipalib.util import (
+            no_matching_interface_for_ip_address_warning,
             validate_domain_name,
-            no_matching_interface_for_ip_address_warning)
-        from ipaclient.install.client import configure_krb5_conf, \
-            purge_host_keytab
+        )
+        from ipaplatform import services
+        from ipaplatform.paths import paths
+        from ipaplatform.tasks import tasks
+        from ipapython import ipaldap, ipautil, kernel_keyring
+        from ipapython.admintool import ScriptError
+        from ipapython.certdb import EXTERNAL_CA_TRUST_FLAGS, IPA_CA_TRUST_FLAGS
+        from ipapython.dn import DN
+        from ipapython.ipa_log_manager import standard_logging_setup
         from ipaserver.install import (
-            adtrust, bindinstance, ca, certs, dns, dsinstance, httpinstance,
-            installutils, kra, krbinstance,
-            otpdinstance, custodiainstance, service, upgradeinstance)
-        from ipaserver.install import adtrustinstance
+            adtrust,
+            adtrustinstance,
+            bindinstance,
+            ca,
+            certs,
+            custodiainstance,
+            dns,
+            dsinstance,
+            httpinstance,
+            installutils,
+            kra,
+            krbinstance,
+            otpdinstance,
+            service,
+            upgradeinstance,
+        )
+
         try:
-            from ipaserver.masters import (
-                find_providing_servers, find_providing_server)
+            from ipaserver.masters import find_providing_server, find_providing_servers
         except ImportError:
             from ipaserver.install.service import (
-                find_providing_servers, find_providing_server)
-        from ipaserver.install.installutils import (
-            ReplicaConfig, load_pkcs12)
+                find_providing_server,
+                find_providing_servers,
+            )
+        from ipaserver.install.installutils import ReplicaConfig, load_pkcs12
+
         try:
             from ipalib.facts import is_ipa_configured
         except ImportError:
             from ipaserver.install.installutils import is_ipa_configured
-        from ipaserver.install.replication import (
-            ReplicationManager, replica_conn_check)
+        from subprocess import CalledProcessError
+
+        import SSSDConfig
+        from ipaserver.install.replication import ReplicationManager, replica_conn_check
         from ipaserver.install.server.replicainstall import (
-            make_pkcs12_info, install_replica_ds, install_krb, install_ca_cert,
-            install_http, install_dns_records, create_ipa_conf, check_dirsrv,
-            check_dns_resolution, configure_certmonger,
-            remove_replica_info_dir,
+            check_dirsrv,
+            check_dns_resolution,
+            check_domain_level_is_supported,
+            check_remote_fips_mode,
+            check_remote_version,
+            common_check,
+            configure_certmonger,
+            create_ipa_conf,
+            current_domain_level,
+            install_ca_cert,
+            install_dns_records,
+            install_http,
+            install_krb,
+            install_replica_ds,
+            make_pkcs12_info,
             # common_cleanup,
-            preserve_enrollment_state, uninstall_client,
-            promote_sssd, promote_openldap_conf, rpc_client,
-            check_remote_fips_mode, check_remote_version, common_check,
-            current_domain_level, check_domain_level_is_supported,
+            preserve_enrollment_state,
+            promote_openldap_conf,
+            promote_sssd,
             # enroll_dl0_replica,
             # ensure_enrolled,
-            promotion_check_ipa_domain
+            promotion_check_ipa_domain,
+            remove_replica_info_dir,
+            rpc_client,
+            uninstall_client,
         )
-        import SSSDConfig
-        from subprocess import CalledProcessError
 
         try:
             from ipaclient.install import timeconf
+
             time_service = "chronyd"  # pylint: disable=invalid-name
             ntpinstance = None  # pylint: disable=invalid-name
         except ImportError:
@@ -170,11 +252,12 @@ try:
             except ImportError:
                 from ipaclient import ntpconf as timeconf
             from ipaserver.install import ntpinstance
+
             time_service = "ntpd"  # pylint: disable=invalid-name
 
     else:
         # IPA version < 4.6
-        raise RuntimeError("freeipa version '%s' is too old" % VERSION)
+        raise RuntimeError(f"freeipa version '{VERSION}' is too old")
 
 except ImportError as _err:
     ANSIBLE_IPA_REPLICA_MODULE_IMPORT_ERROR = str(_err)
@@ -192,8 +275,12 @@ logger = logging.getLogger("ipa-server-install")
 def setup_logging():
     # logger.setLevel(logging.DEBUG)
     standard_logging_setup(
-        paths.IPAREPLICA_INSTALL_LOG, verbose=False, debug=False,
-        filemode='a', console_format='%(message)s')
+        paths.IPAREPLICA_INSTALL_LOG,
+        verbose=False,
+        debug=False,
+        filemode="a",
+        console_format="%(message)s",
+    )
 
 
 @contextlib_contextmanager
@@ -205,7 +292,7 @@ def redirect_stdout(stream):
         sys.stdout = sys.__stdout__
 
 
-class AnsibleModuleLog():
+class AnsibleModuleLog:
     def __init__(self, module):
         self.module = module
         _ansible_module_log = self
@@ -244,7 +331,7 @@ class AnsibleModuleLog():
 
 
 # pylint: disable=too-many-instance-attributes, useless-object-inheritance
-class installer_obj(object):  # pylint: disable=invalid-name
+class installer_obj:  # pylint: disable=invalid-name
     def __init__(self):
         # CompatServerReplicaInstall
         self.ca_cert_files = None
@@ -328,20 +415,21 @@ def gen_env_boostrap_finalize_core(etc_ipa, default_config):
     env = Env()
     # env._bootstrap(context='installer', confdir=paths.ETC_IPA, log=None)
     # env._finalize_core(**dict(constants.DEFAULT_CONFIG))
-    env._bootstrap(context='installer', confdir=etc_ipa, log=None)
+    env._bootstrap(context="installer", confdir=etc_ipa, log=None)
     env._finalize_core(**dict(default_config))
     return env
 
 
 def api_bootstrap_finalize(env):
     # pylint: disable=no-member
-    xmlrpc_uri = \
-        'https://{0}/ipa/xml'.format(ipautil.format_netloc(env.host))
-    api.bootstrap(in_server=True,
-                  context='installer',
-                  confdir=paths.ETC_IPA,
-                  ldap_uri=installutils.realm_to_ldapi_uri(env.realm),
-                  xmlrpc_uri=xmlrpc_uri)
+    xmlrpc_uri = f"https://{ipautil.format_netloc(env.host)}/ipa/xml"
+    api.bootstrap(
+        in_server=True,
+        context="installer",
+        confdir=paths.ETC_IPA,
+        ldap_uri=installutils.realm_to_ldapi_uri(env.realm),
+        xmlrpc_uri=xmlrpc_uri,
+    )
     # pylint: enable=no-member
     api.finalize()
 
@@ -352,7 +440,7 @@ def gen_ReplicaConfig():  # pylint: disable=invalid-name
         # pylint: disable=useless-super-delegation
         def __init__(self, top_dir=None):
             # pylint: disable=super-with-arguments
-            super(ExtendedReplicaConfig, self).__init__(top_dir)
+            super().__init__(top_dir)
 
         # def __getattribute__(self, attr):
         #     value = super(ExtendedReplicaConfig, self).__getattribute__(
@@ -377,6 +465,7 @@ def gen_ReplicaConfig():  # pylint: disable=invalid-name
         def knobs(self):
             for name in self.__dict__:
                 yield self, name
+
     # pylint: enable=too-many-instance-attributes
 
     # pylint: disable=attribute-defined-outside-init
@@ -400,10 +489,17 @@ def gen_ReplicaConfig():  # pylint: disable=invalid-name
     return config
 
 
-def replica_ds_init_info(ansible_log,
-                         config, options_, ca_is_configured, remote_api,
-                         ds_ca_subject, ca_file,
-                         promote=False, pkcs12_info=None):
+def replica_ds_init_info(
+    ansible_log,
+    config,
+    options_,
+    ca_is_configured,
+    remote_api,
+    ds_ca_subject,
+    ca_file,
+    promote=False,
+    pkcs12_info=None,
+):
 
     dsinstance.check_ports()
 
@@ -411,8 +507,7 @@ def replica_ds_init_info(ansible_log,
     # that. Otherwise the ds setup will create the CA
     # cert
     if pkcs12_info is None:
-        pkcs12_info = make_pkcs12_info(config.dir, "dscert.p12",
-                                       "dirsrv_pin.txt")
+        pkcs12_info = make_pkcs12_info(config.dir, "dscert.p12", "dirsrv_pin.txt")
 
     # during replica install, this gets invoked before local DS is
     # available, so use the remote api.
@@ -423,8 +518,7 @@ def replica_ds_init_info(ansible_log,
     #         config.subject_base)
     ca_subject = ds_ca_subject
 
-    ds = dsinstance.DsInstance(
-        config_ldif=options_.dirsrv_config_file)
+    ds = dsinstance.DsInstance(config_ldif=options_.dirsrv_config_file)
     ds.set_output(ansible_log)
 
     # Source: ipaserver/install/dsinstance.py
@@ -459,36 +553,35 @@ def replica_ds_init_info(ansible_log,
     # from __setup_replica
 
     # Always connect to ds over ldapi
-    ldap_uri = ipaldap.get_ldap_uri(protocol='ldapi', realm=ds.realm)
+    ldap_uri = ipaldap.get_ldap_uri(protocol="ldapi", realm=ds.realm)
     conn = ipaldap.LDAPClient(ldap_uri)
     conn.external_bind()
 
     return ds
 
 
-def ansible_module_get_parsed_ip_addresses(ansible_module,
-                                           param='ip_addresses'):
+def ansible_module_get_parsed_ip_addresses(ansible_module, param="ip_addresses"):
     ip_addrs = []
     for ip in ansible_module.params.get(param):
         try:
             ip_parsed = ipautil.CheckedIPAddress(ip)
-        except Exception as e:
-            ansible_module.fail_json(
-                msg="Invalid IP Address %s: %s" % (ip, e))
+        except (TypeError, ValueError) as e:
+            ansible_module.fail_json(msg=f"Invalid IP Address {ip}: {e}")
         ip_addrs.append(ip_parsed)
     return ip_addrs
 
 
 def gen_remote_api(master_host_name, etc_ipa):
-    ldapuri = 'ldaps://%s' % ipautil.format_netloc(master_host_name)
-    xmlrpc_uri = 'https://{0}/ipa/xml'.format(
-        ipautil.format_netloc(master_host_name))
+    ldapuri = f"ldaps://{ipautil.format_netloc(master_host_name)}"
+    xmlrpc_uri = f"https://{ipautil.format_netloc(master_host_name)}/ipa/xml"
     remote_api = create_api(mode=None)
-    remote_api.bootstrap(in_server=True,
-                         context='installer',
-                         confdir=etc_ipa,
-                         ldap_uri=ldapuri,
-                         xmlrpc_uri=xmlrpc_uri)
+    remote_api.bootstrap(
+        in_server=True,
+        context="installer",
+        confdir=etc_ipa,
+        ldap_uri=ldapuri,
+        xmlrpc_uri=xmlrpc_uri,
+    )
     remote_api.finalize()
     return remote_api
 

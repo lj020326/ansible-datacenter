@@ -2,28 +2,28 @@
 
 # ref: https://github.com/lj020326/vsphere-lab-deploy/blob/main/library/clear_vsan_errors.py
 
-from __future__ import print_function
+import atexit
 import logging
-from xml.etree.ElementTree import Element
-from xml.etree.ElementTree import SubElement
-from xml.etree.ElementTree import tostring
+import ssl
+from xml.etree.ElementTree import Element, SubElement, tostring
 
 # import atexit
 import requests
-import ssl
+import urllib3
+from ansible.module_utils.basic import AnsibleModule
 from pyVim import connect
-from pyVim.connect import SmartConnect, Disconnect
-from pyVmomi import vim, vmodl
+from pyVim.connect import SmartConnect
+from pyVmomi import vim
+
+logger = logging.getLogger(__name__)
 
 
 def reset_alarm(**kwargs):
     service_instance = kwargs.get("service_instance")
     payload = _build_payload(**kwargs)
-    logging.debug(payload)
+    logger.debug(payload)
     session = service_instance._stub
-    if not _send_request(payload, session):
-        return False
-    return True
+    return _send_request(payload, session)
 
 
 def _build_payload(**kwargs):
@@ -31,33 +31,34 @@ def _build_payload(**kwargs):
     entity_type = kwargs.get("entity_type")
     alarm_moref = kwargs.get("alarm_moref")
     if not entity_moref or not entity_type or not alarm_moref:
-        raise ValueError("entity_moref, entity_type, and alarm_moref "
-                         "must be set")
+        raise ValueError("entity_moref, entity_type, and alarm_moref must be set")
 
     attribs = {
-        'xmlns:xsd': 'http://www.w3.org/2001/XMLSchema',
-        'xmlns:xsi': 'http://www.w3.org/2001/XMLSchema-instance',
-        'xmlns:soap': 'http://schemas.xmlsoap.org/soap/envelope/'
+        "xmlns:xsd": "http://www.w3.org/2001/XMLSchema",
+        "xmlns:xsi": "http://www.w3.org/2001/XMLSchema-instance",
+        "xmlns:soap": "http://schemas.xmlsoap.org/soap/envelope/",
     }
-    root = Element('soap:Envelope', attribs)
-    body = SubElement(root, 'soap:Body')
-    alarm_status = SubElement(body, 'SetAlarmStatus', {'xmlns': 'urn:vim25'})
-    this = SubElement(alarm_status, '_this', {
-        'xsi:type': 'ManagedObjectReference',
-        'type': 'AlarmManager'
-    })
-    this.text = 'AlarmManager'
-    alarm = SubElement(alarm_status, 'alarm', {'type': 'Alarm'})
+    root = Element("soap:Envelope", attribs)
+    body = SubElement(root, "soap:Body")
+    alarm_status = SubElement(body, "SetAlarmStatus", {"xmlns": "urn:vim25"})
+    this = SubElement(
+        alarm_status,
+        "_this",
+        {"xsi:type": "ManagedObjectReference", "type": "AlarmManager"},
+    )
+    this.text = "AlarmManager"
+    alarm = SubElement(alarm_status, "alarm", {"type": "Alarm"})
     alarm.text = alarm_moref
-    entity = SubElement(alarm_status, 'entity', {
-        'xsi:type': 'ManagedObjectReference',
-        'type': entity_type
-    })
+    entity = SubElement(
+        alarm_status,
+        "entity",
+        {"xsi:type": "ManagedObjectReference", "type": entity_type},
+    )
     entity.text = entity_moref
-    status = SubElement(alarm_status, 'status')
-    status.text = 'green'
+    status = SubElement(alarm_status, "status")
+    status.text = "green"
 
-    return '<?xml version="1.0" encoding="UTF-8"?>{0}'.format(tostring(root))
+    return f'<?xml version="1.0" encoding="UTF-8"?>{tostring(root)}'
 
 
 def _send_request(payload=None, session=None):
@@ -65,18 +66,22 @@ def _send_request(payload=None, session=None):
     host_port = stub.host
     # Ive seen some code in pyvmomi where it seems like we check for http vs
     # https but since the default is https do people really run it on http?
-    url = 'https://{0}/sdk'.format(host_port)
-    logging.debug("Sending {0} to {1}".format(payload, url))
+    url = f"https://{host_port}/sdk"
+    logger.debug(f"Sending {payload} to {url}")
     # I opted to ignore invalid ssl here because that happens in pyvmomi.
     # Once pyvmomi validates ssl it wont take much to make it happen here.
-    res = requests.post(url=url, data=payload, headers={
-        'Cookie': stub.cookie,
-        'SOAPAction': 'urn:vim25',
-        'Content-Type': 'application/xml'
-    }, verify=False)
+    res = requests.post(
+        url=url,
+        data=payload,
+        headers={
+            "Cookie": stub.cookie,
+            "SOAPAction": "urn:vim25",
+            "Content-Type": "application/xml",
+        },
+        verify=False,
+    )
     if res.status_code != 200:
-        logging.debug("Failed to reset alarm. HTTP Status: {0}".format(
-            res.status_code))
+        logger.debug(f"Failed to reset alarm. HTTP Status: {res.status_code}")
         return False
     return True
 
@@ -86,7 +91,7 @@ def print_triggered_alarms(entity=None):
     for alarm in alarms:
         #       print("#"*40)
         # The alarm key looks like alarm-101.host-95
-        return alarm.key.split('.')[0]
+        return alarm.key.split(".")[0]
 
 
 def get_alarm_refs(entity=None):
@@ -94,8 +99,8 @@ def get_alarm_refs(entity=None):
     ret = []
     for alarm_state in alarm_states:
         tdict = {
-            "alarm": alarm_state.key.split('.')[0],
-            "status": alarm_state.overallStatus
+            "alarm": alarm_state.key.split(".")[0],
+            "status": alarm_state.overallStatus,
         }
         ret.append(tdict)
     return ret
@@ -103,7 +108,9 @@ def get_alarm_refs(entity=None):
 
 def get_obj(content, vimtype, name):
     obj = None
-    container = content.viewManager.CreateContainerView(content.rootFolder, vimtype, True)
+    container = content.viewManager.CreateContainerView(
+        content.rootFolder, vimtype, True
+    )
     for c in container.view:
         if name:
             if c.name == name:
@@ -123,7 +130,9 @@ def printAlarms(content, type, name):
 
 def clearAlarmsCycle(SI, content):
     check = 0
-    container = content.viewManager.CreateContainerView(content.rootFolder, [vim.ClusterComputeResource], True)
+    container = content.viewManager.CreateContainerView(
+        content.rootFolder, [vim.ClusterComputeResource], True
+    )
     for ent in container.view:
         if print_triggered_alarms(entity=ent) is not None:
             print(ent.name + ", id: " + str(ent))
@@ -131,9 +140,9 @@ def clearAlarmsCycle(SI, content):
             check = 1
             reset_alarm(
                 entity_moref=ent._moId,
-                entity_type='ClusterComputeResource',
+                entity_type="ClusterComputeResource",
                 alarm_moref=print_triggered_alarms(entity=ent).strip(),
-                service_instance=SI
+                service_instance=SI,
             )
             for host in ent.host:
                 if print_triggered_alarms(entity=host) is not None:
@@ -141,12 +150,14 @@ def clearAlarmsCycle(SI, content):
                     printAlarms(content, [vim.HostSystem], host.name)
                     reset_alarm(
                         entity_moref=host._moId,
-                        entity_type='HostSystem',
+                        entity_type="HostSystem",
                         alarm_moref=print_triggered_alarms(entity=host).strip(),
-                        service_instance=SI
+                        service_instance=SI,
                     )
 
-    container = content.viewManager.CreateContainerView(content.rootFolder, [vim.Datacenter], True)
+    container = content.viewManager.CreateContainerView(
+        content.rootFolder, [vim.Datacenter], True
+    )
     for ent in container.view:
         if print_triggered_alarms(entity=ent) is not None:
             print(ent.name + ", id: " + str(ent))
@@ -154,9 +165,9 @@ def clearAlarmsCycle(SI, content):
             printAlarms(content, [vim.Datacenter], ent.name)
             reset_alarm(
                 entity_moref=ent._moId,
-                entity_type='Datacenter',
+                entity_type="Datacenter",
                 alarm_moref=print_triggered_alarms(entity=ent).strip(),
-                service_instance=SI
+                service_instance=SI,
             )
     return check
 
@@ -169,44 +180,54 @@ def connect_to_api(vchost, vc_user, vc_pwd):
         try:
             context = ssl.SSLContext(ssl.PROTOCOL_SSLv23)
             context.verify_mode = ssl.CERT_NONE
-            service_instance = SmartConnect(host=vchost, user=vc_user, pwd=vc_pwd, sslContext=context)
-        except Exception as e:
-            raise Exception(e)
+            service_instance = SmartConnect(
+                host=vchost, user=vc_user, pwd=vc_pwd, sslContext=context
+            )
+        except (requests.ConnectionError, ssl.SSLError, vim.fault.InvalidLogin) as e:
+            raise RuntimeError("Unable to connect to vCenter") from e
     return service_instance.RetrieveContent()
 
 
 def main():
     module = AnsibleModule(
-        argument_spec=dict(
-            vcenter=dict(required=True, type='str'),
-            user=dict(required=True, type='str'),
-            passwd=dict(required=True, type='str', no_log=True),
-        ),
+        argument_spec={
+            "vcenter": {"required": True, "type": "str"},
+            "user": {"required": True, "type": "str"},
+            "passwd": {"required": True, "type": "str", "no_log": True},
+        },
         supports_check_mode=False,
     )
 
-    requests.packages.urllib3.disable_warnings()
+    urllib3.disable_warnings()
     try:
-        SI = connect.SmartConnect(host=module.params['vcenter'],
-                                  user=module.params['user'],
-                                  pwd=module.params['passwd'])
+        SI = connect.SmartConnect(
+            host=module.params["vcenter"],
+            user=module.params["user"],
+            pwd=module.params["passwd"],
+        )
 
     except (requests.ConnectionError, ssl.SSLError):
         try:
             context = ssl.SSLContext(ssl.PROTOCOL_SSLv23)
             context.verify_mode = ssl.CERT_NONE
-            SI = connect.SmartConnect(host=module.params['vcenter'],
-                                      user=module.params['user'],
-                                      pwd=module.params['passwd'],
-                                      sslContext=context)
+            SI = connect.SmartConnect(
+                host=module.params["vcenter"],
+                user=module.params["user"],
+                pwd=module.params["passwd"],
+                sslContext=context,
+            )
 
-        except Exception as e:
-            raise Exception(e)
+        except (requests.ConnectionError, ssl.SSLError, vim.fault.InvalidLogin) as e:
+            raise RuntimeError("Unable to connect to vCenter") from e
     except vim.fault.InvalidLogin:
-        module.fail_json(msg='exception while connecting to vCenter, login failure, check username and password')
+        module.fail_json(
+            msg="exception while connecting to vCenter, login failure, check username and password"
+        )
 
     if not SI:
-        module.fail_json(msg='exception while connecting to vCenter, no Service Instance')
+        module.fail_json(
+            msg="exception while connecting to vCenter, no Service Instance"
+        )
 
     atexit.register(connect.Disconnect, SI)
 
@@ -217,8 +238,6 @@ def main():
 
     module.exit_json(changed=True, result="vSAN Errors are cleared!!!!")
 
-
-from ansible.module_utils.basic import *
 
 # Start program
 if __name__ == "__main__":

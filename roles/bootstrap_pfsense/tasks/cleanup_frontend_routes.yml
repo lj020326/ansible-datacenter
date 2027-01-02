@@ -1,0 +1,155 @@
+---
+
+- name: Resolve declared state for the current frontend
+  ansible.builtin.set_fact:
+    bootstrap_pfsense__current_expected_frontend: >-
+      {{
+        (
+          bootstrap_pfsense__haproxy_frontends
+          | selectattr('name', 'equalto', bootstrap_pfsense__current_frontend.name)
+          | list
+          | first
+        ) | default({})
+      }}
+
+- name: Clear undeclared default backend bindings
+  pfrest.pfsense.services_haproxy_frontend:
+    api_host: "{{ bootstrap_pfsense__api.host }}"
+    api_port: "{{ bootstrap_pfsense__api.port }}"
+    api_protocol: "{{ bootstrap_pfsense__api.protocol }}"
+    api_username: "{{ bootstrap_pfsense__api.username }}"
+    api_password: "{{ bootstrap_pfsense__api.password }}"
+    api_key: "{{ bootstrap_pfsense__api.key }}"
+    validate_certs: "{{ bootstrap_pfsense__api.validate_certs }}"
+    name: "{{ bootstrap_pfsense__current_frontend.name }}"
+    type: "{{ bootstrap_pfsense__current_frontend.type }}"
+    a_actionitems: "{{ bootstrap_pfsense__current_frontend.a_actionitems | default([], true) }}"
+    a_errorfiles: "{{ bootstrap_pfsense__current_frontend.a_errorfiles | default([], true) }}"
+    a_extaddr: "{{ bootstrap_pfsense__current_frontend.a_extaddr | default([], true) }}"
+    advanced: "{{ bootstrap_pfsense__current_frontend.advanced | default('', true) }}"
+    advanced_bind: "{{ bootstrap_pfsense__current_frontend.advanced_bind | default('', true) }}"
+    backend_serverpool: ""
+    client_timeout: "{{ bootstrap_pfsense__current_frontend.client_timeout | default(30000, true) }}"
+    descr: "{{ bootstrap_pfsense__current_frontend.descr | default('', true) }}"
+    dontlog_normal: "{{ bootstrap_pfsense__current_frontend.dontlog_normal | default(false, true) }}"
+    dontlognull: "{{ bootstrap_pfsense__current_frontend.dontlognull | default(false, true) }}"
+    forwardfor: "{{ bootstrap_pfsense__current_frontend.forwardfor | default(false, true) }}"
+    ha_acls: "{{ bootstrap_pfsense__current_frontend.ha_acls | default([], true) }}"
+    ha_certificates: "{{ bootstrap_pfsense__current_frontend.ha_certificates | default([], true) }}"
+    httpclose: "{{ bootstrap_pfsense__current_frontend.httpclose | default('http-keep-alive', true) }}"
+    log_detailed: "{{ bootstrap_pfsense__current_frontend.log_detailed | default(false, true) }}"
+    log_separate_errors: "{{ bootstrap_pfsense__current_frontend.log_separate_errors | default(false, true) }}"
+    max_connections: >-
+      {{
+        bootstrap_pfsense__current_frontend.max_connections
+        if bootstrap_pfsense__current_frontend.max_connections is defined
+        and bootstrap_pfsense__current_frontend.max_connections is not none
+        else omit
+      }}
+    socket_stats: "{{ bootstrap_pfsense__current_frontend.socket_stats | default(false, true) }}"
+    ssloffloadcert: >-
+      {{
+        bootstrap_pfsense__current_frontend.ssloffloadcert
+        if bootstrap_pfsense__current_frontend.ssloffloadcert is defined
+        and bootstrap_pfsense__current_frontend.ssloffloadcert is not none
+        else omit
+      }}
+    status: "{{ bootstrap_pfsense__current_frontend.status | default('active', true) }}"
+    lookup_fields:
+      - name
+    state: present
+  when: bootstrap_pfsense__current_frontend.backend_serverpool | default('', true) | length > 0
+  register: bootstrap_pfsense__default_backend_result
+  no_log: true
+
+- name: Track default backend cleanup changes
+  ansible.builtin.set_fact:
+    bootstrap_pfsense__haproxy_config_changed: >-
+      {{ bootstrap_pfsense__haproxy_config_changed | bool or bootstrap_pfsense__default_backend_result.changed | default(false) }}
+
+- name: Remove undeclared HAProxy frontend actions
+  pfrest.pfsense.services_haproxy_frontend_action:
+    api_host: "{{ bootstrap_pfsense__api.host }}"
+    api_port: "{{ bootstrap_pfsense__api.port }}"
+    api_protocol: "{{ bootstrap_pfsense__api.protocol }}"
+    api_username: "{{ bootstrap_pfsense__api.username }}"
+    api_password: "{{ bootstrap_pfsense__api.password }}"
+    api_key: "{{ bootstrap_pfsense__api.key }}"
+    validate_certs: "{{ bootstrap_pfsense__api.validate_certs }}"
+    name: "{{ bootstrap_pfsense__action_item.name | default(omit) }}"
+    acl: "{{ bootstrap_pfsense__action_item.acl }}"
+    action: "{{ bootstrap_pfsense__action_item.action }}"
+    backend: "{{ bootstrap_pfsense__action_item.backend | default(omit) }}"
+    customaction: "{{ bootstrap_pfsense__action_item.customaction | default(omit) }}"
+    fmt: "{{ bootstrap_pfsense__action_item.fmt | default(omit) }}"
+    rule: "{{ bootstrap_pfsense__action_item.rule | default(omit) }}"
+    lookup_fields: >-
+      {{
+        ['acl', 'action', 'backend']
+        if bootstrap_pfsense__action_item.backend | default('', true) | length > 0
+        else ['acl', 'action']
+      }}
+    parent_lookup_query:
+      name: "{{ bootstrap_pfsense__current_frontend.name }}"
+    state: absent
+  loop: "{{ bootstrap_pfsense__current_frontend.a_actionitems | default([], true) }}"
+  loop_control:
+    loop_var: bootstrap_pfsense__action_item
+    label: "{{ bootstrap_pfsense__action_item.acl | default('unnamed') }} {{ bootstrap_pfsense__action_item.action | default('') }}"
+  when: >-
+    not (
+      bootstrap_pfsense__current_expected_frontend.a_actionitems | default([])
+      | selectattr('acl', 'equalto', bootstrap_pfsense__action_item.acl | default(''))
+      | selectattr('action', 'equalto', bootstrap_pfsense__action_item.action | default(''))
+      | selectattr('backend', 'equalto', bootstrap_pfsense__action_item.backend | default(''))
+      | list | length > 0
+    )
+  register: bootstrap_pfsense__stale_action_results
+  no_log: true
+
+- name: Track frontend action cleanup changes
+  ansible.builtin.set_fact:
+    bootstrap_pfsense__haproxy_config_changed: >-
+      {{
+        bootstrap_pfsense__haproxy_config_changed | bool
+        or (bootstrap_pfsense__stale_action_results.results | default([]) | selectattr('changed') | list | length > 0)
+      }}
+
+- name: Remove undeclared HAProxy frontend ACLs
+  pfrest.pfsense.services_haproxy_frontend_acl:
+    api_host: "{{ bootstrap_pfsense__api.host }}"
+    api_port: "{{ bootstrap_pfsense__api.port }}"
+    api_protocol: "{{ bootstrap_pfsense__api.protocol }}"
+    api_username: "{{ bootstrap_pfsense__api.username }}"
+    api_password: "{{ bootstrap_pfsense__api.password }}"
+    api_key: "{{ bootstrap_pfsense__api.key }}"
+    validate_certs: "{{ bootstrap_pfsense__api.validate_certs }}"
+    name: "{{ bootstrap_pfsense__acl_item.name }}"
+    expression: "{{ bootstrap_pfsense__acl_item.expression }}"
+    value: "{{ bootstrap_pfsense__acl_item.value }}"
+    casesensitive: "{{ bootstrap_pfsense__acl_item.casesensitive | default(false) }}"
+    not: "{{ bootstrap_pfsense__acl_item.not | default(false) }}"
+    lookup_fields:
+      - name
+    parent_lookup_query:
+      name: "{{ bootstrap_pfsense__current_frontend.name }}"
+    state: absent
+  loop: "{{ bootstrap_pfsense__current_frontend.ha_acls | default([], true) }}"
+  loop_control:
+    loop_var: bootstrap_pfsense__acl_item
+    label: "{{ bootstrap_pfsense__acl_item.name }}"
+  when: >-
+    bootstrap_pfsense__acl_item.name not in (
+      bootstrap_pfsense__current_expected_frontend.ha_acls | default([])
+      | map(attribute='name') | list
+    )
+  register: bootstrap_pfsense__stale_acl_results
+  no_log: true
+
+- name: Track frontend ACL cleanup changes
+  ansible.builtin.set_fact:
+    bootstrap_pfsense__haproxy_config_changed: >-
+      {{
+        bootstrap_pfsense__haproxy_config_changed | bool
+        or (bootstrap_pfsense__stale_acl_results.results | default([]) | selectattr('changed') | list | length > 0)
+      }}

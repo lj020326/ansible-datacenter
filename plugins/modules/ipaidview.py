@@ -1,8 +1,5 @@
 ## source: https://github.com/freeipa/ansible-freeipa
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
     "metadata_version": "1.0",
@@ -106,20 +103,21 @@ RETURN = """
 """
 
 
-from ansible.module_utils.ansible_freeipa_module import \
-    IPAAnsibleModule, compare_args_ipa, gen_add_del_lists, gen_add_list, \
-    gen_intersection_list, ipalib_errors
-from ansible.module_utils import six
-
-if six.PY3:
-    unicode = str
+from ansible.module_utils.ansible_freeipa_module import (
+    IPAAnsibleModule,
+    compare_args_ipa,
+    gen_add_del_lists,
+    gen_add_list,
+    gen_intersection_list,
+    ipalib_errors,
+)
 
 
 def find_idview(module, name):
     """Find if a idview with the given name already exist."""
     try:
         _result = module.ipa_command("idview_show", name, {"all": True})
-    except Exception:  # pylint: disable=broad-except
+    except ipalib_errors.NotFound:
         # An exception is raised if idview name is not found.
         return None
     return _result["result"]
@@ -151,26 +149,48 @@ def gen_member_args(host):
 
 def main():
     ansible_module = IPAAnsibleModule(
-        argument_spec=dict(
+        argument_spec={
             # general
-            name=dict(type="list", elements="str", required=True,
-                      aliases=["cn"]),
+            "name": {
+                "type": "list",
+                "elements": "str",
+                "required": True,
+                "aliases": ["cn"],
+            },
             # present
-            description=dict(type="str", required=False, aliases=["desc"]),
-            domain_resolution_order=dict(type="str", required=False,
-                                         aliases=["ipadomainresolutionorder"]),
-            host=dict(type="list", elements="str", required=False,
-                      aliases=["hosts"], default=None),
-            rename=dict(type="str", required=False, aliases=["new_name"]),
-            delete_continue=dict(type="bool", required=False,
-                                 aliases=['continue'], default=None),
+            "description": {"type": "str", "required": False, "aliases": ["desc"]},
+            "domain_resolution_order": {
+                "type": "str",
+                "required": False,
+                "aliases": ["ipadomainresolutionorder"],
+            },
+            "host": {
+                "type": "list",
+                "elements": "str",
+                "required": False,
+                "aliases": ["hosts"],
+                "default": None,
+            },
+            "rename": {"type": "str", "required": False, "aliases": ["new_name"]},
+            "delete_continue": {
+                "type": "bool",
+                "required": False,
+                "aliases": ["continue"],
+                "default": None,
+            },
             # action
-            action=dict(type="str", default="idview",
-                        choices=["member", "idview"]),
+            "action": {
+                "type": "str",
+                "default": "idview",
+                "choices": ["member", "idview"],
+            },
             # state
-            state=dict(type="str", default="present",
-                       choices=["present", "absent", "renamed"]),
-        ),
+            "state": {
+                "type": "str",
+                "default": "present",
+                "choices": ["present", "absent", "renamed"],
+            },
+        },
         supports_check_mode=True,
     )
 
@@ -183,8 +203,7 @@ def main():
 
     # present
     description = ansible_module.params_get("description")
-    domain_resolution_order = ansible_module.params_get(
-        "domain_resolution_order")
+    domain_resolution_order = ansible_module.params_get("domain_resolution_order")
     host = ansible_module.params_get("host")
     rename = ansible_module.params_get("rename")
 
@@ -202,8 +221,7 @@ def main():
 
     if state == "present":
         if len(names) != 1:
-            ansible_module.fail_json(
-                msg="Only one idview can be added at a time.")
+            ansible_module.fail_json(msg="Only one idview can be added at a time.")
         invalid = ["delete_continue", "rename"]
         if action == "member":
             invalid += ["description", "domain_resolution_order"]
@@ -211,15 +229,15 @@ def main():
     if state == "renamed":
         if len(names) != 1:
             ansible_module.fail_json(
-                msg="Only one idoverridegroup can be renamed at a time.")
+                msg="Only one idoverridegroup can be renamed at a time."
+            )
         if not rename:
-            ansible_module.fail_json(
-                msg="Rename is required for state: renamed.")
+            ansible_module.fail_json(msg="Rename is required for state: renamed.")
         if action == "member":
             ansible_module.fail_json(
-                msg="Action member can not be used with state: renamed.")
-        invalid = ["description", "domain_resolution_order", "host",
-                   "delete_continue"]
+                msg="Action member can not be used with state: renamed."
+            )
+        invalid = ["description", "domain_resolution_order", "host", "delete_continue"]
 
     if state == "absent":
         if len(names) < 1:
@@ -237,7 +255,6 @@ def main():
 
     # Connect to IPA API
     with ansible_module.ipa_connect():
-
         commands = []
         for name in names:
             # Make sure idview exists
@@ -248,7 +265,6 @@ def main():
 
             # Create command
             if state == "present":
-
                 # Generate args
                 args = gen_args(description, domain_resolution_order)
 
@@ -258,59 +274,54 @@ def main():
                         # For all settings is args, check if there are
                         # different settings in the find result.
                         # If yes: modify
-                        if not compare_args_ipa(ansible_module, args,
-                                                res_find):
+                        if not compare_args_ipa(ansible_module, args, res_find):
                             commands.append([name, "idview_mod", args])
                     else:
                         commands.append([name, "idview_add", args])
                         res_find = {}
 
                     member_args = gen_member_args(host)
-                    if not compare_args_ipa(ansible_module, member_args,
-                                            res_find):
-
+                    if not compare_args_ipa(ansible_module, member_args, res_find):
                         # Generate addition and removal lists
                         host_add, host_del = gen_add_del_lists(
-                            host, res_find.get("appliedtohosts"))
+                            host, res_find.get("appliedtohosts")
+                        )
 
                 elif action == "member":
                     if res_find is None:
-                        ansible_module.fail_json(
-                            msg="No idview '%s'" % name)
+                        ansible_module.fail_json(msg=f"No idview '{name}'")
 
                     # Reduce add lists for host
                     # to new entries only that are not in res_find.
                     if host is not None:
-                        host_add = gen_add_list(
-                            host, res_find.get("appliedtohosts"))
+                        host_add = gen_add_list(host, res_find.get("appliedtohosts"))
 
             elif state == "absent":
                 if action == "idview":
                     if res_find is not None:
                         commands.append(
-                            [name, "idview_del",
-                             {"continue": delete_continue or False}]
+                            [name, "idview_del", {"continue": delete_continue or False}]
                         )
 
                 elif action == "member":
                     if res_find is None:
-                        ansible_module.fail_json(
-                            msg="No idview '%s'" % name)
+                        ansible_module.fail_json(msg=f"No idview '{name}'")
 
                     # Reduce del lists of member_host
                     # to the entries only that are in res_find.
                     if host is not None:
                         host_del = gen_intersection_list(
-                            host, res_find.get("appliedtohosts"))
+                            host, res_find.get("appliedtohosts")
+                        )
 
             elif state == "renamed":
                 if res_find is None:
-                    ansible_module.fail_json(msg="No idview '%s'" % name)
+                    ansible_module.fail_json(msg=f"No idview '{name}'")
                 else:
-                    commands.append([name, 'idview_mod', {"rename": rename}])
+                    commands.append([name, "idview_mod", {"rename": rename}])
 
             else:
-                ansible_module.fail_json(msg="Unkown state '%s'" % state)
+                ansible_module.fail_json(msg=f"Unkown state '{state}'")
 
             # Member management
 
@@ -318,7 +329,7 @@ def main():
             if host_add:
                 for host in host_add:
                     if not valid_host(ansible_module, host):
-                        ansible_module.fail_json("Invalid host '%s'" % host)
+                        ansible_module.fail_json(f"Invalid host '{host}'")
                 commands.append([name, "idview_apply", {"host": host_add}])
 
             # Remove members

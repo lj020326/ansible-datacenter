@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-
 # Authors:
 #   Thomas Woerner <twoerner@redhat.com>
 #
@@ -21,17 +19,14 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
-    'metadata_version': '1.0',
-    'supported_by': 'community',
-    'status': ['preview'],
+    "metadata_version": "1.0",
+    "supported_by": "community",
+    "status": ["preview"],
 }
 
-DOCUMENTATION = '''
+DOCUMENTATION = """
 ---
 module: ipareplica_add_to_ipaservers
 short_description: Add to ipaservers
@@ -60,40 +55,42 @@ options:
     required: yes
 author:
     - Thomas Woerner (@t-woerner)
-'''
+"""
 
-EXAMPLES = '''
-'''
+EXAMPLES = """
+"""
 
-RETURN = '''
-'''
+RETURN = """
+"""
 
 import os
 
-from ansible.module_utils.basic import AnsibleModule
 from ansible.module_utils.ansible_ipa_replica import (
-    check_imports, AnsibleModuleLog, setup_logging, installer, paths,
-    gen_env_boostrap_finalize_core, constants, api_bootstrap_finalize,
-    gen_remote_api, api
+    AnsibleModuleLog,
+    api,
+    api_bootstrap_finalize,
+    check_imports,
+    constants,
+    gen_env_boostrap_finalize_core,
+    gen_remote_api,
+    installer,
+    paths,
+    setup_logging,
 )
-
-from ansible.module_utils import six
-
-if six.PY3:
-    unicode = str
+from ansible.module_utils.basic import AnsibleModule
 
 
 def main():
     ansible_module = AnsibleModule(
-        argument_spec=dict(
+        argument_spec={
             # server
-            setup_kra=dict(required=True, type='bool'),
+            "setup_kra": {"required": True, "type": "bool"},
             # additional
-            config_master_host_name=dict(required=True, type='str'),
-            ccache=dict(required=True, type='str'),
-            installer_ccache=dict(required=True, type='str'),
-            _top_dir=dict(required=True, type='str'),
-        ),
+            "config_master_host_name": {"required": True, "type": "str"},
+            "ccache": {"required": True, "type": "str"},
+            "installer_ccache": {"required": True, "type": "str"},
+            "_top_dir": {"required": True, "type": "str"},
+        },
         supports_check_mode=False,
     )
 
@@ -106,15 +103,14 @@ def main():
 
     options = installer
     # server
-    options.setup_kra = ansible_module.params.get('setup_kra')
+    options.setup_kra = ansible_module.params.get("setup_kra")
     # additional
-    config_master_host_name = ansible_module.params.get(
-        'config_master_host_name')
-    ccache = ansible_module.params.get('ccache')
-    os.environ['KRB5CCNAME'] = ccache
-    options._ccache = ansible_module.params.get('installer_ccache')
+    config_master_host_name = ansible_module.params.get("config_master_host_name")
+    ccache = ansible_module.params.get("ccache")
+    os.environ["KRB5CCNAME"] = ccache
+    options._ccache = ansible_module.params.get("installer_ccache")
     # os.environ['KRB5CCNAME'] = ansible_module.params.get('installer_ccache')
-    options._top_dir = ansible_module.params.get('_top_dir')
+    options._top_dir = ansible_module.params.get("_top_dir")
 
     # init #
 
@@ -122,8 +118,7 @@ def main():
 
     options = installer
 
-    env = gen_env_boostrap_finalize_core(paths.ETC_IPA,
-                                         constants.DEFAULT_CONFIG)
+    env = gen_env_boostrap_finalize_core(paths.ETC_IPA, constants.DEFAULT_CONFIG)
     api_bootstrap_finalize(env)
     # config = gen_ReplicaConfig()
 
@@ -131,26 +126,26 @@ def main():
     # installer._remote_api = remote_api
 
     conn = remote_api.Backend.ldap2
-    ccache = os.environ['KRB5CCNAME']
+    ccache = os.environ["KRB5CCNAME"]
 
     ansible_log.debug("-- HOSTGROUP_ADD_MEMBER --")
     try:
         ansible_log.debug("-- CONNECT --")
         conn.connect(ccache=installer._ccache)
-        remote_api.Command['hostgroup_add_member'](
-            u'ipaservers',
-            host=[unicode(api.env.host)],
+        remote_api.Command["hostgroup_add_member"](
+            "ipaservers",
+            host=[str(api.env.host)],
         )
     finally:
         if conn.isconnected():
             ansible_log.debug("-- DISCONNECT --")
             conn.disconnect()
-        os.environ['KRB5CCNAME'] = ccache
+        os.environ["KRB5CCNAME"] = ccache
 
     # done #
 
     ansible_module.exit_json(changed=True)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

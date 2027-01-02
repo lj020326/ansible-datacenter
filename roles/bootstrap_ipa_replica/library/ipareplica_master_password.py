@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-
 # Authors:
 #   Thomas Woerner <twoerner@redhat.com>
 #
@@ -21,17 +19,14 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
-    'metadata_version': '1.0',
-    'supported_by': 'community',
-    'status': ['preview'],
+    "metadata_version": "1.0",
+    "supported_by": "community",
+    "status": ["preview"],
 }
 
-DOCUMENTATION = '''
+DOCUMENTATION = """
 ---
 module: ipareplica_master_password
 short_description: Generate kerberos master password if not given
@@ -44,30 +39,32 @@ options:
     required: no
 author:
     - Thomas Woerner (@t-woerner)
-'''
+"""
 
-EXAMPLES = '''
-'''
+EXAMPLES = """
+"""
 
-RETURN = '''
+RETURN = """
 password:
   description: The master password
   type: str
   returned: always
-'''
+"""
 
-from ansible.module_utils.basic import AnsibleModule
 from ansible.module_utils.ansible_ipa_replica import (
-    check_imports, setup_logging, ipa_generate_password
+    check_imports,
+    ipa_generate_password,
+    setup_logging,
 )
+from ansible.module_utils.basic import AnsibleModule
 
 
 def main():
     module = AnsibleModule(
-        argument_spec=dict(
+        argument_spec={
             # basic
-            master_password=dict(required=False, type='str', no_log=True),
-        ),
+            "master_password": {"required": False, "type": "str", "no_log": True},
+        },
         supports_check_mode=False,
     )
 
@@ -75,14 +72,13 @@ def main():
     check_imports(module)
     setup_logging()
 
-    master_password = module.params.get('master_password')
+    master_password = module.params.get("master_password")
 
     if not master_password:
         master_password = ipa_generate_password()
 
-    module.exit_json(changed=True,
-                     password=master_password)
+    module.exit_json(changed=True, password=master_password)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

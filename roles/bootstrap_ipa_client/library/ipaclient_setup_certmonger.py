@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-
 # Authors:
 #   Thomas Woerner <twoerner@redhat.com>
 #
@@ -21,17 +19,14 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
-    'metadata_version': '1.0',
-    'supported_by': 'community',
-    'status': ['preview'],
+    "metadata_version": "1.0",
+    "supported_by": "community",
+    "status": ["preview"],
 }
 
-DOCUMENTATION = '''
+DOCUMENTATION = """
 ---
 module: ipaclient_setup_certmonger
 short_description: Setup certmonger for IPA client
@@ -61,9 +56,9 @@ options:
     required: yes
 author:
     - Thomas Woerner (@t-woerner)
-'''
+"""
 
-EXAMPLES = '''
+EXAMPLES = """
 - name: Setup certmonger for IPA client
   ipaclient_setup_certmonger:
     realm: EXAMPLE.COM
@@ -71,27 +66,32 @@ EXAMPLES = '''
     subject_base: O=EXAMPLE.COM
     ca_enabled: true
     request_cert: false
-'''
+"""
 
-RETURN = '''
-'''
+RETURN = """
+"""
 
-from ansible.module_utils.basic import AnsibleModule
 from ansible.module_utils.ansible_ipa_client import (
-    setup_logging, check_imports,
-    options, sysrestore, paths, ScriptError, configure_certmonger
+    ScriptError,
+    check_imports,
+    configure_certmonger,
+    options,
+    paths,
+    setup_logging,
+    sysrestore,
 )
+from ansible.module_utils.basic import AnsibleModule
 
 
 def main():
     module = AnsibleModule(
-        argument_spec=dict(
-            realm=dict(required=True, type='str'),
-            hostname=dict(required=True, type='str'),
-            subject_base=dict(required=True, type='str'),
-            ca_enabled=dict(required=True, type='bool'),
-            request_cert=dict(required=True, type='bool'),
-        ),
+        argument_spec={
+            "realm": {"required": True, "type": "str"},
+            "hostname": {"required": True, "type": "str"},
+            "subject_base": {"required": True, "type": "str"},
+            "ca_enabled": {"required": True, "type": "bool"},
+            "request_cert": {"required": True, "type": "bool"},
+        },
         supports_check_mode=False,
     )
 
@@ -99,19 +99,20 @@ def main():
     check_imports(module)
     setup_logging()
 
-    cli_realm = module.params.get('realm')
-    hostname = module.params.get('hostname')
-    subject_base = module.params.get('subject_base')
-    ca_enabled = module.params.get('ca_enabled')
+    cli_realm = module.params.get("realm")
+    hostname = module.params.get("hostname")
+    subject_base = module.params.get("subject_base")
+    ca_enabled = module.params.get("ca_enabled")
 
     fstore = sysrestore.FileStore(paths.IPA_CLIENT_SYSRESTORE)
 
-    options.request_cert = module.params.get('request_cert')
+    options.request_cert = module.params.get("request_cert")
     options.hostname = hostname
 
     try:
-        configure_certmonger(fstore, subject_base, cli_realm, hostname,
-                             options, ca_enabled)
+        configure_certmonger(
+            fstore, subject_base, cli_realm, hostname, options, ca_enabled
+        )
 
     except ScriptError as e:
         module.fail_json(msg=str(e))
@@ -119,5 +120,5 @@ def main():
     module.exit_json(changed=True)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

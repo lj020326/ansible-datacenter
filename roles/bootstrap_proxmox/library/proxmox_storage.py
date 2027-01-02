@@ -1,13 +1,12 @@
 #!/usr/bin/python
-# -*- coding: utf-8 -*-
 
 ANSIBLE_METADATA = {
-    'metadata_version': '0.1',
-    'status': ['preview'],
-    'supported_by': 'fbrachere'
+    "metadata_version": "0.1",
+    "status": ["preview"],
+    "supported_by": "fbrachere",
 }
 
-DOCUMENTATION = '''
+DOCUMENTATION = """
 ---
 module: proxmox_storage
 
@@ -97,9 +96,9 @@ options:
 
 author:
     - Fabien Brachere (@fbrachere)
-'''
+"""
 
-EXAMPLES = '''
+EXAMPLES = """
 - name: Create a directory storage type
   proxmox_storage:
     name: dir1
@@ -140,36 +139,37 @@ EXAMPLES = '''
     content: [ "images", "rootdir" ]
     vgname: vg2
     thinpool: data
-'''
+"""
 
-RETURN = '''
-'''
+RETURN = """
+"""
 
+from ansible.module_utils import pvesh
 from ansible.module_utils.basic import AnsibleModule
 from ansible.module_utils.common.text.converters import to_text
 from ansible.module_utils.pvesh import ProxmoxShellError
-import ansible.module_utils.pvesh as pvesh
 
-class ProxmoxStorage(object):
+
+class ProxmoxStorage:
     def __init__(self, module):
         self.module = module
-        self.name = module.params['name']
-        self.state = module.params['state']
-        self.type = module.params['type']
-        self.disable = module.params['disable']
-        self.content = module.params['content']
-        self.nodes = module.params['nodes']
-        self.path = module.params['path']
-        self.pool = module.params['pool']
-        self.monhost = module.params['monhost']
-        self.username = module.params['username']
-        self.krbd = module.params['krbd']
-        self.maxfiles = module.params['maxfiles']
-        self.server = module.params['server']
-        self.export = module.params['export']
-        self.options = module.params['options']
-        self.vgname = module.params['vgname']
-        self.thinpool = module.params['thinpool']
+        self.name = module.params["name"]
+        self.state = module.params["state"]
+        self.type = module.params["type"]
+        self.disable = module.params["disable"]
+        self.content = module.params["content"]
+        self.nodes = module.params["nodes"]
+        self.path = module.params["path"]
+        self.pool = module.params["pool"]
+        self.monhost = module.params["monhost"]
+        self.username = module.params["username"]
+        self.krbd = module.params["krbd"]
+        self.maxfiles = module.params["maxfiles"]
+        self.server = module.params["server"]
+        self.export = module.params["export"]
+        self.options = module.params["options"]
+        self.vgname = module.params["vgname"]
+        self.thinpool = module.params["thinpool"]
 
         try:
             self.existing_storages = pvesh.get("storage")
@@ -178,11 +178,11 @@ class ProxmoxStorage(object):
 
     def lookup(self):
         for item in self.existing_storages:
-            if item['storage'] == self.name:
+            if item["storage"] == self.name:
                 # pvesh doesn't return the disable param value if it's false,
                 # so we set it to False.
-                if item.get('disable') is None:
-                    item['disable'] = False
+                if item.get("disable") is None:
+                    item["disable"] = False
                 return item
         return None
 
@@ -195,40 +195,42 @@ class ProxmoxStorage(object):
     def prepare_storage_args(self):
         args = {}
 
-        args['type'] = self.type
-        args['content'] = ','.join(self.content)
+        args["type"] = self.type
+        args["content"] = ",".join(self.content)
         if self.nodes is not None:
-            args['nodes'] = ','.join(self.nodes)
+            args["nodes"] = ",".join(self.nodes)
         if self.disable is not None:
-            args['disable'] = self.disable
+            args["disable"] = self.disable
         else:
-            args['disable'] = False
+            args["disable"] = False
         if self.path is not None:
-            args['path'] = self.path
+            args["path"] = self.path
         if self.pool is not None:
-            args['pool'] = self.pool
+            args["pool"] = self.pool
         if self.monhost is not None:
-            args['monhost'] = ','.join(self.monhost)
+            args["monhost"] = ",".join(self.monhost)
         if self.username is not None:
-            args['username'] = self.username
+            args["username"] = self.username
         if self.krbd is not None:
-            args['krbd'] = self.krbd
+            args["krbd"] = self.krbd
         if self.maxfiles is not None:
-            args['maxfiles'] = self.maxfiles
+            args["maxfiles"] = self.maxfiles
         if self.server is not None:
-            args['server'] = self.server
+            args["server"] = self.server
         if self.export is not None:
-            args['export'] = self.export
+            args["export"] = self.export
         if self.options is not None:
-            args['options'] = self.options
+            args["options"] = self.options
         if self.vgname is not None:
-            args['vgname'] = self.vgname
+            args["vgname"] = self.vgname
         if self.thinpool is not None:
-            args['thinpool'] = self.thinpool
+            args["thinpool"] = self.thinpool
 
-        if self.maxfiles is not None and 'backup' not in self.content:
-            self.module.fail_json(msg="maxfiles is not allowed when there is no 'backup' in content")
-        if self.krbd is not None and self.type != 'rbd':
+        if self.maxfiles is not None and "backup" not in self.content:
+            self.module.fail_json(
+                msg="maxfiles is not allowed when there is no 'backup' in content"
+            )
+        if self.krbd is not None and self.type != "rbd":
             self.module.fail_json(msg="krbd is only allowed with 'rbd' storage type")
 
         return args
@@ -250,68 +252,82 @@ class ProxmoxStorage(object):
         error = None
 
         for key in new_storage:
-            if key == 'content':
-                if set(self.content) != set(lookup.get('content', '').split(',')):
+            if key == "content":
+                if set(self.content) != set(lookup.get("content", "").split(",")):
                     updated_fields.append(key)
                     staged_storage[key] = new_storage[key]
-            elif key == 'monhost':
-                if set(self.monhost) != set(lookup.get('monhost', '').split(',')):
+            elif key == "monhost":
+                if set(self.monhost) != set(lookup.get("monhost", "").split(",")):
                     updated_fields.append(key)
                     staged_storage[key] = new_storage[key]
-            elif key == 'nodes':
-                if set(self.nodes) != set(lookup.get('nodes', '').split(',')):
+            elif key == "nodes":
+                if set(self.nodes) != set(lookup.get("nodes", "").split(",")):
                     updated_fields.append(key)
                     staged_storage[key] = new_storage[key]
             else:
-                new_value = to_text(new_storage[key]) if isinstance(new_storage[key], str) else new_storage[key]
+                new_value = (
+                    to_text(new_storage[key])
+                    if isinstance(new_storage[key], str)
+                    else new_storage[key]
+                )
                 if key not in lookup or new_value != lookup[key]:
                     updated_fields.append(key)
                     staged_storage[key] = new_storage[key]
 
         if self.module.check_mode:
-            self.module.exit_json(changed=bool(updated_fields), expected_changes=updated_fields)
+            self.module.exit_json(
+                changed=bool(updated_fields), expected_changes=updated_fields
+            )
 
         if not updated_fields:
             # No changes necessary
             return (updated_fields, error)
 
         try:
-            pvesh.set("storage/{}".format(self.name), **staged_storage)
+            pvesh.set(f"storage/{self.name}", **staged_storage)
         except ProxmoxShellError as e:
             error = e.message
 
         return (updated_fields, error)
 
-
     def remove_storage(self):
         try:
-            pvesh.delete("storage/{}".format(self.name))
+            pvesh.delete(f"storage/{self.name}")
             return (True, None)
         except ProxmoxShellError as e:
             return (False, e.message)
 
+
 def main():
     # Refer to https://pve.proxmox.com/pve-docs/api-viewer/index.html
-    module_args = dict(
-        name=dict(type='str', required=True, aliases=['storage', 'storageid']),
-        content=dict(type='list', required=True, aliases=['storagetype']),
-        nodes=dict(type='list', required=False, default=None),
-        type=dict(default=None, type='str', required=True,
-                  choices=["dir", "nfs", "rbd", "lvm", "lvmthin"]),
-        disable=dict(required=False, type='bool', default=False),
-        state=dict(default='present', choices=['present', 'absent'], type='str'),
-        path=dict(default=None, required=False, type='str'),
-        pool=dict(default=None, type='str', required=False),
-        monhost=dict(default=None, type='list', required=False),
-        username=dict(default=None, type='str', required=False),
-        krbd=dict(default=None, type='bool', required=False),
-        maxfiles=dict(default=None, type='int', required=False),
-        export=dict(default=None, type='str', required=False),
-        server=dict(default=None, type='str', required=False),
-        options=dict(default=None, type='str', required=False),
-        vgname=dict(default=None, type='str', required=False),
-        thinpool=dict(default=None, type='str', required=False),
-    )
+    module_args = {
+        "name": {"type": "str", "required": True, "aliases": ["storage", "storageid"]},
+        "content": {"type": "list", "required": True, "aliases": ["storagetype"]},
+        "nodes": {"type": "list", "required": False, "default": None},
+        "type": {
+            "default": None,
+            "type": "str",
+            "required": True,
+            "choices": ["dir", "nfs", "rbd", "lvm", "lvmthin"],
+        },
+        "disable": {"required": False, "type": "bool", "default": False},
+        "state": {
+            "default": "present",
+            "choices": ["present", "absent"],
+            "type": "str",
+        },
+        "path": {"default": None, "required": False, "type": "str"},
+        "pool": {"default": None, "type": "str", "required": False},
+        "monhost": {"default": None, "type": "list", "required": False},
+        "username": {"default": None, "type": "str", "required": False},
+        "krbd": {"default": None, "type": "bool", "required": False},
+        "maxfiles": {"default": None, "type": "int", "required": False},
+        "export": {"default": None, "type": "str", "required": False},
+        "server": {"default": None, "type": "str", "required": False},
+        "options": {"default": None, "type": "str", "required": False},
+        "vgname": {"default": None, "type": "str", "required": False},
+        "thinpool": {"default": None, "type": "str", "required": False},
+    }
 
     module = AnsibleModule(
         argument_spec=module_args,
@@ -322,41 +338,41 @@ def main():
             ["type", "nfs", ["server", "content", "export"]],
             ["type", "lvm", ["vgname", "content"]],
             ["type", "lvmthin", ["vgname", "thinpool", "content"]],
-        ]
+        ],
     )
     storage = ProxmoxStorage(module)
 
-    changed = False
     error = None
     result = {}
-    result['state'] = storage.state
-    result['changed'] = False
+    result["state"] = storage.state
+    result["changed"] = False
 
-    if storage.state == 'absent':
+    if storage.state == "absent":
         if storage.exists():
-            result['changed'] = True
+            result["changed"] = True
             if module.check_mode:
                 module.exit_json(**result)
-            (changed, error) = storage.remove_storage()
-    elif storage.state == 'present':
+            (_changed, error) = storage.remove_storage()
+    elif storage.state == "present":
         if not storage.exists():
-            result['changed'] = True
+            result["changed"] = True
             if module.check_mode:
                 module.exit_json(**result)
 
             error = storage.create_storage()
         else:
             # modify storage (check mode is ok)
-            (updated_fields,error) = storage.modify_storage()
+            (updated_fields, error) = storage.modify_storage()
 
             if updated_fields:
-                result['changed'] = True
-                result['updated_fields'] = updated_fields
+                result["changed"] = True
+                result["updated_fields"] = updated_fields
 
     if error is not None:
         module.fail_json(name=storage.name, msg=error)
 
     module.exit_json(**result)
 
-if __name__ == '__main__':
+
+if __name__ == "__main__":
     main()

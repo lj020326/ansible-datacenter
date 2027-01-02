@@ -1,11 +1,7 @@
 ## source: https://github.com/freeipa/ansible-freeipa
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 """ansible-freeipa module to manage FreeIPA privileges."""
-
 
 ANSIBLE_METADATA = {
     "metadata_version": "1.0",
@@ -102,20 +98,21 @@ RETURN = """
 """
 
 
-from ansible.module_utils.ansible_freeipa_module import \
-    IPAAnsibleModule, compare_args_ipa, gen_add_del_lists, gen_add_list, \
-    gen_intersection_list
-from ansible.module_utils import six
-
-if six.PY3:
-    unicode = str
+from ansible.module_utils.ansible_freeipa_module import (
+    IPAAnsibleModule,
+    compare_args_ipa,
+    gen_add_del_lists,
+    gen_add_list,
+    gen_intersection_list,
+    ipalib_errors,
+)
 
 
 def find_privilege(module, name):
     """Find if a privilege with the given name already exist."""
     try:
         _result = module.ipa_command("privilege_show", name, {"all": True})
-    except Exception:  # pylint: disable=broad-except
+    except ipalib_errors.NotFound:
         # An exception is raised if privilege name is not found.
         return None
     return _result["result"]
@@ -123,22 +120,40 @@ def find_privilege(module, name):
 
 def main():
     ansible_module = IPAAnsibleModule(
-        argument_spec=dict(
+        argument_spec={
             # general
-            name=dict(type="list", elements="str", aliases=["cn"],
-                      required=True),
+            "name": {
+                "type": "list",
+                "elements": "str",
+                "aliases": ["cn"],
+                "required": True,
+            },
             # present
-            description=dict(required=False, type='str', default=None),
-            rename=dict(required=False, type='str', default=None,
-                        aliases=["new_name"], ),
-            permission=dict(required=False, type='list', elements="str",
-                            default=None),
-            action=dict(type="str", default="privilege",
-                        choices=["member", "privilege"]),
+            "description": {"required": False, "type": "str", "default": None},
+            "rename": {
+                "required": False,
+                "type": "str",
+                "default": None,
+                "aliases": ["new_name"],
+            },
+            "permission": {
+                "required": False,
+                "type": "list",
+                "elements": "str",
+                "default": None,
+            },
+            "action": {
+                "type": "str",
+                "default": "privilege",
+                "choices": ["member", "privilege"],
+            },
             # state
-            state=dict(type="str", default="present",
-                       choices=["present", "absent", "renamed"]),
-        ),
+            "state": {
+                "type": "str",
+                "default": "present",
+                "choices": ["present", "absent", "renamed"],
+            },
+        },
         supports_check_mode=True,
     )
 
@@ -163,8 +178,7 @@ def main():
 
     if state == "present":
         if len(names) != 1:
-            ansible_module.fail_json(
-                msg="Only one privilege be added at a time.")
+            ansible_module.fail_json(msg="Only one privilege be added at a time.")
         if action == "member":
             invalid = ["description"]
 
@@ -177,13 +191,12 @@ def main():
 
     if state == "renamed":
         if len(names) != 1:
-            ansible_module.fail_json(
-                msg="Only one privilege be added at a time.")
+            ansible_module.fail_json(msg="Only one privilege be added at a time.")
         invalid = ["description", "permission"]
         if action != "privilege":
             ansible_module.fail_json(
-                msg="Action '%s' can not be used with state '%s'"
-                    % (action, state))
+                msg=f"Action '{action}' can not be used with state '{state}'"
+            )
 
     ansible_module.params_fail_used_invalid(invalid, state, action)
 
@@ -194,7 +207,6 @@ def main():
 
     # Connect to IPA API
     with ansible_module.ipa_connect():
-
         commands = []
         for name in names:
             # Make sure privilege exists
@@ -202,10 +214,9 @@ def main():
 
             # Create command
             if state == "present":
-
                 args = {}
                 if description:
-                    args['description'] = description
+                    args["description"] = description
 
                 if action == "privilege":
                     # Found the privilege
@@ -224,31 +235,43 @@ def main():
 
                     # Add members
                     if len(permission_add) > 0:
-                        commands.append([name, "privilege_add_permission",
-                                         {
-                                             "permission": permission_add,
-                                         }])
+                        commands.append(
+                            [
+                                name,
+                                "privilege_add_permission",
+                                {
+                                    "permission": permission_add,
+                                },
+                            ]
+                        )
                     # Remove members
                     if len(permission_del) > 0:
-                        commands.append([
-                            name,
-                            "privilege_remove_permission",
-                            {"permission": permission_del}
-                        ])
+                        commands.append(
+                            [
+                                name,
+                                "privilege_remove_permission",
+                                {"permission": permission_del},
+                            ]
+                        )
 
                 elif action == "member":
                     if res_find is None:
-                        ansible_module.fail_json(
-                            msg="No privilege '%s'" % name)
+                        ansible_module.fail_json(msg=f"No privilege '{name}'")
 
                     if permission is None:
                         ansible_module.fail_json(msg="No permission given")
 
                     permission = gen_add_list(
-                        permission, res_find.get("memberof_permission"))
+                        permission, res_find.get("memberof_permission")
+                    )
                     if permission:
-                        commands.append([name, "privilege_add_permission",
-                                         {"permission": permission}])
+                        commands.append(
+                            [
+                                name,
+                                "privilege_add_permission",
+                                {"permission": permission},
+                            ]
+                        )
 
             elif state == "absent":
                 if action == "privilege":
@@ -257,17 +280,22 @@ def main():
 
                 elif action == "member":
                     if res_find is None:
-                        ansible_module.fail_json(
-                            msg="No privilege '%s'" % name)
+                        ansible_module.fail_json(msg=f"No privilege '{name}'")
 
                     if permission is None:
                         ansible_module.fail_json(msg="No permission given")
 
                     permission = gen_intersection_list(
-                        permission, res_find.get("memberof_permission"))
+                        permission, res_find.get("memberof_permission")
+                    )
                     if permission:
-                        commands.append([name, "privilege_remove_permission",
-                                         {"permission": permission}])
+                        commands.append(
+                            [
+                                name,
+                                "privilege_remove_permission",
+                                {"permission": permission},
+                            ]
+                        )
 
             elif state == "renamed":
                 if not rename:
@@ -275,19 +303,20 @@ def main():
 
                 if res_find is None:
                     ansible_module.fail_json(
-                        msg="No privilege found to be renamed: '%s'" % (name))
+                        msg=f"No privilege found to be renamed: '{name}'"
+                    )
 
                 if name != rename:
-                    commands.append(
-                        [name, "privilege_mod", {"rename": rename}])
+                    commands.append([name, "privilege_mod", {"rename": rename}])
 
             else:
-                ansible_module.fail_json(msg="Unkown state '%s'" % state)
+                ansible_module.fail_json(msg=f"Unkown state '{state}'")
 
         # Execute commands
 
         changed = ansible_module.execute_ipa_commands(
-            commands, fail_on_member_errors=True)
+            commands, fail_on_member_errors=True
+        )
 
     # Done
 

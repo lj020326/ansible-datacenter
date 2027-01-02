@@ -1,9 +1,5 @@
-
 ## source: https://github.com/freeipa/ansible-freeipa
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
     "metadata_version": "1.0",
@@ -73,6 +69,7 @@ ipaadmin_password: SomeADMINpassword
 """
 
 import os
+
 try:
     import requests
 except ImportError:
@@ -82,20 +79,20 @@ try:
 except ImportError:
     urllib3 = None
 
+from urllib.parse import quote
+
 from ansible import constants
 from ansible.errors import AnsibleParserError
 from ansible.module_utils.common.text.converters import to_native
 from ansible.plugins.inventory import BaseInventoryPlugin
-from ansible.module_utils.six.moves.urllib.parse import quote
 
 
 class InventoryModule(BaseInventoryPlugin):
-
-    NAME = 'freeipa'
+    NAME = "freeipa"
 
     def verify_file(self, path):
         # pylint: disable=super-with-arguments
-        if super(InventoryModule, self).verify_file(path):
+        if super().verify_file(path):
             _name, ext = os.path.splitext(path)
             if ext in constants.YAML_FILENAME_EXTENSIONS:
                 return True
@@ -103,15 +100,15 @@ class InventoryModule(BaseInventoryPlugin):
 
     def parse(self, inventory, loader, path, cache=False):
         # pylint: disable=super-with-arguments
-        super(InventoryModule, self).parse(inventory, loader, path,
-                                           cache=cache)
+        super().parse(inventory, loader, path, cache=cache)
         self._read_config_data(path)  # This also loads the cache
 
         self.get_option("plugin")
 
         if requests is None:
-            raise AnsibleParserError("The required Python library "
-                                     "'requests' could not be imported.")
+            raise AnsibleParserError(
+                "The required Python library 'requests' could not be imported."
+            )
 
         ipaadmin_principal = self.get_option("ipaadmin_principal")
         ipaadmin_password = self.get_option("ipaadmin_password")
@@ -122,29 +119,28 @@ class InventoryModule(BaseInventoryPlugin):
 
         if verify is not None:
             if not os.path.exists(verify):
-                raise AnsibleParserError("ERROR: Could not load %s" % verify)
+                raise AnsibleParserError(f"ERROR: Could not load {verify}")
         else:
             verify = False
             # Disable certificate verification warning without certificate
             # as long as urllib3 could have been loaded.
             if urllib3 is not None:
-                urllib3.disable_warnings(
-                    urllib3.exceptions.InsecureRequestWarning)
+                urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
         self.inventory.add_group(inventory_group)
 
-        ipa_url = "https://%s/ipa" % server
+        ipa_url = f"https://{server}/ipa"
 
         s = requests.Session()
         s.headers.update({"referer": ipa_url})
-        s.headers.update({"Content-Type":
-                          "application/x-www-form-urlencoded"})
+        s.headers.update({"Content-Type": "application/x-www-form-urlencoded"})
         s.headers.update({"Accept": "text/plain"})
 
-        data = 'user=%s&password=%s' % (quote(ipaadmin_principal, safe=''),
-                                        quote(ipaadmin_password, safe=''))
-        response = s.post("%s/session/login_password" % ipa_url,
-                          data=data, verify=verify)
+        data = "user={}&password={}".format(
+            quote(ipaadmin_principal, safe=""),
+            quote(ipaadmin_password, safe=""),
+        )
+        response = s.post(f"{ipa_url}/session/login_password", data=data, verify=verify)
 
         # Now use json API
         s.headers.update({"Content-Type": "application/json"})
@@ -152,22 +148,16 @@ class InventoryModule(BaseInventoryPlugin):
         kw_args = {}
         if role is not None:
             kw_args["servrole"] = role
-        json_data = {
-            "method" : "server_find",
-            "params": [[], kw_args],
-            "id": 0
-        }
-        response = s.post("%s/session/json" % ipa_url, json=json_data,
-                          verify=verify)
+        json_data = {"method": "server_find", "params": [[], kw_args], "id": 0}
+        response = s.post(f"{ipa_url}/session/json", json=json_data, verify=verify)
         json_res = response.json()
 
         error = json_res.get("error")
         if error is not None:
-            raise AnsibleParserError("ERROR: %s" % to_native(error))
+            raise AnsibleParserError(f"ERROR: {to_native(error)}")
 
         if "result" in json_res and "result" in json_res["result"]:
             res = json_res["result"].get("result")
             if isinstance(res, list):
                 for server in res:
-                    self.inventory.add_host(server["cn"][0],
-                                            group=inventory_group)
+                    self.inventory.add_host(server["cn"][0], group=inventory_group)

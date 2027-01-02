@@ -3,16 +3,17 @@
 langgraph_router/main.py - Optimized for speed + reliability
 """
 
-import time
 import logging
-from fastapi import FastAPI, HTTPException, Header, Depends
+import os
+import time
+from typing import Annotated, Literal, TypedDict
+
+import uvicorn
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.security import APIKeyHeader
 from langchain_openai import ChatOpenAI
-from langgraph.graph import StateGraph, START, END
+from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
-from typing import TypedDict, Literal
-import os
-import uvicorn
 
 # ========================= LOGGING =========================
 logging.basicConfig(
@@ -27,6 +28,7 @@ logger.setLevel(logging.INFO)
 numeric_level = getattr(logging, LOG_LEVEL, logging.INFO)
 logger.setLevel(numeric_level)
 logger.info(f"Starting with log level: {LOG_LEVEL}")
+
 
 # --- Schemas ---
 class SupervisorState(TypedDict):
@@ -70,7 +72,7 @@ shared_llm = ChatOpenAI(
     base_url=os.getenv("LOCAL_LLM_BASE_URL", "http://localhost:8000/v1"),
     api_key=os.getenv("LOCAL_LLM_API_KEY", "mock-key"),
     temperature=0.0,
-    max_tokens=512,          # Smaller for blueprint
+    max_tokens=512,  # Smaller for blueprint
 )
 
 
@@ -89,7 +91,7 @@ def analyze_task_node(state: SupervisorState) -> SupervisorState:
         # Update state slice
         state["complexity"] = analysis.complexity
         state["routing_target"] = analysis.routing_target
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - use routing fallback on LLM failure
         logger.warning(f"[Analyze] LLM failed: {e}")
         # Secure fallback
         state["complexity"] = "medium"
@@ -107,18 +109,20 @@ def generate_blueprint_node(state: SupervisorState) -> SupervisorState:
 
     blueprint_llm = shared_llm.with_structured_output(ExecutionBlueprint)
 
-    prompt = f"Very short plan. Title: {state['title']}\nDesc: {state['description'][:400]}"
+    prompt = (
+        f"Very short plan. Title: {state['title']}\nDesc: {state['description'][:400]}"
+    )
 
     try:
         blueprint_output = blueprint_llm.invoke(prompt)
         state["blueprint"] = blueprint_output.blueprint_markdown
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - use blueprint fallback on LLM failure
         logger.warning(f"[Blueprint] LLM failed: {e}")
         state["blueprint"] = (
             "Fallback blueprint: Proceed with standard implementation checks."
         )
 
-    logger.info(f"[Blueprint] Done in {time.time()-start:.1f}s")
+    logger.info(f"[Blueprint] Done in {time.time() - start:.1f}s")
     return state
 
 
@@ -168,7 +172,7 @@ api_key_header = APIKeyHeader(name="X-Agent-Secret", auto_error=True)
 ROUTER_API_KEY = os.getenv("LANGGRAPH_API_KEY", "secure-secret")
 
 
-def verify_token(x_agent_secret: str = Header(None)):
+def verify_token(x_agent_secret: Annotated[str, Depends(api_key_header)]):
     if not x_agent_secret or x_agent_secret != ROUTER_API_KEY:
         raise HTTPException(status_code=403, detail="Unauthorized")
 
@@ -191,11 +195,12 @@ async def warmup_graph():
         await app_graph.ainvoke(warmup_state)
         app_graph._first_run_done = True
         logger.info("[Router] ✅ Graph warm-up completed successfully.")
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - warmup failure is non-fatal
         logger.warning(f"[Router] Warm-up failed (non-critical): {e}")
 
+
 @app.post("/v1/orchestrate")
-async def orchestrate_task(payload: dict, _=Depends(verify_token)):
+async def orchestrate_task(payload: dict, _: Annotated[None, Depends(verify_token)]):
     start_total = time.time()
     logger.info(f"[Orchestrate] Received Task {payload.get('task_id')}")
 
@@ -220,7 +225,9 @@ async def orchestrate_task(payload: dict, _=Depends(verify_token)):
 
         result = await app_graph.ainvoke(initial_state, {"recursion_limit": 10})
         duration = time.time() - start_total
-        logger.info(f"[Orchestrate] Completed in {duration:.2f}s → {result.get('routing_target')}")
+        logger.info(
+            f"[Orchestrate] Completed in {duration:.2f}s → {result.get('routing_target')}"
+        )
 
         return {
             "routing": result.get("routing_target"),
@@ -228,8 +235,8 @@ async def orchestrate_task(payload: dict, _=Depends(verify_token)):
             "blueprint": result.get("blueprint", ""),
             "summary": f"Processed in {duration:.1f}s",
         }
-    except Exception as e:
-        logger.error(f"[Orchestrate] Failed Task {task_id}: {e}", exc_info=True)
+    except Exception:
+        logger.exception(f"[Orchestrate] Failed Task {initial_state['task_id']}")
         # Safe fallback
         return {
             "routing": "crewai_heavy",

@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-
 # Authors:
 #   Thomas Woerner <twoerner@redhat.com>
 #
@@ -21,17 +19,14 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
-    'metadata_version': '1.0',
-    'supported_by': 'community',
-    'status': ['preview'],
+    "metadata_version": "1.0",
+    "supported_by": "community",
+    "status": ["preview"],
 }
 
-DOCUMENTATION = '''
+DOCUMENTATION = """
 ---
 module: ipaserver_master_password
 short_description: Generate kerberos master password if not given
@@ -48,34 +43,38 @@ options:
     required: no
 author:
     - Thomas Woerner (@t-woerner)
-'''
+"""
 
-EXAMPLES = '''
-'''
+EXAMPLES = """
+"""
 
-RETURN = '''
+RETURN = """
 password:
   description: The master password
   type: str
   returned: always
-'''
+"""
 
 import os
 
-from ansible.module_utils.basic import AnsibleModule
 from ansible.module_utils.ansible_ipa_server import (
     check_imports,
-    setup_logging, options, paths, read_cache, ipa_generate_password
+    ipa_generate_password,
+    options,
+    paths,
+    read_cache,
+    setup_logging,
 )
+from ansible.module_utils.basic import AnsibleModule
 
 
 def main():
     module = AnsibleModule(
-        argument_spec=dict(
+        argument_spec={
             # basic
-            dm_password=dict(required=True, type='str', no_log=True),
-            master_password=dict(required=False, type='str', no_log=True),
-        ),
+            "dm_password": {"required": True, "type": "str", "no_log": True},
+            "master_password": {"required": False, "type": "str", "no_log": True},
+        },
         supports_check_mode=False,
     )
 
@@ -83,8 +82,8 @@ def main():
     check_imports(module)
     setup_logging()
 
-    options.dm_password = module.params.get('dm_password')
-    options.master_password = module.params.get('master_password')
+    options.dm_password = module.params.get("dm_password")
+    options.master_password = module.params.get("master_password")
 
     # This will override any settings passed in on the cmdline
     if os.path.isfile(paths.ROOT_IPA_CACHE):
@@ -92,15 +91,14 @@ def main():
         try:
             cache_vars = read_cache(options.dm_password)
             options.__dict__.update(cache_vars)
-        except Exception as e:
-            module.fail_json(msg="Cannot process the cache file: %s" % str(e))
+        except (OSError, ValueError, TypeError, KeyError) as e:
+            module.fail_json(msg=f"Cannot process the cache file: {e!s}")
 
     if not options.master_password:
         options.master_password = ipa_generate_password()
 
-    module.exit_json(changed=True,
-                     password=options.master_password)
+    module.exit_json(changed=True, password=options.master_password)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

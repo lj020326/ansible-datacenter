@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-
 # Authors:
 #   Thomas Woerner <twoerner@redhat.com>
 #
@@ -21,17 +19,14 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
-    'metadata_version': '1.0',
-    'supported_by': 'community',
-    'status': ['preview'],
+    "metadata_version": "1.0",
+    "supported_by": "community",
+    "status": ["preview"],
 }
 
-DOCUMENTATION = '''
+DOCUMENTATION = """
 ---
 module: ipaclient_test_keytab
 short_description:
@@ -67,9 +62,9 @@ options:
     default: 5
 author:
     - Thomas Woerner (@t-woerner)
-'''
+"""
 
-EXAMPLES = '''
+EXAMPLES = """
 # Test IPA with local keytab
 - name: Test IPA in force mode with maximum 5 kinit attempts
   ipaclient_test_keytab:
@@ -88,9 +83,9 @@ EXAMPLES = '''
     realm: "{{ ipadiscovery.realm }}"
     kdc: "{{ ipadiscovery.kdc }}"
     hostname: "{{ ipadiscovery.hostname }}"
-'''
+"""
 
-RETURN = '''
+RETURN = """
 krb5_keytab_ok:
   description: The flag describes if krb5.keytab on the host is usable.
   returned: always
@@ -107,28 +102,34 @@ ping_test_ok:
   description: The flag describes if ipa ping test succeded.
   returned: always
   type: bool
-'''
+"""
 
 import os
 import tempfile
 
-from ansible.module_utils.basic import AnsibleModule
 from ansible.module_utils.ansible_ipa_client import (
-    setup_logging, check_imports,
-    SECURE_PATH, paths, kinit_keytab, run, GSSError, configure_krb5_conf
+    SECURE_PATH,
+    GSSError,
+    check_imports,
+    configure_krb5_conf,
+    kinit_keytab,
+    paths,
+    run,
+    setup_logging,
 )
+from ansible.module_utils.basic import AnsibleModule
 
 
 def main():
     module = AnsibleModule(
-        argument_spec=dict(
-            servers=dict(required=True, type='list', elements='str'),
-            domain=dict(required=True, type='str'),
-            realm=dict(required=True, type='str'),
-            hostname=dict(required=True, type='str'),
-            kdc=dict(required=True, type='str'),
-            kinit_attempts=dict(required=False, type='int', default=5),
-        ),
+        argument_spec={
+            "servers": {"required": True, "type": "list", "elements": "str"},
+            "domain": {"required": True, "type": "str"},
+            "realm": {"required": True, "type": "str"},
+            "hostname": {"required": True, "type": "str"},
+            "kdc": {"required": True, "type": "str"},
+            "kinit_attempts": {"required": False, "type": "int", "default": 5},
+        },
         supports_check_mode=False,
     )
 
@@ -136,15 +137,15 @@ def main():
     check_imports(module)
     setup_logging()
 
-    servers = module.params.get('servers')
-    domain = module.params.get('domain')
-    realm = module.params.get('realm')
-    hostname = module.params.get('hostname')
-    kdc = module.params.get('kdc')
-    kinit_attempts = module.params.get('kinit_attempts')
+    servers = module.params.get("servers")
+    domain = module.params.get("domain")
+    realm = module.params.get("realm")
+    hostname = module.params.get("hostname")
+    kdc = module.params.get("kdc")
+    kinit_attempts = module.params.get("kinit_attempts")
 
-    client_domain = hostname[hostname.find(".") + 1:]
-    host_principal = 'host/%s@%s' % (hostname, realm)
+    client_domain = hostname[hostname.find(".") + 1 :]
+    host_principal = f"host/{hostname}@{realm}"
     sssd = True
 
     # Remove IPA_DNS_CCACHE remain if it exists
@@ -157,7 +158,7 @@ def main():
     krb5_conf_ok = False
     ping_test_ok = False
     ca_crt_exists = os.path.exists(paths.IPA_CA_CRT)
-    env = {'PATH': SECURE_PATH, 'KRB5CCNAME': paths.IPA_DNS_CCACHE}
+    env = {"PATH": SECURE_PATH, "KRB5CCNAME": paths.IPA_DNS_CCACHE}
 
     # First try: Validate with temporary test krb5.conf that forces
     # 1) no DNS lookups and
@@ -171,18 +172,16 @@ def main():
     try:
         (krb_fd, krb_name) = tempfile.mkstemp()
         os.close(krb_fd)
-        content = "\n".join([
-            "[libdefaults]",
-            "dns_lookup_realm = false",
-            "dns_lookup_kdc = false",
-            "include /etc/krb5.conf"
-        ])
+        content = "[libdefaults]\ndns_lookup_realm = false\ndns_lookup_kdc = false\ninclude /etc/krb5.conf"
         with open(krb_name, "w") as outf:
             outf.write(content)
-        kinit_keytab(host_principal, paths.KRB5_KEYTAB,
-                     paths.IPA_DNS_CCACHE,
-                     config=krb_name,
-                     attempts=kinit_attempts)
+        kinit_keytab(
+            host_principal,
+            paths.KRB5_KEYTAB,
+            paths.IPA_DNS_CCACHE,
+            config=krb_name,
+            attempts=kinit_attempts,
+        )
         krb5_keytab_ok = True
         krb5_conf_ok = True
 
@@ -199,7 +198,7 @@ def main():
         try:
             os.remove(krb_name)
         except OSError:
-            module.fail_json(msg="Could not remove %s" % krb_name)
+            module.fail_json(msg=f"Could not remove {krb_name}")
 
     # Second try: Validate krb5 keytab with temporary krb5
     # configuration
@@ -217,20 +216,23 @@ def main():
                 client_domain=client_domain,
                 client_hostname=hostname,
                 configure_sssd=sssd,
-                force=False)
+                force=False,
+            )
 
             try:
-                kinit_keytab(host_principal, paths.KRB5_KEYTAB,
-                             paths.IPA_DNS_CCACHE,
-                             config=krb_name,
-                             attempts=kinit_attempts)
+                kinit_keytab(
+                    host_principal,
+                    paths.KRB5_KEYTAB,
+                    paths.IPA_DNS_CCACHE,
+                    config=krb_name,
+                    attempts=kinit_attempts,
+                )
                 krb5_keytab_ok = True
 
                 # Test IPA
-                env['KRB5_CONFIG'] = krb_name
+                env["KRB5_CONFIG"] = krb_name
                 try:
-                    result = run(["/usr/bin/ipa", "ping"], raiseonerr=False,
-                                 env=env)
+                    result = run(["/usr/bin/ipa", "ping"], raiseonerr=False, env=env)
                     if result.returncode == 0:
                         ping_test_ok = True
                 except OSError:
@@ -243,20 +245,21 @@ def main():
             try:
                 os.remove(krb_name)
             except OSError:
-                module.fail_json(msg="Could not remove %s" % krb_name)
+                module.fail_json(msg=f"Could not remove {krb_name}")
             if os.path.exists(krb_name + ".ipabkp"):
                 try:
                     os.remove(krb_name + ".ipabkp")
                 except OSError:
-                    module.fail_json(
-                        msg="Could not remove %s.ipabkp" % krb_name)
+                    module.fail_json(msg=f"Could not remove {krb_name}.ipabkp")
 
-    module.exit_json(changed=False,
-                     krb5_keytab_ok=krb5_keytab_ok,
-                     krb5_conf_ok=krb5_conf_ok,
-                     ca_crt_exists=ca_crt_exists,
-                     ping_test_ok=ping_test_ok)
+    module.exit_json(
+        changed=False,
+        krb5_keytab_ok=krb5_keytab_ok,
+        krb5_conf_ok=krb5_conf_ok,
+        ca_crt_exists=ca_crt_exists,
+        ping_test_ok=ping_test_ok,
+    )
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

@@ -5,11 +5,12 @@ Centralized configuration using Pydantic for env vars.
 """
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from typing import List, Optional
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore"
+    )
 
     # Logging
     LOG_LEVEL: str = "INFO"
@@ -39,12 +40,14 @@ class Settings(BaseSettings):
     LANGGRAPH_API_KEY: str
 
     # CocoIndex
-    COCOINDEX_DB_URL: str = "postgres://cocoindex:cocoindex@postgres-cocoindex:5432/cocoindex"
+    COCOINDEX_DB_URL: str = (
+        "postgres://cocoindex:cocoindex@postgres-cocoindex:5432/cocoindex"
+    )
     # COCO_EMBED_MODEL: str = "sentence-transformers/all-MiniLM-L6-v2"
     COCO_EMBED_MODEL: str = "nomic-embed-text"
 
     EMBEDDING_API_BASE: str = "http://localhost:11434"
-    EMBEDDING_API_KEY: Optional[str] = "ollama"
+    EMBEDDING_API_KEY: str | None = "ollama"
 
     # Other
     MAX_IO_WORKERS: int = 4
@@ -58,8 +61,12 @@ class Settings(BaseSettings):
         }
 
     @property
-    def vikunja_project_list(self) -> List[str]:
-        return [name.strip().lower() for name in self.VIKUNJA_PROJECT_NAMES.split(",") if name.strip()]
+    def vikunja_project_list(self) -> list[str]:
+        return [
+            name.strip().lower()
+            for name in self.VIKUNJA_PROJECT_NAMES.split(",")
+            if name.strip()
+        ]
 
 
 # Singleton instance

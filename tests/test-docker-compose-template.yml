@@ -1,0 +1,32 @@
+---
+- name: Test docker-compose.yml.j2 template against standalone and swarm fixtures
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    template_path: "{{ playbook_dir }}/templates/docker-compose.yml.j2"
+    output_dir: "{{ playbook_dir }}/test-output"
+    validate_with_docker_compose: false
+    fail_on_diff: true
+    fixtures:
+      - name: standalone
+        vars_file: "{{ playbook_dir }}/vars/docker-compose-test-standalone.yml"
+        expected_file: "{{ playbook_dir }}/files/docker-compose-test-standalone.expected.yml"
+      - name: swarm
+        vars_file: "{{ playbook_dir }}/vars/docker-compose-test-swarm.yml"
+        expected_file: "{{ playbook_dir }}/files/docker-compose-test-swarm.expected.yml"
+
+  tasks:
+    - name: Ensure test output directory exists
+      ansible.builtin.file:
+        path: "{{ output_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Render and validate each fixture
+      ansible.builtin.include_tasks: tasks/render-and-verify-fixture.yml
+      loop: "{{ fixtures }}"
+      loop_control:
+        loop_var: fixture
+        label: "{{ fixture.name }}"

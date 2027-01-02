@@ -5,9 +5,9 @@ Update Docker test images
 
 import os
 import stat
+from collections.abc import Iterable
 from pathlib import Path
 from shutil import copyfile
-from typing import Iterable, Tuple
 
 import click
 from jinja2 import Environment, FileSystemLoader, select_autoescape
@@ -31,7 +31,7 @@ env = Environment(
 def build_target(
     docker_tag: str,
     install_homebrew: bool = False,
-) -> Tuple[str, str]:
+) -> tuple[str, str]:
     """
     Return build target information
     """
@@ -51,10 +51,10 @@ def create_dockerfile(
     docker_image: str,
     docker_tag: str,
     install_homebrew: bool = False,
-    python: str = None,
+    python: str | None = None,
     list_only: bool = False,
-    os_family: str = None,
-) -> Tuple[str, str]:
+    os_family: str | None = None,
+) -> tuple[str, str]:
     """
     Create Dockerfile in the target directory
     """
@@ -66,7 +66,7 @@ def create_dockerfile(
         return target_dir, target_file
 
     if not os_family:
-        raise Exception("os_family not defined")
+        raise ValueError("os_family not defined")
 
     if not os.path.exists(target_dir):
         os.makedirs(target_dir)
@@ -128,12 +128,11 @@ def list_releases() -> Iterable[str]:
     """
     releases = []
     for distrib_releases in images.values():
-        for release in distrib_releases.keys():
-            releases.append(release)
+        releases.extend(distrib_releases)
     return releases
 
 
-def parse_dockerfile(dockerfile) -> Tuple[str, str, str]:
+def parse_dockerfile(dockerfile) -> tuple[str, str, str]:
     """
     Parse build target information from the Dockerfile path
     """

@@ -13,6 +13,7 @@
 * [Running Ansible Site Plays](#running-ansible-site-plays)
 * [Jenkins Ansible Jobs](#jenkins-ansible-jobs)
 * [Image Build & Deployment Workflow](#image-build--deployment-workflow)
+* [Inventory Configuration](#inventory-configuration)
 * [Contributing & Support](#contributing--support)
 * [️Identity & Maintainer](#identity-maintainer)
 * [Documentation Links](#documentation-links)
@@ -138,9 +139,11 @@ bash -c "$(curl -fsSL ${INSTALL_REMOTE_SCRIPT})"
    ```
 2. **Install requirements:**
    ```shell
-   ansible-galaxy collection install -r ./collections/requirements.yml
+   uv tool install alai-sh
+   ./sync-alai-requirements.sh
    ansible-galaxy install -r ./roles/requirements.yml
    ```
+   `collections/requirements.yml` is the collection dependency source of truth. The sync script generates `alai.toml`, updates `alai.lock`, and installs the locked collections into the project before use.
 3. **Configure Ansible Vault:**
    This repository uses a `vars/vault.yml` file to store sensitive credentials and configuration data.
 
@@ -171,14 +174,56 @@ bash -c "$(curl -fsSL ${INSTALL_REMOTE_SCRIPT})"
    ansible -i inventory/hosts.yml all -m ping -b -vvvv
    ```
 
-4. **Run playbook:** Run playbook for specified tag(s) and/or group(s)
+5. **Run playbook:** Run playbook for specified tag(s) and/or group(s)
    ```shell
    run-playbook.sh -t bootstrap-linux -l admin01 site.yml
+   run-playbook.sh -t bootstrap-docker-admin -l docker_stack_admin site.yml
+   run-playbook.sh -t bootstrap-docker-llm -l docker_stack_llm site.yml
+   run-playbook.sh -t bootstrap-docker-control -l control02 site.yml
    ## install collections
-   INSTALL_GALAXY_COLLECTIONS=1 run-playbook.sh --tags bootstrap-docker -l control01  site.yml
-   ## install and upgrade collections
-   FORCE_GALAXY_COLLECTIONS=1 UPGRADE_GALAXY_COLLECTIONS=1 run-playbook.sh --tags bootstrap-docker-control -l control02 site.yml
+   INSTALL_COLLECTIONS=1 run-playbook.sh --tags bootstrap-docker -l control01 site.yml
+   ## upgrade collection versions with alai (the default)
+   UPGRADE_COLLECTIONS=1 run-playbook.sh --tags bootstrap-docker -l control01 site.yml
+   ## reinstall the versions already recorded in alai.lock
+   FORCE_COLLECTIONS=1 run-playbook.sh --tags bootstrap-docker-control -l control02 site.yml
+   ## use the legacy ansible-galaxy installer and global collection path instead
+   COLLECTION_MANAGER=galaxy run-playbook.sh --tags bootstrap-docker -l control01 site.yml
    ```
+
+### Managing collection dependencies with alai
+
+`run-playbook.sh` uses `alai` by default. It syncs the versions from the checked-in `alai.lock` into this repository's project-scoped collection directory, so playbook runs are reproducible and do not depend on collections installed globally. Set `COLLECTION_MANAGER=galaxy` to use the traditional `ansible-galaxy` installer with `collections/requirements.yml` instead.
+
+To keep both installers in sync, edit only `collections/requirements.yml` and run the repository helper:
+
+```shell
+# Add a collection (then regenerate alai.toml and alai.lock and install it)
+# Add: - name: namespace.collection
+./sync-alai-requirements.sh
+
+# Check that alai.toml and alai.lock match the requirements manifest
+./sync-alai-requirements.sh --check
+```
+
+For a version constraint, set `version` in the Galaxy requirement, for example:
+
+```yaml
+- name: kubernetes.core
+  version: ">=2.3.0"
+```
+
+The helper translates that to alai's requirement syntax. For an exact version, specify it in `version` (for example `version: "6.0.0"`). To remove a dependency, delete its entry from `collections/requirements.yml` and rerun the helper; the resulting lock and project-scoped install will no longer include it. Do not use `alai add` directly for repo dependencies, because that would bypass the Galaxy fallback manifest.
+
+To update resolved versions while keeping the declared requirements unchanged, upgrade a single collection or all collections, then sync the lock:
+
+```shell
+alai lock --upgrade-collection community.general
+alai sync --locked
+
+# Or update all collections that satisfy the constraints
+alai lock --upgrade
+alai sync --locked
+```
 
 ---
 
@@ -200,8 +245,6 @@ found in the documentation link below:
 * **[Jenkins Operations & Job Control](./docs/jenkins-ansible-jobs.md)**
 
 ---
-
-## Image Build Workflow
 
 ## Image Build & Deployment Workflow
 
@@ -246,6 +289,107 @@ secure, modern versions and configuration:
 
 ---
 
+## Inventory Configuration
+
+The repository includes a structured, multi-environment inventory system supporting `DEV`, `QA`, and `PROD` environments with shared configuration management.
+
+### Directory Structure
+
+```
+inventory/
+├── DEV/                     # Development environment inventory
+├── QA/                      # Quality Assurance environment inventory
+├── PROD/                    # Production environment inventory
+├── group_vars/              # Shared group variables (source of truth)
+├── host_vars/               # Host-specific variables
+├── xenv_groups.yml          # Cross-environment group definitions
+└── xenv_hosts.yml           # Cross-environment host definitions
+```
+
+### Symlink Strategy
+
+All environment-specific `group_vars/` directories contain **symbolic links** pointing to shared definitions in `../../group_vars/`. This ensures:
+
+- **Consistency:** Single source of truth for stack/service configurations
+- **Maintainability:** Changes propagate across environments automatically
+- **Clarity:** Only environment-specific overrides (if any) should be added as actual files
+
+Example symlink:
+```bash
+DEV/group_vars/docker.yml -> ../../group_vars/docker.yml
+```
+
+### Environment-Specific Configuration
+
+Each environment defines its own `group_vars/all/env_specific.yml` with environment-specific overrides:
+
+**DEV** (`DEV/group_vars/all/env_specific.yml`):
+```yaml
+internal_subdomain: "dev"
+dc_environment: "dev"
+```
+
+**QA** (`QA/group_vars/all/env_specific.yml`):
+```yaml
+dc_environment: "test"
+```
+
+**PROD** (`PROD/group_vars/all/env_specific.yml`):
+```yaml
+dc_environment: "prod"
+internal_subdomain: ""
+internal_domain: "{{ internal_root_domain }}"
+```
+
+### Configuration Management
+
+- **Shared definitions** reside in `group_vars/`
+- **Environment overrides** (if needed) should be added as actual files in `ENV/group_vars/`
+- All symlinks use relative paths (`../../group_vars/`) for portability
+- Host-specific variables are stored in `host_vars/` per environment
+
+### CLI Testing Commands
+
+Perform the following CLI-based confidence checks whenever making updates/additions to the inventory:
+
+#### List hosts in a group
+```bash
+ansible-inventory -i inventory/xenv_groups.yml --list | jq '.DEV.children.dev_docker.hosts'
+```
+
+#### Check correct hosts appear in the test hosts/groups
+```shell
+ansible-inventory -i inventory/DEV/ --host testhost1s1.dev.example.int
+ansible-inventory -i inventory/DEV/ --yaml --host testhost1s1.dev.example.int
+ansible-inventory -i inventory/DEV/ --graph testgroup_linux
+ansible-inventory -i inventory/DEV/ --graph testgroup_ntp
+ansible-inventory -i inventory/DEV/ --graph dmz
+```
+
+#### Test variable resolution for a host
+```bash
+ansible -i inventory/xenv_groups.yml dev-docker-01 -m debug -a "var=dc_environment"
+```
+
+#### Check the host variable values are correctly set
+```shell
+ansible -i inventory/PROD/ -m debug -a var=ansible_host admin01
+ansible -i inventory/DEV/ -m debug -a var=internal_domain control01
+ansible -i inventory/DEV/ -m debug -a var=bootstrap_ntp_servers testgroup_ntp
+ansible -i inventory/DEV/ -m debug -a var=bootstrap_ntp_var_source testgroup_ntp
+```
+
+#### Query vaulted variables
+```shell
+REPO_DIR="$( git rev-parse --show-toplevel )"
+ansible -e @./vars/vault.yml --vault-password-file ${REPO_DIR}/.vault_pass \
+  -i inventory/DEV/ -m debug -a var=ansible_user app_abc123_dev
+```
+
+For more examples, see `inventory/README.md`.
+
+---
+
 ## Contributing & Support
 
 * **Reporting Issues:** Please use the GitHub Issues tab to report bugs or request features.
@@ -270,7 +414,7 @@ secure, modern versions and configuration:
 - [Dettonville Git Inventory Collection](https://github.com/dettonville/ansible-git-inventory)
 - [Jenkins Operations & Job Control](./docs/jenkins-ansible-jobs.md)
 - [Image Templates](docs/image-templates.md)
-
+- [Inventory Configuration](inventory/README.md)
 
 [🧪 GitHub Actions CI/CD workflow tests badge]:
 https://github.com/lj020326/ansible-datacenter/actions/workflows/verify_all_green.yml/badge.svg?branch=main&event=push

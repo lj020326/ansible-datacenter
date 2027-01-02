@@ -1,18 +1,36 @@
 ## source: https://github.com/freeipa/ansible-freeipa
 
-from __future__ import (absolute_import, division, print_function)
 
-__metaclass__ = type
-
-__all__ = ["DEBUG_COMMAND_ALL", "DEBUG_COMMAND_LIST",
-           "DEBUG_COMMAND_COUNT", "DEBUG_COMMAND_BATCH",
-           "gssapi", "netaddr", "api", "ipalib_errors", "Env",
-           "DEFAULT_CONFIG", "LDAP_GENERALIZED_TIME_FORMAT",
-           "kinit_password", "kinit_keytab", "run", "DN", "VERSION",
-           "paths", "tasks", "get_credentials_if_valid", "Encoding",
-           "DNSName", "getargspec", "certificate_loader",
-           "write_certificate_list", "boolean", "template_str",
-           "urlparse", "normalize_sshpubkey"]
+__all__ = [
+    "DEBUG_COMMAND_ALL",
+    "DEBUG_COMMAND_BATCH",
+    "DEBUG_COMMAND_COUNT",
+    "DEBUG_COMMAND_LIST",
+    "DEFAULT_CONFIG",
+    "DN",
+    "LDAP_GENERALIZED_TIME_FORMAT",
+    "VERSION",
+    "DNSName",
+    "Encoding",
+    "Env",
+    "api",
+    "boolean",
+    "certificate_loader",
+    "get_credentials_if_valid",
+    "getargspec",
+    "gssapi",
+    "ipalib_errors",
+    "kinit_keytab",
+    "kinit_password",
+    "netaddr",
+    "normalize_sshpubkey",
+    "paths",
+    "run",
+    "tasks",
+    "template_str",
+    "urlparse",
+    "write_certificate_list",
+]
 
 DEBUG_COMMAND_ALL = 0b1111
 # Print the while command list:
@@ -24,25 +42,26 @@ DEBUG_COMMAND_COUNT = 0b0010
 DEBUG_COMMAND_BATCH = 0b0100
 
 import os
+
 # ansible-freeipa requires locale to be C, IPA requires utf-8.
 os.environ["LANGUAGE"] = "C"
 
-import sys
-import operator
-import tempfile
-import shutil
-import socket
+import ast
 import base64
 import binascii
-import ast
+import operator
+import shutil
+import socket
+import sys
+import tempfile
 import time
-from datetime import datetime
-from contextlib import contextmanager
-from ansible.module_utils.basic import AnsibleModule
-from ansible.module_utils.common.text.converters import to_text
-from ansible.module_utils.common.text.converters import jsonify
-from ansible.module_utils import six
 from collections.abc import Mapping
+from contextlib import contextmanager
+from datetime import UTC, datetime
+from typing import ClassVar
+
+from ansible.module_utils.basic import AnsibleModule
+from ansible.module_utils.common.text.converters import jsonify, to_text
 from ansible.module_utils.parsing.convert_bool import boolean
 
 # Import getargspec from inspect or provide own getargspec for
@@ -56,45 +75,46 @@ except ImportError:
     # The code is copied from Python 3.10 inspect.py
     # Authors: Ka-Ping Yee <ping@lfw.org>
     #          Yury Selivanov <yselivanov@sprymix.com>
-    ArgSpec = namedtuple('ArgSpec', 'args varargs keywords defaults')
+    ArgSpec = namedtuple("ArgSpec", "args varargs keywords defaults")
 
     def getargspec(func):
-        args, varargs, varkw, defaults, kwonlyargs, _kwonlydefaults, \
-            ann = getfullargspec(func)
+        args, varargs, varkw, defaults, kwonlyargs, _kwonlydefaults, ann = (
+            getfullargspec(func)
+        )
         if kwonlyargs or ann:
             raise ValueError(
                 "Function has keyword-only parameters or annotations"
-                ", use inspect.signature() API which can support them")
+                ", use inspect.signature() API which can support them"
+            )
         return ArgSpec(args, varargs, varkw, defaults)
 
 
 try:
     import uuid
-    import netaddr
-    import gssapi
 
+    import gssapi
+    import netaddr
     from ipalib import api
-    from ipalib import errors as ipalib_errors  # noqa
+    from ipalib import errors as ipalib_errors
     from ipalib.config import Env
     from ipalib.constants import DEFAULT_CONFIG, LDAP_GENERALIZED_TIME_FORMAT
 
     try:
-        from ipalib.kinit import kinit_password, kinit_keytab
+        from ipalib.kinit import kinit_keytab, kinit_password
     except ImportError:
         try:
-            from ipalib.install.kinit import kinit_password, kinit_keytab
+            from ipalib.install.kinit import kinit_keytab, kinit_password
         except ImportError:
             # pre 4.5.0
-            from ipapython.ipautil import kinit_password, kinit_keytab
-    from ipapython.ipautil import run
-    from ipapython.ipautil import template_str
-    from ipapython.dn import DN
-    from ipapython.version import VERSION
+            from ipapython.ipautil import kinit_keytab, kinit_password
+    from ipalib.krb_utils import get_credentials_if_valid
     from ipaplatform.paths import paths
     from ipaplatform.tasks import tasks
-    from ipalib.krb_utils import get_credentials_if_valid
-    from ipapython.dnsutil import DNSName
     from ipapython import kerberos
+    from ipapython.dn import DN
+    from ipapython.dnsutil import DNSName
+    from ipapython.ipautil import run, template_str
+    from ipapython.version import VERSION
 
     try:
         from ipalib.x509 import Encoding
@@ -103,9 +123,11 @@ try:
 
     try:
         from ipalib.x509 import load_pem_x509_certificate
+
         certificate_loader = load_pem_x509_certificate
     except ImportError:
         from ipalib.x509 import load_certificate
+
         certificate_loader = load_certificate
     from ipalib.x509 import write_certificate_list
 
@@ -121,14 +143,20 @@ try:
             def is_ipa_configured():
                 sstore = sysrestore.StateFile(paths.SYSRESTORE)
 
-                if sstore.has_state('installation'):
-                    return sstore.get_state('installation', 'complete')
+                if sstore.has_state("installation"):
+                    return sstore.get_state("installation", "complete")
 
                 fstore = sysrestore.FileStore(paths.SYSRESTORE)
 
                 IPA_MODULES = [  # pylint: disable=invalid-name
-                    'httpd', 'kadmin', 'dirsrv', 'pki-tomcatd', 'install',
-                    'krb5kdc', 'ntpd', 'named'
+                    "httpd",
+                    "kadmin",
+                    "dirsrv",
+                    "pki-tomcatd",
+                    "install",
+                    "krb5kdc",
+                    "ntpd",
+                    "named",
                 ]
 
                 for module in IPA_MODULES:
@@ -140,14 +168,12 @@ try:
     # Try to import dcerpc
     try:
         import ipaserver.dcerpc  # pylint: disable=no-member
+
         _dcerpc_bindings_installed = True  # pylint: disable=invalid-name
     except ImportError:
         _dcerpc_bindings_installed = False  # pylint: disable=invalid-name
 
-    try:
-        from urllib.parse import urlparse
-    except ImportError:
-        from ansible.module_utils.six.moves.urllib.parse import urlparse
+    from urllib.parse import urlparse
 
     from ipalib.util import normalize_sshpubkey
 
@@ -166,46 +192,41 @@ else:
     ANSIBLE_FREEIPA_MODULE_IMPORT_ERROR = None
 
 
-if six.PY3:
-    unicode = str
-
-
-def valid_creds(module, principal):  # noqa
+def valid_creds(module, principal):
     """Get valid credentials matching the princial, try GSSAPI first."""
     if "KRB5CCNAME" in os.environ:
         ccache = os.environ["KRB5CCNAME"]
-        module.debug('KRB5CCNAME set to %s' % ccache)
+        module.debug(f"KRB5CCNAME set to {ccache}")
 
         try:
-            cred = gssapi.Credentials(usage='initiate',
-                                      store={'ccache': ccache})
+            cred = gssapi.Credentials(usage="initiate", store={"ccache": ccache})
         except gssapi.raw.misc.GSSError as e:
-            module.fail_json(msg='Failed to find default ccache: %s' % e)
+            module.fail_json(msg=f"Failed to find default ccache: {e}")
         else:
-            module.debug("Using principal %s" % str(cred.name))
+            module.debug(f"Using principal {cred.name!s}")
             return True
 
     elif "KRB5_CLIENT_KTNAME" in os.environ:
-        keytab = os.environ.get('KRB5_CLIENT_KTNAME', None)
-        module.debug('KRB5_CLIENT_KTNAME set to %s' % keytab)
+        keytab = os.environ.get("KRB5_CLIENT_KTNAME", None)
+        module.debug(f"KRB5_CLIENT_KTNAME set to {keytab}")
 
-        ccache_name = "MEMORY:%s" % str(uuid.uuid4())
+        ccache_name = f"MEMORY:{uuid.uuid4()!s}"
         os.environ["KRB5CCNAME"] = ccache_name
 
         try:
             cred = kinit_keytab(principal, keytab, ccache_name)
         except gssapi.raw.misc.GSSError as e:
-            module.fail_json(msg='Kerberos authentication failed : %s' % e)
+            module.fail_json(msg=f"Kerberos authentication failed : {e}")
         else:
-            module.debug("Using principal %s" % str(cred.name))
+            module.debug(f"Using principal {cred.name!s}")
             return True
 
     creds = get_credentials_if_valid()
-    if creds and \
-       creds.lifetime > 0 and \
-       "%s@" % principal in creds.name.display_as(creds.name.name_type):
-        return True
-    return False
+    return bool(
+        creds
+        and creds.lifetime > 0
+        and f"{principal}@" in creds.name.display_as(creds.name.name_type)
+    )
 
 
 def temp_kinit(principal, password):
@@ -215,13 +236,13 @@ def temp_kinit(principal, password):
     if not principal:
         principal = "admin"
 
-    ccache_dir = tempfile.mkdtemp(prefix='krbcc')
-    ccache_name = os.path.join(ccache_dir, 'ccache')
+    ccache_dir = tempfile.mkdtemp(prefix="krbcc")
+    ccache_name = os.path.join(ccache_dir, "ccache")
 
     try:
         kinit_password(principal, password, ccache_name)
     except RuntimeError as e:
-        raise RuntimeError("Kerberos authentication failed: %s" % str(e))
+        raise RuntimeError(f"Kerberos authentication failed: {e!s}")
 
     os.environ["KRB5CCNAME"] = ccache_name
     return ccache_dir, ccache_name
@@ -230,8 +251,8 @@ def temp_kinit(principal, password):
 def temp_kdestroy(ccache_dir, ccache_name):
     """Destroy temporary ticket and remove temporary ccache."""
     if ccache_name is not None:
-        run([paths.KDESTROY, '-c', ccache_name], raiseonerr=False)
-        os.environ.pop('KRB5CCNAME', None)
+        run([paths.KDESTROY, "-c", ccache_name], raiseonerr=False)
+        os.environ.pop("KRB5CCNAME", None)
     if ccache_dir is not None:
         shutil.rmtree(ccache_dir, ignore_errors=True)
 
@@ -259,10 +280,10 @@ def api_connect(context=None, **overrides):
     env._finalize_core(**dict(DEFAULT_CONFIG))
 
     # Fail connection if an unexpected argument is passed in 'overrides'.
-    _allowed = set(["ldap_cache"])
+    _allowed = {"ldap_cache"}
     _inv = set(overrides.keys()) - _allowed
     if _inv:
-        raise ValueError("Cannot override parameters: %s" % ",".join(_inv))
+        raise ValueError("Cannot override parameters: {}".format(",".join(_inv)))
 
     # If not set, context will be based on current API context.
     if context is None:
@@ -270,7 +291,7 @@ def api_connect(context=None, **overrides):
 
     # Available contexts are 'server' and 'client'.
     if context not in ["server", "client"]:
-        raise ValueError("Invalid execution context: %s" % (context))
+        raise ValueError(f"Invalid execution context: {context}")
 
     # IPA uses 'cli' for a 'client' context, but 'client'
     # provides a better user interface. Here we map the
@@ -288,7 +309,7 @@ def api_connect(context=None, **overrides):
         _dcerpc_bindings_installed = False
 
     if not backend.isconnected():
-        backend.connect(ccache=os.environ.get('KRB5CCNAME', None))
+        backend.connect(ccache=os.environ.get("KRB5CCNAME", None))
 
 
 def api_command(_module, command, name, args):
@@ -327,30 +348,31 @@ def api_check_ipa_version(oper, requested_version):
     }
     operation = oper_map.get(oper)
     if not operation:
-        raise NotImplementedError("Invalid operator: %s" % oper)
-    return operation(tasks.parse_ipa_version(VERSION),
-                     tasks.parse_ipa_version(requested_version))
+        raise NotImplementedError(f"Invalid operator: {oper}")
+    return operation(
+        tasks.parse_ipa_version(VERSION), tasks.parse_ipa_version(requested_version)
+    )
 
 
 def date_format(value):
     accepted_date_formats = [
         LDAP_GENERALIZED_TIME_FORMAT,  # generalized time
-        '%Y-%m-%dT%H:%M:%SZ',  # ISO 8601, second precision
-        '%Y-%m-%dT%H:%MZ',     # ISO 8601, minute precision
-        '%Y-%m-%dZ',           # ISO 8601, date only
-        '%Y-%m-%d %H:%M:%SZ',  # non-ISO 8601, second precision
-        '%Y-%m-%d %H:%MZ',     # non-ISO 8601, minute precision
+        "%Y-%m-%dT%H:%M:%SZ",  # ISO 8601, second precision
+        "%Y-%m-%dT%H:%MZ",  # ISO 8601, minute precision
+        "%Y-%m-%dZ",  # ISO 8601, date only
+        "%Y-%m-%d %H:%M:%SZ",  # non-ISO 8601, second precision
+        "%Y-%m-%d %H:%MZ",  # non-ISO 8601, minute precision
     ]
 
     for _date_format in accepted_date_formats:
         try:
-            return datetime.strptime(value, _date_format)
+            return datetime.strptime(value, _date_format).replace(tzinfo=UTC)
         except ValueError:
             pass
-    raise ValueError("Invalid date '%s'" % value)
+    raise ValueError(f"Invalid date '{value}'")
 
 
-def compare_args_ipa(module, args, ipa, ignore=None):  # noqa
+def compare_args_ipa(module, args, ipa, ignore=None):
     """Compare IPA object attributes against command arguments.
 
     This function compares 'ipa' attributes with the 'args' the module
@@ -424,8 +446,7 @@ def compare_args_ipa(module, args, ipa, ignore=None):  # noqa
             if len(ipa_arg) != len(arg):
                 module.debug(
                     base_debug_msg
-                    + "List length doesn't match for key %s: %d %d"
-                    % (key, len(arg), len(ipa_arg),)
+                    + f"List length doesn't match for key {key}: {len(arg)} {len(ipa_arg)}"
                 )
                 return False
             # ensure list elements types are the same.
@@ -439,17 +460,12 @@ def compare_args_ipa(module, args, ipa, ignore=None):  # noqa
             ipa_arg_set = set(ipa_arg)
         except TypeError:
             if arg != ipa_arg:
-                module.debug(
-                    base_debug_msg
-                    + "Different values: %s %s" % (arg, ipa_arg)
-                )
+                module.debug(base_debug_msg + f"Different values: {arg} {ipa_arg}")
                 return False
         else:
             if arg_set != ipa_arg_set:
                 module.debug(
-                    base_debug_msg
-                    + "Different set content: %s %s"
-                    % (arg_set, ipa_arg_set,)
+                    base_debug_msg + f"Different set content: {arg_set} {ipa_arg_set}"
                 )
                 return False
     return True
@@ -460,8 +476,7 @@ def _afm_convert(value):
         if isinstance(value, list):
             return [_afm_convert(x) for x in value]
         if isinstance(value, dict):
-            return {_afm_convert(k): _afm_convert(v)
-                    for k, v in value.items()}
+            return {_afm_convert(k): _afm_convert(v) for k, v in value.items()}
         if isinstance(value, str):
             return to_text(value)
 
@@ -479,18 +494,14 @@ def module_params_get(module, name, allow_empty_list_item=False):
     # Ansible issue https://github.com/ansible/ansible/issues/77108
     if isinstance(value, list):
         for val in value:
-            if (
-                isinstance(val, (str, unicode))  # pylint: disable=W0012,E0606
-                and not val
-            ):
+            if isinstance(val, str) and not val:
                 if not allow_empty_list_item:
-                    module.fail_json(
-                        msg="Parameter '%s' contains an empty string" %
-                        name)
+                    module.fail_json(msg=f"Parameter '{name}' contains an empty string")
                 elif len(value) > 1:
                     module.fail_json(
-                        msg="Parameter '%s' may not contain another "
-                        "entry together with an empty string" % name)
+                        msg=f"Parameter '{name}' may not contain another "
+                        "entry together with an empty string"
+                    )
 
     return value
 
@@ -499,14 +510,12 @@ def module_params_get_lowercase(module, name, allow_empty_list_item=False):
     value = module_params_get(module, name, allow_empty_list_item)
     if isinstance(value, list):
         value = [v.lower() for v in value]
-    if isinstance(value, (str, unicode)):
+    if isinstance(value, str):
         value = value.lower()
     return value
 
 
-def module_params_get_with_type_cast(
-    module, name, datatype, allow_empty=False
-):
+def module_params_get_with_type_cast(module, name, datatype, allow_empty=False):
     """
     Retrieve value set for module parameter as a specific data type.
 
@@ -526,9 +535,7 @@ def module_params_get_with_type_cast(
     """
     value = module_params_get(module, name, allow_empty)
     if not allow_empty and value == "":
-        module.fail_json(
-            msg="Argument '%s' must not be an empty string" % (name,)
-        )
+        module.fail_json(msg=f"Argument '{name}' must not be an empty string")
     if value is not None and value != "":
         try:
             if datatype is bool:
@@ -537,12 +544,10 @@ def module_params_get_with_type_cast(
             else:
                 value = datatype(value)
         except ValueError:
-            module.fail_json(
-                msg="Invalid value '%s' for argument '%s'" % (value, name)
-            )
+            module.fail_json(msg=f"Invalid value '{value}' for argument '{name}'")
         except TypeError as terr:
             # If Ansible fails to parse a boolean, it will raise TypeError
-            module.fail_json(msg="Param '%s': %s" % (name, str(terr)))
+            module.fail_json(msg=f"Param '{name}': {terr!s}")
     return value
 
 
@@ -552,7 +557,7 @@ def api_get_domain():
 
 def ensure_fqdn(name, domain):
     if "." not in name:
-        return "%s.%s" % (name, domain)
+        return f"{name}.{domain}"
     return name
 
 
@@ -626,13 +631,11 @@ def encode_certificate(cert):
     It also takes FreeIPA and Python versions into account.
     This is used to convert the certificates returned by find and show.
     """
-    if isinstance(cert, (str, unicode, bytes)):
+    if isinstance(cert, (str, bytes)):
         encoded = base64.b64encode(cert)
     else:
         encoded = base64.b64encode(cert.public_bytes(Encoding.DER))
-    if not six.PY2:
-        encoded = encoded.decode('ascii')
-    return encoded
+    return encoded.decode("ascii")
 
 
 def convert_input_certificates(module, certs, state):
@@ -654,9 +657,7 @@ def convert_input_certificates(module, certs, state):
             # The invalid certificate can not be set in FreeIPA.
             if state == "absent":
                 continue
-            module.fail_json(
-                msg="Certificate %s: Base64 decoding failed: %s" %
-                (repr(cert), str(e)))
+            module.fail_json(msg=f"Certificate {cert!r}: Base64 decoding failed: {e!s}")
         _certs.append(_cert)
 
     return _certs
@@ -669,7 +670,7 @@ def load_cert_from_str(cert):
     if not cert.endswith("-----END CERTIFICATE-----"):
         cert += "\n-----END CERTIFICATE-----"
 
-    cert = certificate_loader(cert.encode('utf-8'))
+    cert = certificate_loader(cert.encode("utf-8"))
     return cert
 
 
@@ -686,10 +687,7 @@ def is_valid_port(port):
     if not isinstance(port, int):
         return False
 
-    if 1 <= port <= 65535:
-        return True
-
-    return False
+    return 1 <= port <= 65535
 
 
 def is_ip_address(ipaddr):
@@ -714,7 +712,7 @@ def is_ipv4_addr(ipaddr):
     """Test if given IP address is a valid IPv4 address."""
     try:
         socket.inet_pton(socket.AF_INET, ipaddr)
-    except socket.error:
+    except OSError:
         return False
     return True
 
@@ -723,13 +721,12 @@ def is_ipv6_addr(ipaddr):
     """Test if given IP address is a valid IPv6 address."""
     try:
         socket.inet_pton(socket.AF_INET6, ipaddr)
-    except socket.error:
+    except OSError:
         return False
     return True
 
 
-def servicedelegation_normalize_principals(module, principal,
-                                           check_exists=False):
+def servicedelegation_normalize_principals(module, principal, check_exists=False):
     """
     Normalize servicedelegation principals.
 
@@ -743,25 +740,24 @@ def servicedelegation_normalize_principals(module, principal,
             princ = kerberos.Principal(name, realm=realm)
         except ValueError as _err:
             raise ipalib_errors.ValidationError(
-                name='principal',
-                reason="Malformed principal: %s" % str(_err))
+                name="principal", reason=f"Malformed principal: {_err!s}"
+            )
 
-        if len(princ.components) == 1 and \
-           not princ.components[0].endswith('$'):
-            nprinc = 'host/' + unicode(princ)
+        if len(princ.components) == 1 and not princ.components[0].endswith("$"):
+            nprinc = "host/" + str(princ)
         else:
-            nprinc = unicode(princ)
+            nprinc = str(princ)
         return nprinc
 
     def _check_exists(module, _type, name):
         # Check if item of type _type exists using the show command
         try:
-            module.ipa_command("%s_show" % _type, name, {})
+            module.ipa_command(f"{_type}_show", name, {})
         except ipalib_errors.NotFound as e:
             msg = str(e)
-            if "%s not found" % _type in msg:
+            if f"{_type} not found" in msg:
                 return False
-            module.fail_json(msg="%s_show failed: %s" % (_type, msg))
+            module.fail_json(msg=f"{_type}_show failed: {msg}")
         return True
 
     ipa_realm = module.ipa_get_realm()
@@ -771,8 +767,8 @@ def servicedelegation_normalize_principals(module, principal,
         realm = ipa_realm
 
         # Get principal and realm from _princ if there is a realm
-        if '@' in _princ:
-            princ, realm = _princ.rsplit('@', 1)
+        if "@" in _princ:
+            princ, realm = _princ.rsplit("@", 1)
 
         # Lowercase principal
         princ = princ.lower()
@@ -781,31 +777,31 @@ def servicedelegation_normalize_principals(module, principal,
         try:
             nprinc = _normalize_principal_name(princ, realm)
         except ipalib_errors.ValidationError as err:
-            module.fail_json(msg="%s: %s" % (_princ, str(err)))
-        princ = unicode(nprinc)
+            module.fail_json(msg=f"{_princ}: {err!s}")
+        princ = str(nprinc)
 
         # Check that host principal exists
         if princ.startswith("host/"):
             if module.ipa_check_version("<", "4.9.0"):
                 module.fail_json(
                     msg="The use of host principals is not supported "
-                    "by your IPA version")
+                    "by your IPA version"
+                )
 
             # Get host FQDN (no leading 'host/' and no trailing realm)
             # (There is no removeprefix and removesuffix in Python2)
             _host = princ[5:]
-            if _host.endswith("@%s" % realm):
-                _host = _host[:-len(realm) - 1]
+            if _host.endswith(f"@{realm}"):
+                _host = _host[: -len(realm) - 1]
 
             # Seach for host
             if check_exists and not _check_exists(module, "host", _host):
-                module.fail_json(msg="Host '%s' does not exist" % _host)
+                module.fail_json(msg=f"Host '{_host}' does not exist")
 
         # Check the service principal exists
         else:
-            if check_exists and \
-               not _check_exists(module, "service", princ):
-                module.fail_json(msg="Service %s does not exist" % princ)
+            if check_exists and not _check_exists(module, "service", princ):
+                module.fail_json(msg=f"Service {princ} does not exist")
 
         _principal.append(princ)
 
@@ -836,9 +832,9 @@ def __get_domain_validator():
     if not _dcerpc_bindings_installed:
         raise ipalib_errors.NotFound(
             reason=(
-                'Cannot perform SID validation without Samba 4 support '
-                'installed. Make sure you have installed server-trust-ad '
-                'sub-package of IPA on the server'
+                "Cannot perform SID validation without Samba 4 support "
+                "installed. Make sure you have installed server-trust-ad "
+                "sub-package of IPA on the server"
             )
         )
 
@@ -849,8 +845,8 @@ def __get_domain_validator():
     if not domain_validator.is_configured():
         raise ipalib_errors.NotFound(
             reason=(
-                'Cross-realm trusts are not configured. Make sure you '
-                'have run ipa-adtrust-install on the IPA server first'
+                "Cross-realm trusts are not configured. Make sure you "
+                "have run ipa-adtrust-install on the IPA server first"
             )
         )
 
@@ -867,7 +863,7 @@ def get_trusted_domain_sid_from_name(dom_name):
     domain_validator = __get_domain_validator()
     sid = domain_validator.get_sid_from_domain_name(dom_name)
 
-    return unicode(sid) if sid is not None else None
+    return str(sid) if sid is not None else None
 
 
 class IPAParamMapping(Mapping):
@@ -964,13 +960,11 @@ class IPAParamMapping(Mapping):
         """Return a dict to be passed to an IPA command."""
         args = {}
         for ipa_param_name, param_name in self.param_mapping.items():
-
             # Check if param_name is actually a param
             if param_name in self.ansible_module.params:
                 value = self.ansible_module.params_get(param_name)
-                if (
-                    self.ansible_module.ipa_check_version("<", "4.9.10")
-                    and isinstance(value, bool)
+                if self.ansible_module.ipa_check_version("<", "4.9.10") and isinstance(
+                    value, bool
                 ):
                     value = "TRUE" if value else "FALSE"
 
@@ -982,10 +976,9 @@ class IPAParamMapping(Mapping):
             else:
                 self.ansible_module.fail_json(
                     msg=(
-                        "Couldn't get a value for '%s'. Option '%s' is "
+                        f"Couldn't get a value for '{ipa_param_name}'. Option '{param_name}' is "
                         "not a module argument neither a defined method."
                     )
-                    % (ipa_param_name, param_name)
                 )
 
             if value is not None:
@@ -1038,20 +1031,20 @@ class IPAAnsibleModule(AnsibleModule):
     """
 
     # IPAAnsibleModule argument specs used for all modules
-    ipa_module_base_spec = dict(
-        ipaadmin_principal=dict(type="str", default="admin"),
-        ipaadmin_password=dict(type="str", required=False, no_log=True),
-        ipaapi_context=dict(
-            type="str", required=False, choices=["server", "client"],
-        ),
-        ipaapi_ldap_cache=dict(type="bool", default="True"),
-    )
+    ipa_module_base_spec: ClassVar[dict] = {
+        "ipaadmin_principal": {"type": "str", "default": "admin"},
+        "ipaadmin_password": {"type": "str", "required": False, "no_log": True},
+        "ipaapi_context": {
+            "type": "str",
+            "required": False,
+            "choices": ["server", "client"],
+        },
+        "ipaapi_ldap_cache": {"type": "bool", "default": "True"},
+    }
 
-    ipa_module_options_spec = dict(
-        delete_continue=dict(
-            type="bool", default=True, aliases=["continue"]
-        )
-    )
+    ipa_module_options_spec: ClassVar[dict] = {
+        "delete_continue": {"type": "bool", "default": True, "aliases": ["continue"]}
+    }
 
     def __init__(self, *args, **kwargs):
         # Extend argument_spec with ipa_module_base_spec
@@ -1062,8 +1055,7 @@ class IPAAnsibleModule(AnsibleModule):
 
         if "ipa_module_options" in kwargs:
             _update = {
-                k: self.ipa_module_options_spec[k]
-                for k in kwargs["ipa_module_options"]
+                k: self.ipa_module_options_spec[k] for k in kwargs["ipa_module_options"]
             }
             _spec = kwargs.get("argument_spec", {})
             _spec.update(_update)
@@ -1071,7 +1063,7 @@ class IPAAnsibleModule(AnsibleModule):
             del kwargs["ipa_module_options"]
 
         # pylint: disable=super-with-arguments
-        super(IPAAnsibleModule, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
         if ANSIBLE_FREEIPA_MODULE_IMPORT_ERROR is not None:
             self.fail_json(msg=ANSIBLE_FREEIPA_MODULE_IMPORT_ERROR)
@@ -1099,7 +1091,7 @@ class IPAAnsibleModule(AnsibleModule):
         # of invalid parameters is delegated to api_connect.
         _excl_override = ["ipaapi_context"]
         overrides = {
-            name[len("ipaapi_"):]: self.params_get(name)
+            name[len("ipaapi_") :]: self.params_get(name)
             for name in self.params
             if name.startswith("ipaapi_") and name not in _excl_override
         }
@@ -1109,14 +1101,15 @@ class IPAAnsibleModule(AnsibleModule):
         try:
             if not valid_creds(self, ipaadmin_principal):
                 ccache_dir, ccache_name = temp_kinit(
-                    ipaadmin_principal, ipaadmin_password)
+                    ipaadmin_principal, ipaadmin_password
+                )
             api_connect(context, **overrides)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - convert all API bootstrap failures to Ansible errors
             self.fail_json(msg=str(e))
         else:
             try:
                 yield ccache_name
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - report command and callback failures to Ansible
                 self.fail_json(msg=str(e))
             finally:
                 temp_kdestroy(ccache_dir, ccache_name)
@@ -1149,9 +1142,7 @@ class IPAAnsibleModule(AnsibleModule):
         """
         return module_params_get_lowercase(self, name, allow_empty_list_item)
 
-    def params_get_with_type_cast(
-        self, name, datatype, allow_empty=True
-    ):
+    def params_get_with_type_cast(self, name, datatype, allow_empty=True):
         """
         Retrieve value set for module parameter as a specific data type.
 
@@ -1169,8 +1160,7 @@ class IPAAnsibleModule(AnsibleModule):
             resetting parameters to the default value.
 
         """
-        return module_params_get_with_type_cast(
-            self, name, datatype, allow_empty)
+        return module_params_get_with_type_cast(self, name, datatype, allow_empty)
 
     def params_fail_used_invalid(self, invalid_params, state, action=None):
         """
@@ -1189,8 +1179,7 @@ class IPAAnsibleModule(AnsibleModule):
         if action is None:
             msg = "Argument '{0}' can not be used with state '{1}'"
         else:
-            msg = "Argument '{0}' can not be used with action "\
-                  "'{2}' and state '{1}'"
+            msg = "Argument '{0}' can not be used with action '{2}' and state '{1}'"
 
         for param in invalid_params:
             if self.params.get(param) is not None:
@@ -1229,8 +1218,8 @@ class IPAAnsibleModule(AnsibleModule):
     def ipa_get_domain(self):
         """Retrieve IPA API domain."""
         if not hasattr(self, "__ipa_api_domain"):
-            setattr(self, "__ipa_api_domain", api_get_domain())  # noqa: B010
-        return getattr(self, "__ipa_api_domain")  # noqa: B009
+            setattr(self, "__ipa_api_domain", api_get_domain())
+        return getattr(self, "__ipa_api_domain")
 
     @staticmethod
     def ipa_get_realm():
@@ -1285,13 +1274,16 @@ class IPAAnsibleModule(AnsibleModule):
 
         """
         if command not in api.Command:
-            self.fail_json(msg="The command '%s' does not exist." % command)
+            self.fail_json(msg=f"The command '{command}' does not exist.")
         if name not in api.Command[command].params:
-            self.fail_json(msg="The command '%s' does not have a parameter "
-                           "named '%s'." % (command, name))
+            self.fail_json(
+                msg=f"The command '{command}' does not have a parameter named '{name}'."
+            )
         if not hasattr(api.Command[command].params[name], "cli_metavar"):
-            self.fail_json(msg="The parameter '%s' of the command '%s' does "
-                           "not have choices." % (name, command))
+            self.fail_json(
+                msg=f"The parameter '{name}' of the command '{command}' does "
+                "not have choices."
+            )
         # For IPA 4.6 (RHEL-7):
         # - krbprincipalauthind in host_add does not have choices defined
         # - krbprincipalauthind in service_add does not have choices defined
@@ -1303,11 +1295,10 @@ class IPAAnsibleModule(AnsibleModule):
         # this case. The check is done later on while applying the change
         # with host_add, host_mod, service_add and service_mod.
         try:
-            _choices = ast.literal_eval(
-                api.Command[command].params[name].cli_metavar)
+            _choices = ast.literal_eval(api.Command[command].params[name].cli_metavar)
         except ValueError:
             return None
-        return (set(value or []) - set([""])) - set(_choices)
+        return (set(value or []) - {""}) - set(_choices)
 
     @staticmethod
     def ipa_check_version(oper, requested_version):
@@ -1332,14 +1323,20 @@ class IPAAnsibleModule(AnsibleModule):
             failed = result["failed"][failed_item]
             for member_type in failed:
                 for member, failure in failed[member_type]:
-                    errors.append("%s: %s %s: %s" % (
-                        command, member_type, member, failure))
+                    errors.append(f"{command}: {member_type} {member}: {failure}")
 
-    def execute_ipa_commands(self, commands, result_handler=None,
-                             exception_handler=None,
-                             fail_on_member_errors=False,
-                             batch=False, batch_slice_size=100, debug=False,
-                             keeponly=None, **handlers_user_args):
+    def execute_ipa_commands(
+        self,
+        commands,
+        result_handler=None,
+        exception_handler=None,
+        fail_on_member_errors=False,
+        batch=False,
+        batch_slice_size=100,
+        debug=False,
+        keeponly=None,
+        **handlers_user_args,
+    ):
         """
         Execute IPA API commands from command list.
 
@@ -1399,15 +1396,18 @@ class IPAAnsibleModule(AnsibleModule):
         """
         # Fail on given handlers_user_args without result or exception
         # handler
-        if result_handler is None and exception_handler is None and \
-           len(handlers_user_args) > 0:
-            self.fail_json(msg="Args without result and exception hander: "
-                           "%s" % repr(handlers_user_args))
+        if (
+            result_handler is None
+            and exception_handler is None
+            and len(handlers_user_args) > 0
+        ):
+            self.fail_json(
+                msg=f"Args without result and exception hander: {handlers_user_args!r}"
+            )
 
         # Fail on given result_handler and fail_on_member_errors
         if result_handler is not None and fail_on_member_errors:
-            self.fail_json(
-                msg="result_handler given and fail_on_member_errors set")
+            self.fail_json(msg="result_handler given and fail_on_member_errors set")
 
         # No commands, report no changes
         if commands is None:
@@ -1436,9 +1436,9 @@ class IPAAnsibleModule(AnsibleModule):
                     handlers_user_args["errors"] = _errors
 
         if debug & DEBUG_COMMAND_LIST:
-            self.tm_warn("commands: %s" % repr(commands))
+            self.tm_warn(f"commands: {commands!r}")
         if debug & DEBUG_COMMAND_COUNT:
-            self.tm_warn("#commands: %s" % len(commands))
+            self.tm_warn(f"#commands: {len(commands)}")
 
         # Turn off batch use for server context when it lacks the keeponly
         # option as it lacks https://github.com/freeipa/freeipa/pull/7335
@@ -1448,8 +1448,7 @@ class IPAAnsibleModule(AnsibleModule):
         # attribute principal. FreeIPA issue #9583
         batch_has_keeponly = "keeponly" in api.Command.batch.options
         if batch and api.env.in_server and not batch_has_keeponly:
-            self.debug(
-                "Turning off batch processing for batch missing keeponly")
+            self.debug("Turning off batch processing for batch missing keeponly")
             batch = False
 
         changed = False
@@ -1458,21 +1457,17 @@ class IPAAnsibleModule(AnsibleModule):
             batch_args = []
             for ci, (name, command, args) in enumerate(commands):
                 if len(batch_args) < batch_slice_size:
-                    batch_args.append({
-                        "method": command,
-                        "params": ([name], args)
-                    })
+                    batch_args.append({"method": command, "params": ([name], args)})
 
-                if len(batch_args) < batch_slice_size and \
-                   ci < len(commands) - 1:
+                if len(batch_args) < batch_slice_size and ci < len(commands) - 1:
                     # fill in more commands untill batch slice size is reached
                     # or final slice of commands
                     continue
 
                 if debug & DEBUG_COMMAND_BATCH:
-                    self.tm_warn("batch %d (size %d/%d)" %
-                                 (ci / batch_slice_size, len(batch_args),
-                                  batch_slice_size))
+                    self.tm_warn(
+                        f"batch {ci / batch_slice_size} (size {len(batch_args)}/{batch_slice_size})"
+                    )
 
                 # run the batch command
                 if batch_has_keeponly:
@@ -1482,33 +1477,39 @@ class IPAAnsibleModule(AnsibleModule):
 
                 if len(batch_args) != result["count"]:
                     self.fail_json(
-                        "Result size %d does not match batch size %d" % (
-                            result["count"], len(batch_args)))
+                        f"Result size {result['count']} does not match batch size {len(batch_args)}"
+                    )
                 if result["count"] > 0:
                     for ri, res in enumerate(result["results"]):
                         _res = res.get("result", None)
-                        if not batch_has_keeponly and keeponly is not None \
-                           and isinstance(_res, dict):
+                        if (
+                            not batch_has_keeponly
+                            and keeponly is not None
+                            and isinstance(_res, dict)
+                        ):
                             res["result"] = dict(
-                                filter(lambda x: x[0] in keeponly,
-                                       _res.items())
+                                filter(lambda x: x[0] in keeponly, _res.items())
                             )
 
                         if "error" not in res or res["error"] is None:
                             if result_handler is not None:
                                 result_handler(
-                                    self, res,
+                                    self,
+                                    res,
                                     batch_args[ri]["method"],
                                     batch_args[ri]["params"][0][0],
                                     batch_args[ri]["params"][1],
-                                    **handlers_user_args)
+                                    **handlers_user_args,
+                                )
                             changed = True
                         else:
                             _errors.append(
-                                "%s: %s: %s" %
-                                (batch_args[ri]["method"],
-                                 str(batch_args[ri]["params"][0][0]),
-                                 res["error"]))
+                                "{}: {}: {}".format(
+                                    batch_args[ri]["method"],
+                                    str(batch_args[ri]["params"][0][0]),
+                                    res["error"],
+                                )
+                            )
                 # clear batch command list (python2 compatible)
                 del batch_args[:]
         else:
@@ -1536,14 +1537,16 @@ class IPAAnsibleModule(AnsibleModule):
                     # If result_handler is not None, call it with user args
                     # defined in **handlers_user_args
                     if result_handler is not None:
-                        result_handler(self, result, command, name, args,
-                                       **handlers_user_args)
+                        result_handler(
+                            self, result, command, name, args, **handlers_user_args
+                        )
 
-                except Exception as e:
-                    if exception_handler is not None and \
-                       exception_handler(self, e, **handlers_user_args):
+                except Exception as e:  # noqa: BLE001 - report API and handler failures to Ansible
+                    if exception_handler is not None and exception_handler(
+                        self, e, **handlers_user_args
+                    ):
                         continue
-                    self.fail_json(msg="%s: %s: %s" % (command, name, str(e)))
+                    self.fail_json(msg=f"{command}: {name}: {e!s}")
 
         # Fail on errors from result_handler and exception_handler
         if len(_errors) > 0:
@@ -1554,4 +1557,4 @@ class IPAAnsibleModule(AnsibleModule):
     def tm_warn(self, warning):
         ts = time.time()
         # pylint: disable=super-with-arguments
-        super(IPAAnsibleModule, self).warn("%f %s" % (ts, warning))
+        super().warn(f"{ts:f} {warning}")

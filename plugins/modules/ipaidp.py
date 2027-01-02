@@ -1,8 +1,5 @@
 ## source: https://github.com/freeipa/ansible-freeipa
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
     "metadata_version": "1.0",
@@ -164,85 +161,69 @@ RETURN = """
 """
 
 
-from ansible.module_utils.ansible_freeipa_module import \
-    IPAAnsibleModule, compare_args_ipa, template_str, urlparse
-from ansible.module_utils import six
-from copy import deepcopy
 import string
+from copy import deepcopy
 from itertools import chain
 
-if six.PY3:
-    unicode = str
+from ansible.module_utils.ansible_freeipa_module import (
+    IPAAnsibleModule,
+    compare_args_ipa,
+    ipalib_errors,
+    template_str,
+    urlparse,
+)
 
 # Copy from FreeIPA ipaserver/plugins/idp.py
 idp_providers = {
-    'google': {
-        'ipaidpauthendpoint':
-            'https://accounts.google.com/o/oauth2/auth',
-        'ipaidpdevauthendpoint':
-            'https://oauth2.googleapis.com/device/code',
-        'ipaidptokenendpoint':
-            'https://oauth2.googleapis.com/token',
-        'ipaidpuserinfoendpoint':
-            'https://openidconnect.googleapis.com/v1/userinfo',
-        'ipaidpkeysendpoint':
-            'https://www.googleapis.com/oauth2/v3/certs',
-        'ipaidpscope': 'openid email',
-        'ipaidpsub': 'email'},
-    'github': {
-        'ipaidpauthendpoint':
-            'https://github.com/login/oauth/authorize',
-        'ipaidpdevauthendpoint':
-            'https://github.com/login/device/code',
-        'ipaidptokenendpoint':
-            'https://github.com/login/oauth/access_token',
-        'ipaidpuserinfoendpoint':
-            'https://api.github.com/user',
-        'ipaidpscope': 'user',
-        'ipaidpsub': 'login'},
-    'microsoft': {
-        'ipaidpauthendpoint':
-            'https://login.microsoftonline.com/${ipaidporg}/oauth2/v2.0/'
-            'authorize',
-        'ipaidpdevauthendpoint':
-            'https://login.microsoftonline.com/${ipaidporg}/oauth2/v2.0/'
-            'devicecode',
-        'ipaidptokenendpoint':
-            'https://login.microsoftonline.com/${ipaidporg}/oauth2/v2.0/'
-            'token',
-        'ipaidpuserinfoendpoint':
-            'https://graph.microsoft.com/oidc/userinfo',
-        'ipaidpkeysendpoint':
-            'https://login.microsoftonline.com/common/discovery/v2.0/keys',
-        'ipaidpscope': 'openid email',
-        'ipaidpsub': 'email',
+    "google": {
+        "ipaidpauthendpoint": "https://accounts.google.com/o/oauth2/auth",
+        "ipaidpdevauthendpoint": "https://oauth2.googleapis.com/device/code",
+        "ipaidptokenendpoint": "https://oauth2.googleapis.com/token",
+        "ipaidpuserinfoendpoint": "https://openidconnect.googleapis.com/v1/userinfo",
+        "ipaidpkeysendpoint": "https://www.googleapis.com/oauth2/v3/certs",
+        "ipaidpscope": "openid email",
+        "ipaidpsub": "email",
     },
-    'okta': {
-        'ipaidpauthendpoint':
-            'https://${ipaidpbaseurl}/oauth2/v1/authorize',
-        'ipaidpdevauthendpoint':
-            'https://${ipaidpbaseurl}/oauth2/v1/device/authorize',
-        'ipaidptokenendpoint':
-            'https://${ipaidpbaseurl}/oauth2/v1/token',
-        'ipaidpuserinfoendpoint':
-            'https://${ipaidpbaseurl}/oauth2/v1/userinfo',
-        'ipaidpscope': 'openid email',
-        'ipaidpsub': 'email'},
-    'keycloak': {
-        'ipaidpauthendpoint':
-            'https://${ipaidpbaseurl}/realms/${ipaidporg}/protocol/'
-            'openid-connect/auth',
-        'ipaidpdevauthendpoint':
-            'https://${ipaidpbaseurl}/realms/${ipaidporg}/protocol/'
-            'openid-connect/auth/device',
-        'ipaidptokenendpoint':
-            'https://${ipaidpbaseurl}/realms/${ipaidporg}/protocol/'
-            'openid-connect/token',
-        'ipaidpuserinfoendpoint':
-            'https://${ipaidpbaseurl}/realms/${ipaidporg}/protocol/'
-            'openid-connect/userinfo',
-        'ipaidpscope': 'openid email',
-        'ipaidpsub': 'email'},
+    "github": {
+        "ipaidpauthendpoint": "https://github.com/login/oauth/authorize",
+        "ipaidpdevauthendpoint": "https://github.com/login/device/code",
+        "ipaidptokenendpoint": "https://github.com/login/oauth/access_token",
+        "ipaidpuserinfoendpoint": "https://api.github.com/user",
+        "ipaidpscope": "user",
+        "ipaidpsub": "login",
+    },
+    "microsoft": {
+        "ipaidpauthendpoint": "https://login.microsoftonline.com/${ipaidporg}/oauth2/v2.0/"
+        "authorize",
+        "ipaidpdevauthendpoint": "https://login.microsoftonline.com/${ipaidporg}/oauth2/v2.0/"
+        "devicecode",
+        "ipaidptokenendpoint": "https://login.microsoftonline.com/${ipaidporg}/oauth2/v2.0/"
+        "token",
+        "ipaidpuserinfoendpoint": "https://graph.microsoft.com/oidc/userinfo",
+        "ipaidpkeysendpoint": "https://login.microsoftonline.com/common/discovery/v2.0/keys",
+        "ipaidpscope": "openid email",
+        "ipaidpsub": "email",
+    },
+    "okta": {
+        "ipaidpauthendpoint": "https://${ipaidpbaseurl}/oauth2/v1/authorize",
+        "ipaidpdevauthendpoint": "https://${ipaidpbaseurl}/oauth2/v1/device/authorize",
+        "ipaidptokenendpoint": "https://${ipaidpbaseurl}/oauth2/v1/token",
+        "ipaidpuserinfoendpoint": "https://${ipaidpbaseurl}/oauth2/v1/userinfo",
+        "ipaidpscope": "openid email",
+        "ipaidpsub": "email",
+    },
+    "keycloak": {
+        "ipaidpauthendpoint": "https://${ipaidpbaseurl}/realms/${ipaidporg}/protocol/"
+        "openid-connect/auth",
+        "ipaidpdevauthendpoint": "https://${ipaidpbaseurl}/realms/${ipaidporg}/protocol/"
+        "openid-connect/auth/device",
+        "ipaidptokenendpoint": "https://${ipaidpbaseurl}/realms/${ipaidporg}/protocol/"
+        "openid-connect/token",
+        "ipaidpuserinfoendpoint": "https://${ipaidpbaseurl}/realms/${ipaidporg}/protocol/"
+        "openid-connect/userinfo",
+        "ipaidpscope": "openid email",
+        "ipaidpsub": "email",
+    },
 }
 
 
@@ -250,7 +231,7 @@ def find_idp(module, name):
     """Find if a idp with the given name already exist."""
     try:
         _result = module.ipa_command("idp_show", name, {"all": True})
-    except Exception:  # pylint: disable=broad-except
+    except ipalib_errors.NotFound:
         # An exception is raised if idp name is not found.
         return None
 
@@ -258,15 +239,25 @@ def find_idp(module, name):
 
     # Decode binary string secret
     if "ipaidpclientsecret" in res and len(res["ipaidpclientsecret"]) > 0:
-        res["ipaidpclientsecret"][0] = \
-            res["ipaidpclientsecret"][0].decode("ascii")
+        res["ipaidpclientsecret"][0] = res["ipaidpclientsecret"][0].decode("ascii")
 
     return res
 
 
-def gen_args(auth_uri, dev_auth_uri, token_uri, userinfo_uri, keys_uri,
-             issuer_url, client_id, secret, scope, idp_user_id, organization,
-             base_url):
+def gen_args(
+    auth_uri,
+    dev_auth_uri,
+    token_uri,
+    userinfo_uri,
+    keys_uri,
+    issuer_url,
+    client_id,
+    secret,
+    scope,
+    idp_user_id,
+    organization,
+    base_url,
+):
     _args = {}
     if auth_uri is not None:
         _args["ipaidpauthendpoint"] = auth_uri
@@ -299,20 +290,19 @@ def gen_args(auth_uri, dev_auth_uri, token_uri, userinfo_uri, keys_uri,
 def convert_provider_to_endpoints(module, _args, provider):
     """Convert provider option to auth-uri and token-uri,.."""
     if provider not in idp_providers:
-        module.fail_json(msg="Provider '%s' is unknown" % provider)
+        module.fail_json(msg=f"Provider '{provider}' is unknown")
 
     # For each string in the template check if a variable
     # is required, it is provided as an option
     points = deepcopy(idp_providers[provider])
     _r = string.Template.pattern
-    for (_k, _v) in points.items():
+    for _k, _v in points.items():
         # build list of variables to be replaced
-        subs = list(chain.from_iterable(
-                    (filter(None, _s) for _s in _r.findall(_v))))
+        subs = list(chain.from_iterable(filter(None, _s) for _s in _r.findall(_v)))
         if subs:
             for _s in subs:
                 if _s not in _args:
-                    module.fail_json(msg="Parameter '%s' is missing" % _s)
+                    module.fail_json(msg=f"Parameter '{_s}' is missing")
             points[_k] = template_str(_v, _args)
         elif _k in _args:
             points[_k] = _args[_k]
@@ -322,57 +312,126 @@ def convert_provider_to_endpoints(module, _args, provider):
 
 def validate_uri(module, uri):
     try:
-        parsed = urlparse(uri, 'https')
-    except Exception:
-        module.fail_json(msg="Invalid URI '%s': not an https scheme" % uri)
+        parsed = urlparse(uri, "https")
+    except ValueError:
+        module.fail_json(msg=f"Invalid URI '{uri}': not an https scheme")
 
     if not parsed.netloc:
-        module.fail_json(msg="Invalid URI '%s': missing netloc" % uri)
+        module.fail_json(msg=f"Invalid URI '{uri}': missing netloc")
 
 
 def main():
     ansible_module = IPAAnsibleModule(
-        argument_spec=dict(
+        argument_spec={
             # general
-            name=dict(type="list", elements="str", required=True,
-                      aliases=["cn"]),
+            "name": {
+                "type": "list",
+                "elements": "str",
+                "required": True,
+                "aliases": ["cn"],
+            },
             # present
-            auth_uri=dict(required=False, type="str", default=None,
-                          aliases=["ipaidpauthendpoint"]),
-            dev_auth_uri=dict(required=False, type="str", default=None,
-                              aliases=["ipaidpdevauthendpoint"]),
-            token_uri=dict(required=False, type="str", default=None,
-                           aliases=["ipaidptokenendpoint"], no_log=False),
-            userinfo_uri=dict(required=False, type="str", default=None,
-                              aliases=["ipaidpuserinfoendpoint"]),
-            keys_uri=dict(required=False, type="str", default=None,
-                          aliases=["ipaidpkeysendpoint"], no_log=False),
-            issuer_url=dict(required=False, type="str", default=None,
-                            aliases=["ipaidpissuerurl"]),
-            client_id=dict(required=False, type="str", default=None,
-                           aliases=["ipaidpclientid"]),
-            secret=dict(required=False, type="str", default=None,
-                        aliases=["ipaidpclientsecret"], no_log=True),
-            scope=dict(required=False, type="str", default=None,
-                       aliases=["ipaidpscope"]),
-            idp_user_id=dict(required=False, type="str", default=None,
-                             aliases=["ipaidpsub"]),
-            provider=dict(required=False, type="str", default=None,
-                          aliases=["ipaidpprovider"],
-                          choices=["google", "github", "microsoft", "okta",
-                                   "keycloak"]),
-            organization=dict(required=False, type="str", default=None,
-                              aliases=["ipaidporg"]),
-            base_url=dict(required=False, type="str", default=None,
-                          aliases=["ipaidpbaseurl"]),
-            rename=dict(required=False, type="str", default=None,
-                        aliases=["new_name"]),
-            delete_continue=dict(required=False, type="bool", default=None,
-                                 aliases=['continue']),
+            "auth_uri": {
+                "required": False,
+                "type": "str",
+                "default": None,
+                "aliases": ["ipaidpauthendpoint"],
+            },
+            "dev_auth_uri": {
+                "required": False,
+                "type": "str",
+                "default": None,
+                "aliases": ["ipaidpdevauthendpoint"],
+            },
+            "token_uri": {
+                "required": False,
+                "type": "str",
+                "default": None,
+                "aliases": ["ipaidptokenendpoint"],
+                "no_log": False,
+            },
+            "userinfo_uri": {
+                "required": False,
+                "type": "str",
+                "default": None,
+                "aliases": ["ipaidpuserinfoendpoint"],
+            },
+            "keys_uri": {
+                "required": False,
+                "type": "str",
+                "default": None,
+                "aliases": ["ipaidpkeysendpoint"],
+                "no_log": False,
+            },
+            "issuer_url": {
+                "required": False,
+                "type": "str",
+                "default": None,
+                "aliases": ["ipaidpissuerurl"],
+            },
+            "client_id": {
+                "required": False,
+                "type": "str",
+                "default": None,
+                "aliases": ["ipaidpclientid"],
+            },
+            "secret": {
+                "required": False,
+                "type": "str",
+                "default": None,
+                "aliases": ["ipaidpclientsecret"],
+                "no_log": True,
+            },
+            "scope": {
+                "required": False,
+                "type": "str",
+                "default": None,
+                "aliases": ["ipaidpscope"],
+            },
+            "idp_user_id": {
+                "required": False,
+                "type": "str",
+                "default": None,
+                "aliases": ["ipaidpsub"],
+            },
+            "provider": {
+                "required": False,
+                "type": "str",
+                "default": None,
+                "aliases": ["ipaidpprovider"],
+                "choices": ["google", "github", "microsoft", "okta", "keycloak"],
+            },
+            "organization": {
+                "required": False,
+                "type": "str",
+                "default": None,
+                "aliases": ["ipaidporg"],
+            },
+            "base_url": {
+                "required": False,
+                "type": "str",
+                "default": None,
+                "aliases": ["ipaidpbaseurl"],
+            },
+            "rename": {
+                "required": False,
+                "type": "str",
+                "default": None,
+                "aliases": ["new_name"],
+            },
+            "delete_continue": {
+                "required": False,
+                "type": "bool",
+                "default": None,
+                "aliases": ["continue"],
+            },
             # state
-            state=dict(type="str", default="present",
-                       choices=["present", "absent", "renamed"]),
-        ),
+            "state": {
+                "type": "str",
+                "default": "present",
+                "choices": ["present", "absent", "renamed"],
+            },
+        },
         supports_check_mode=True,
         # mutually_exclusive=[],
         # required_one_of=[]
@@ -412,28 +471,38 @@ def main():
 
     if state == "present":
         if len(names) != 1:
-            ansible_module.fail_json(
-                msg="Only one idp can be added at a time.")
+            ansible_module.fail_json(msg="Only one idp can be added at a time.")
         if provider:
-            if any([auth_uri, dev_auth_uri, token_uri, userinfo_uri,
-                    keys_uri]):
+            if any([auth_uri, dev_auth_uri, token_uri, userinfo_uri, keys_uri]):
                 ansible_module.fail_json(
-                    msg="Cannot specify both individual endpoints and IdP "
-                    "provider")
+                    msg="Cannot specify both individual endpoints and IdP provider"
+                )
             if provider not in idp_providers:
-                ansible_module.fail_json(
-                    msg="Provider '%s' is unknown" % provider)
+                ansible_module.fail_json(msg=f"Provider '{provider}' is unknown")
         invalid = ["rename", "delete_continue"]
     else:
         # state renamed and absent
-        invalid = ["auth_uri", "dev_auth_uri", "token_uri", "userinfo_uri",
-                   "keys_uri", "issuer_url", "client_id", "secret", "scope",
-                   "idp_user_id", "provider", "organization", "base_url"]
+        invalid = [
+            "auth_uri",
+            "dev_auth_uri",
+            "token_uri",
+            "userinfo_uri",
+            "keys_uri",
+            "issuer_url",
+            "client_id",
+            "secret",
+            "scope",
+            "idp_user_id",
+            "provider",
+            "organization",
+            "base_url",
+        ]
 
     if state == "renamed":
         if len(names) != 1:
             ansible_module.fail_json(
-                msg="Only one permission can be renamed at a time.")
+                msg="Only one permission can be renamed at a time."
+            )
         invalid += ["delete_continue"]
 
     if state == "absent":
@@ -448,8 +517,8 @@ def main():
         ansible_module.fail_json(msg="'client_id' is required")
 
     # Normalize base_url
-    if base_url is not None and base_url.startswith('https://'):
-        base_url = base_url[len('https://'):]
+    if base_url is not None and base_url.startswith("https://"):
+        base_url = base_url[len("https://") :]
 
     # Validate uris
     for uri in [auth_uri, dev_auth_uri, token_uri, userinfo_uri, keys_uri]:
@@ -463,10 +532,10 @@ def main():
 
     # Connect to IPA API
     with ansible_module.ipa_connect():
-
         if not ansible_module.ipa_command_exists("idp_add"):
             ansible_module.fail_json(
-                msg="Managing idp is not supported by your IPA version")
+                msg="Managing idp is not supported by your IPA version"
+            )
 
         commands = []
         for name in names:
@@ -475,16 +544,24 @@ def main():
 
             # Create command
             if state == "present":
-
                 # Generate args
-                args = gen_args(auth_uri, dev_auth_uri, token_uri,
-                                userinfo_uri, keys_uri, issuer_url, client_id,
-                                secret, scope, idp_user_id, organization,
-                                base_url)
+                args = gen_args(
+                    auth_uri,
+                    dev_auth_uri,
+                    token_uri,
+                    userinfo_uri,
+                    keys_uri,
+                    issuer_url,
+                    client_id,
+                    secret,
+                    scope,
+                    idp_user_id,
+                    organization,
+                    base_url,
+                )
 
                 if provider is not None:
-                    convert_provider_to_endpoints(ansible_module, args,
-                                                  provider)
+                    convert_provider_to_endpoints(ansible_module, args, provider)
 
                 # Found the idp
                 if res_find is not None:
@@ -492,30 +569,32 @@ def main():
                     # ipaidpbaseurl are only available for idp-add to create
                     # then endpoints using provider, Therefore we have to
                     # remove them from args.
-                    for arg in ["ipaidpprovider", "ipaidporg",
-                                "ipaidpbaseurl"]:
+                    for arg in ["ipaidpprovider", "ipaidporg", "ipaidpbaseurl"]:
                         if arg in args:
                             del args[arg]
 
                     # For all settings is args, check if there are
                     # different settings in the find result.
                     # If yes: modify
-                    if not compare_args_ipa(ansible_module, args,
-                                            res_find):
+                    if not compare_args_ipa(ansible_module, args, res_find):
                         commands.append([name, "idp_mod", args])
                 else:
                     if "ipaidpauthendpoint" not in args:
                         ansible_module.fail_json(
-                            msg="Parameter '%s' is missing" % "auth_uri")
+                            msg="Parameter '{}' is missing".format("auth_uri")
+                        )
                     if "ipaidpdevauthendpoint" not in args:
                         ansible_module.fail_json(
-                            msg="Parameter '%s' is missing" % "dev_auth_uri")
+                            msg="Parameter '{}' is missing".format("dev_auth_uri")
+                        )
                     if "ipaidptokenendpoint" not in args:
                         ansible_module.fail_json(
-                            msg="Parameter '%s' is missing" % "token_uri")
+                            msg="Parameter '{}' is missing".format("token_uri")
+                        )
                     if "ipaidpuserinfoendpoint" not in args:
                         ansible_module.fail_json(
-                            msg="Parameter '%s' is missing" % "userinfo_uri")
+                            msg="Parameter '{}' is missing".format("userinfo_uri")
+                        )
 
                     commands.append([name, "idp_add", args])
 
@@ -532,14 +611,14 @@ def main():
 
                 if res_find is None:
                     ansible_module.fail_json(
-                        msg="No idp found to be renamed: '%s'" % (name))
+                        msg=f"No idp found to be renamed: '{name}'"
+                    )
 
                 if name != rename:
-                    commands.append(
-                        [name, "idp_mod", {"rename": rename}])
+                    commands.append([name, "idp_mod", {"rename": rename}])
 
             else:
-                ansible_module.fail_json(msg="Unkown state '%s'" % state)
+                ansible_module.fail_json(msg=f"Unkown state '{state}'")
 
         # Execute commands
 

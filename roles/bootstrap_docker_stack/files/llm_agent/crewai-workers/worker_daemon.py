@@ -15,13 +15,8 @@ import os
 import sys
 import time
 
+from agent_core import display_agent_api_telemetry_banner, process_gitops_task
 from config import settings
-
-from agent_core import (
-    display_agent_api_telemetry_banner,
-    process_gitops_task
-)
-
 from vikunja_api import (
     display_vikunja_api_telemetry_banner,
     fetch_next_kanban_task,
@@ -70,12 +65,18 @@ def process_polled_task(task_data: dict):
     """
     agent_times = {}
     t_display_id = get_task_display_id(task_data)
-    logger.info(f"[Daemon Engine] 🚀 Initiating multi-agent context layer for task {t_display_id}")
+    logger.info(
+        f"[Daemon Engine] 🚀 Initiating multi-agent context layer for task {t_display_id}"
+    )
     try:
         process_gitops_task(task_data, agent_times)
-        logger.info(f"[Daemon Engine] ✅ Task workflow processing finalized for {t_display_id}")
-    except Exception as inner_ex:
-        logger.error(f"[Daemon Engine] ❌ Critical processing failure on task {t_display_id}: {inner_ex}", exc_info=True)
+        logger.info(
+            f"[Daemon Engine] ✅ Task workflow processing finalized for {t_display_id}"
+        )
+    except Exception:
+        logger.exception(
+            f"[Daemon Engine] ❌ Critical processing failure on task {t_display_id}"
+        )
 
 
 def start_daemon_polling_loop():
@@ -107,12 +108,11 @@ def start_daemon_polling_loop():
 
             # Route execution to the task handler
             process_polled_task(task_data)
-        except Exception as e:
-            logger.error(
-                f"[Daemon Core] Pipeline iteration exception: {e}", exc_info=True
-            )
+        except Exception:
+            logger.exception("[Daemon Core] Pipeline iteration failed")
 
         time.sleep(settings.VIKUNJA_TASK_POLLING_INTERVAL)
+
 
 # ===================================================================
 # --- ENTRYPOINT ---

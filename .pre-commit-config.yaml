@@ -6,19 +6,19 @@ ci:
   skip:
     - local-ansible-lint
     - verify-inventory-fix
+    - clean-test-build-files
+    - pylint
 
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
       - id: trailing-whitespace
-        files: ^(roles|playbooks|inventory|vars)/
         exclude: \.(ldif|schema)(\.j2)?$
       - id: end-of-file-fixer
-        files: ^(roles|playbooks|inventory|vars)/
         exclude: \.(ldif|schema)(\.j2)?$
       - id: check-json
-        files: ^(roles|playbooks|inventory|vars)/
+#        files: ^(roles|playbooks|inventory|vars|tests)/
       - id: check-added-large-files
       - id: check-merge-conflict
       - id: detect-private-key
@@ -30,11 +30,12 @@ repos:
               roles/bootstrap_docker_stack/files/openvpn/nordvpn\.udp\.ovpn
           )$
       - id: mixed-line-ending
-        files: ^(roles|playbooks|inventory|vars)/
+        args: [--fix=lf]
+#        files: ^(roles|playbooks|inventory|vars|tests)/
         exclude: \.(ldif|schema)(\.j2)?$
 
   - repo: https://github.com/adrienverge/yamllint
-    rev: v1.35.1
+    rev: v1.38.0
     hooks:
       - id: yamllint
         entry: |
@@ -44,7 +45,7 @@ repos:
           yamllint.cli.run()"
         name: lint yaml files (yamllint)
         args: [-c=.yamllint]
-        files: ^(roles|playbooks|inventory|vars)/
+#        files: ^(roles|playbooks|inventory|vars|tests)/
         language: python
         language_version: python3
         additional_dependencies: []
@@ -59,26 +60,63 @@ repos:
         stages: [pre-commit]
 
   - repo: https://github.com/shellcheck-py/shellcheck-py
-    rev: v0.10.0.1
+    rev: v0.12.0.1
     hooks:
       - id: shellcheck
         name: check shell scripts (shellcheck)
-        files: ^(roles|playbooks|inventory|vars)/
+        args: [-x, --severity=warning]
+#        files: ^(roles|playbooks|inventory|vars|tests)/
         types: [shell]
         stages: [pre-commit, pre-push]
-      - id: shellcheck
-        name: shellcheck-all
-        files: ^(roles|playbooks|inventory|vars)/
-        types: [shell]
-        stages: [manual]
+        exclude: |
+          (?x)(
+            (.*/)?archive/
+          )
 
   - repo: local
     hooks:
+      - id: clean-test-build-files
+        name: clean up test and build files
+        entry: >-
+          bash -c '
+          find . -type f \( -name "*.pyc" -o -name "*.pyo" -o -name "*.log" \) -delete;
+          find . -type d \( -name "__pycache__" \
+            -o -name ".pytest_cache" -o -name ".tox" \
+            -o -name "build" -o -name "dist" -o -name "*.egg-info" \) \
+            -exec rm -rf {} + 2>/dev/null || true
+          '
+        language: system
+        pass_filenames: false
+        stages: [pre-push]
+      - id: pytest
+        name: run pytest
+        entry: python -m pytest -v
+        language: python
+        additional_dependencies:
+          - pytest
+          - PyYAML
+          - ruamel.yaml
+          - ansible-core
+          - six
+          - pytest-shell-utilities
+        files: (^|/)(test_[^/]+|[^/]+_test)\.py$
+        stages: [pre-commit]
+        exclude: |
+          (?x)(
+            (.*/)?archive/|
+            (.*/)?save/|
+            (.*/)?molecule/|
+            (.*/)?library/|
+            ^roles/.*/files/|
+            ^plugins/modules/test_module\.py$|
+            ^roles/bootstrap_ovftool/tests/test_default\.py$
+          )
       - id: verify-inventory-fix
         name: verify ansible inventory
         entry: python3 verify_inventory.py
         language: python
         language_version: python3
+        files: ^(inventory)/
         additional_dependencies:
           - ansible-core
           - ruamel.yaml
@@ -93,6 +131,7 @@ repos:
 #        entry: python3 verify_inventory.py
         language: python
         language_version: python3
+        files: ^(inventory)/
         additional_dependencies:
           - ansible-core
           - ruamel.yaml
@@ -101,19 +140,59 @@ repos:
           - pytest-shell-utilities
         pass_filenames: false
         stages: [pre-push]
-
-  - repo: local
-    hooks:
       - id: local-ansible-lint
         name: ansible-lint
         entry: ansible-lint
         language: python
         files: ^(roles|playbooks|inventory|vars)/
-        #        pass_filenames: true
+        # pass_filenames: true
         language_version: python3
         additional_dependencies:
-          - ansible-lint==26.4.0
-          - ansible-core>=2.16.0
+          - ansible-lint
+          - ansible-core
           # required for collection MANIFEST handling
           - distlib
         stages: [pre-push]
+
+  # Ruff = modern, extremely fast replacement for flake8 + isort + black + many pylint rules
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.16.10
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+        always_run: true
+      - id: ruff-format
+        always_run: true
+        exclude: |
+          (?x)(
+            (.*/)?archive/
+          )
+
+  # Pylint for deeper static analysis (complements Ruff)
+  - repo: https://github.com/pylint-dev/pylint
+    rev: v4.1.2
+    hooks:
+      - id: pylint
+        language_version: python3.13
+        args:
+          - --output-format=colorized
+          - --errors-only
+          - --disable=import-error
+          - --ignored-modules=pycurl,ipalib,ipaclient,ipapython,ipaserver,ipaplatform,django.conf.urls,views,ansible.module_utils.ansible_freeipa_module,ansible.module_utils.ansible_ipa_client,ansible.module_utils.ansible_ipa_server,ansible.module_utils.ansible_ipa_replica,ansible.module_utils.pvesh,ansible.module_utils.six,ansible.module_utils.six.moves,ansible_collections.dettonville.utils.plugins.module_utils.git_actions,ansible_collections.dettonville.inventory.plugins.module_utils.inventory_repo_updater
+          - --init-hook=import sys; sys.path.extend(['plugins', 'plugins/modules', 'plugins/module_utils', 'collections', 'roles/bootstrap_ipa_client/module_utils', 'roles/bootstrap_ipa_server/module_utils', 'roles/bootstrap_ipa_replica/module_utils', 'roles/bootstrap_proxmox/module_utils', 'roles/bootstrap_docker_stack/files/llm_agent/crewai-workers', 'roles/bootstrap_docker_stack/files/llm_agent/langgraph-router']); import ansible.module_utils; ansible.module_utils.__path__.extend(['plugins/module_utils', 'roles/bootstrap_ipa_client/module_utils', 'roles/bootstrap_ipa_server/module_utils', 'roles/bootstrap_ipa_replica/module_utils', 'roles/bootstrap_proxmox/module_utils'])
+        types: [python]
+        exclude: |
+          (?x)(
+            (.*/)?archive/
+          )
+        additional_dependencies:
+          - ansible-core>=2.21.0,<2.22.0
+          - PyYAML
+          - click
+          - Jinja2
+          - requests
+          - httpx
+          - pydantic
+          - pydantic-settings
+          - tenacity
+          - pytest-testinfra

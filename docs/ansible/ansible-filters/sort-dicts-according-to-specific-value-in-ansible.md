@@ -39,7 +39,7 @@ You can write a simple filter plugin in Python:
 class FilterModule(object):
     def filters(self):
         return {
-            'sortbysubkey': self.sortbysubkey,
+            "sortbysubkey": self.sortbysubkey,
         }
 
     def sortbysubkey(self, dict_to_sort, sorting_key):
@@ -56,4 +56,4 @@ Then use the custom filter to sort the dicts:
 ## References
 
 * https://stackoverflow.com/questions/51864288/sort-dict-according-to-specific-value-in-ansible
-* 
+*

@@ -39,12 +39,12 @@ $ MOLECULE_IMAGE_LABEL=redhat8-systemd-python molecule login
 $ molecule destroy
 ```
 
-## Other useful 
+## Other useful
 
 ### To run/debug the VM template create playbook on packer created VM
 
 ```shell
-# find the temp dir used for the ansible-local provisioner from the packer log 
+# find the temp dir used for the ansible-local provisioner from the packer log
 $ cd /tmp/packer-provisioner-ansible-local/63b193ab-d1c4-b355-f4cf-9e9153570896
 $ ansible-playbook bootstrap_vm_template.yml --vault-password-file=~/.vault_pass -c local -i vm_template.yml
 ```
@@ -108,12 +108,12 @@ ansible-inventory -i inventory/PROD/ --list ntp
 ansible-inventory -i inventory/PROD/ntp.yml --graph output
 ansible-inventory -i inventory/DEV/site1.yml --graph output
 
-ansible-playbook -i ./inventory display-ntp-servers.yml 
+ansible-playbook -i ./inventory display-ntp-servers.yml
 ansible-playbook -i ./inventory/ display-ntp-servers.yml
 ansible-playbook -i ./inventory/ playbook.yml
-ansible-playbook -i ./inventory/dmz display-ntp-servers.yml 
+ansible-playbook -i ./inventory/dmz display-ntp-servers.yml
 ansible-playbook -i ./inventory/internal display-ntp-servers.yml
-ansible-playbook -i ./inventory/internal display-ntp-servers.yml 
+ansible-playbook -i ./inventory/internal display-ntp-servers.yml
 
 ansible all -m debug -a var=groups['ca_domain']
 ansible -i inventory/DEV/hosts.yml  windows -m debug -a var=ansible_port
@@ -275,7 +275,7 @@ ansible-playbook site.yml --tags deploy-cacerts
 ansible-playbook site.yml --tags docker-control-node
 ansible-playbook site.yml --tags docker-admin-node
 ansible-playbook site.yml --tags docker-media-node
-gethist | grep remote | uniq >> ./README.md 
+gethist | grep remote | uniq >> ./README.md
 ```
 
 ## Example inventory checks
@@ -313,7 +313,7 @@ ansible -i inventory/PROD/ -m debug -a var=service_route_internal_root_domain ad
 ansible -i inventory/PROD/hosts.yml -m debug -a var=jenkins_swarm_agent_controller admin01
 ansible-inventory --help
 ansible-inventory -h
-ansible-inventory -i ./inventory/PROD/hosts.yml --graph 
+ansible-inventory -i ./inventory/PROD/hosts.yml --graph
 ansible-inventory -i inventory/PROD/ --graph vmware_vcenter
 ```
 
@@ -350,9 +350,9 @@ $ FORCE_GALAXY_COLLECTIONS=1 UPGRADE_GALAXY_COLLECTIONS=1 run-playbook.sh --tags
 
 Using the run-ansible.sh script to automatically first install all dependencies then run the command
 
-The [run-ansible.sh script](run-ansible.sh) is available that upon execution will: 
+The [run-ansible.sh script](run-ansible.sh) is available that upon execution will:
 
-1) install [collection requirements](collections/requirements.yml), 
+1) install [collection requirements](collections/requirements.yml),
 2) prints debug
 3) start ssh agent
 4) adds necessary ansible arguments (includes necessary playbook vaulted vars and vault credential)

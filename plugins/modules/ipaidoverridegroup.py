@@ -1,8 +1,5 @@
 ## source: https://github.com/freeipa/ansible-freeipa
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
     "metadata_version": "1.0",
@@ -135,21 +132,20 @@ RETURN = """
 """
 
 
-from ansible.module_utils.ansible_freeipa_module import \
-    IPAAnsibleModule, compare_args_ipa
-from ansible.module_utils import six
-
-if six.PY3:
-    unicode = str
+from ansible.module_utils.ansible_freeipa_module import (
+    IPAAnsibleModule,
+    compare_args_ipa,
+    ipalib_errors,
+)
 
 
 def find_idoverridegroup(module, idview, anchor):
     """Find if a idoverridegroup with the given name already exist."""
     try:
-        _result = module.ipa_command("idoverridegroup_show", idview,
-                                     {"ipaanchoruuid": anchor,
-                                      "all": True})
-    except Exception:  # pylint: disable=broad-except
+        _result = module.ipa_command(
+            "idoverridegroup_show", idview, {"ipaanchoruuid": anchor, "all": True}
+        )
+    except ipalib_errors.NotFound:
         # An exception is raised if idoverridegroup anchor is not found.
         return None
     return _result["result"]
@@ -184,32 +180,37 @@ def merge_dicts(dict1, dict2):
 
 def main():
     ansible_module = IPAAnsibleModule(
-        argument_spec=dict(
+        argument_spec={
             # general
-            idview=dict(type="str", required=True, aliases=["idviewcn"]),
-            anchor=dict(type="list", elements="str", required=True,
-                        aliases=["ipaanchoruuid"]),
-
+            "idview": {"type": "str", "required": True, "aliases": ["idviewcn"]},
+            "anchor": {
+                "type": "list",
+                "elements": "str",
+                "required": True,
+                "aliases": ["ipaanchoruuid"],
+            },
             # present
-            description=dict(type="str", required=False, aliases=["desc"]),
-            name=dict(type="str", required=False,
-                      aliases=["group_name", "cn"]),
-            gid=dict(type="str", required=False, aliases=["gidnumber"]),
-
+            "description": {"type": "str", "required": False, "aliases": ["desc"]},
+            "name": {"type": "str", "required": False, "aliases": ["group_name", "cn"]},
+            "gid": {"type": "str", "required": False, "aliases": ["gidnumber"]},
             # runtime flags
-            fallback_to_ldap=dict(type="bool", required=False),
-
+            "fallback_to_ldap": {"type": "bool", "required": False},
             # absent
-            delete_continue=dict(type="bool", required=False,
-                                 aliases=['continue'], default=None),
-
+            "delete_continue": {
+                "type": "bool",
+                "required": False,
+                "aliases": ["continue"],
+                "default": None,
+            },
             # No rename support: 'ID overrides cannot be renamed'
             # ipaserver/plugins/idviews.py:baseidoverride_mod:pre_callback
-
             # state
-            state=dict(type="str", default="present",
-                       choices=["present", "absent"]),
-        ),
+            "state": {
+                "type": "str",
+                "default": "present",
+                "choices": ["present", "absent"],
+            },
+        },
         supports_check_mode=True,
     )
 
@@ -242,7 +243,8 @@ def main():
     if state == "present":
         if len(anchors) != 1:
             ansible_module.fail_json(
-                msg="Only one idoverridegroup can be added at a time.")
+                msg="Only one idoverridegroup can be added at a time."
+            )
         invalid = ["delete_continue"]
 
     if state == "absent":
@@ -259,7 +261,6 @@ def main():
 
     # Connect to IPA API
     with ansible_module.ipa_connect():
-
         runtime_args = gen_args_runtime(fallback_to_ldap)
         commands = []
         for anchor in anchors:
@@ -268,7 +269,6 @@ def main():
 
             # Create command
             if state == "present":
-
                 # Generate args
                 args = gen_args(anchor, description, name, gid)
                 # fallback_to_ldap is only a runtime tuning parameter
@@ -278,36 +278,38 @@ def main():
                 if res_find is not None:
                     # For idempotency: Remove empty sshpubkey list if
                     # there are no sshpubkey in the found entry.
-                    if "ipasshpubkey" in args and \
-                       len(args["ipasshpubkey"]) < 1 and \
-                       "ipasshpubkey" not in res_find:
+                    if (
+                        "ipasshpubkey" in args
+                        and len(args["ipasshpubkey"]) < 1
+                        and "ipasshpubkey" not in res_find
+                    ):
                         del args["ipasshpubkey"]
                     # For all settings is args, check if there are
                     # different settings in the find result.
                     # If yes: modify
-                    if not compare_args_ipa(ansible_module, args,
-                                            res_find):
-                        commands.append([idview, "idoverridegroup_mod",
-                                         all_args])
+                    if not compare_args_ipa(ansible_module, args, res_find):
+                        commands.append([idview, "idoverridegroup_mod", all_args])
                 else:
-                    commands.append([idview, "idoverridegroup_add",
-                                     all_args])
+                    commands.append([idview, "idoverridegroup_add", all_args])
 
             elif state == "absent":
                 if res_find is not None:
                     commands.append(
-                        [idview, "idoverridegroup_del",
-                         merge_dicts(
-                             {
-                                 "ipaanchoruuid": anchor,
-                                 "continue": delete_continue or False
-                             },
-                             runtime_args
-                         )]
+                        [
+                            idview,
+                            "idoverridegroup_del",
+                            merge_dicts(
+                                {
+                                    "ipaanchoruuid": anchor,
+                                    "continue": delete_continue or False,
+                                },
+                                runtime_args,
+                            ),
+                        ]
                     )
 
             else:
-                ansible_module.fail_json(msg="Unkown state '%s'" % state)
+                ansible_module.fail_json(msg=f"Unkown state '{state}'")
 
         # Execute commands
 

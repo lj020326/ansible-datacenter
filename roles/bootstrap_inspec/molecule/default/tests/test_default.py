@@ -3,11 +3,12 @@ import os
 import testinfra.utils.ansible_runner
 
 testinfra_hosts = testinfra.utils.ansible_runner.AnsibleRunner(
-    os.environ['MOLECULE_INVENTORY_FILE']).get_hosts('all')
+    os.environ["MOLECULE_INVENTORY_FILE"]
+).get_hosts("all")
 
 
-PACKAGE = 'inspec'
-PACKAGE_BINARY = '/usr/bin/inspec'
+PACKAGE = "inspec"
+PACKAGE_BINARY = "/usr/bin/inspec"
 
 
 def test_bootstrap_inspec__package_installed(host):
@@ -35,4 +36,4 @@ def test_bootstrap_inspec__binary_which(host):
     """
     Tests the output to confirm inspec's binary location.
     """
-    assert host.check_output('which inspec') == PACKAGE_BINARY
+    assert host.check_output("which inspec") == PACKAGE_BINARY

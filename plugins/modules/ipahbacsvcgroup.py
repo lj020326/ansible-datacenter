@@ -1,8 +1,5 @@
 ## source: https://github.com/freeipa/ansible-freeipa
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
     "metadata_version": "1.0",
@@ -87,9 +84,13 @@ EXAMPLES = """
 RETURN = """
 """
 
-from ansible.module_utils.ansible_freeipa_module import \
-    IPAAnsibleModule, compare_args_ipa, gen_add_del_lists, gen_add_list, \
-    gen_intersection_list
+from ansible.module_utils.ansible_freeipa_module import (
+    IPAAnsibleModule,
+    compare_args_ipa,
+    gen_add_del_lists,
+    gen_add_list,
+    gen_intersection_list,
+)
 
 
 def find_hbacsvcgroup(module, name):
@@ -101,8 +102,7 @@ def find_hbacsvcgroup(module, name):
     _result = module.ipa_command("hbacsvcgroup_find", name, _args)
 
     if len(_result["result"]) > 1:
-        module.fail_json(
-            msg="There is more than one hbacsvcgroup '%s'" % (name))
+        module.fail_json(msg=f"There is more than one hbacsvcgroup '{name}'")
     elif len(_result["result"]) == 1:
         return _result["result"][0]
 
@@ -129,21 +129,35 @@ def gen_member_args(hbacsvc):
 
 def main():
     ansible_module = IPAAnsibleModule(
-        argument_spec=dict(
+        argument_spec={
             # general
-            name=dict(type="list", elements="str", aliases=["cn"],
-                      required=True),
+            "name": {
+                "type": "list",
+                "elements": "str",
+                "aliases": ["cn"],
+                "required": True,
+            },
             # present
-            description=dict(type="str", default=None),
-            nomembers=dict(required=False, type='bool', default=None),
-            hbacsvc=dict(required=False, type='list', elements="str",
-                         default=None),
-            action=dict(type="str", default="hbacsvcgroup",
-                        choices=["member", "hbacsvcgroup"]),
+            "description": {"type": "str", "default": None},
+            "nomembers": {"required": False, "type": "bool", "default": None},
+            "hbacsvc": {
+                "required": False,
+                "type": "list",
+                "elements": "str",
+                "default": None,
+            },
+            "action": {
+                "type": "str",
+                "default": "hbacsvcgroup",
+                "choices": ["member", "hbacsvcgroup"],
+            },
             # state
-            state=dict(type="str", default="present",
-                       choices=["present", "absent"]),
-        ),
+            "state": {
+                "type": "str",
+                "default": "present",
+                "choices": ["present", "absent"],
+            },
+        },
         supports_check_mode=True,
     )
 
@@ -169,14 +183,14 @@ def main():
     if state == "present":
         if len(names) != 1:
             ansible_module.fail_json(
-                msg="Only one hbacsvcgroup can be added at a time.")
+                msg="Only one hbacsvcgroup can be added at a time."
+            )
         if action == "member":
             invalid = ["description", "nomembers"]
 
     if state == "absent":
         if len(names) < 1:
-            ansible_module.fail_json(
-                msg="No name given.")
+            ansible_module.fail_json(msg="No name given.")
         invalid = ["description", "nomembers"]
         if action == "hbacsvcgroup":
             invalid.extend(["hbacsvc"])
@@ -190,7 +204,6 @@ def main():
 
     # Connect to IPA API
     with ansible_module.ipa_connect():
-
         commands = []
 
         for name in names:
@@ -210,8 +223,7 @@ def main():
                         # For all settings is args, check if there are
                         # different settings in the find result.
                         # If yes: modify
-                        if not compare_args_ipa(ansible_module, args,
-                                                res_find):
+                        if not compare_args_ipa(ansible_module, args, res_find):
                             commands.append([name, "hbacsvcgroup_mod", args])
                     else:
                         commands.append([name, "hbacsvcgroup_add", args])
@@ -219,22 +231,24 @@ def main():
                         res_find = {}
 
                     member_args = gen_member_args(hbacsvc)
-                    if not compare_args_ipa(ansible_module, member_args,
-                                            res_find):
+                    if (
+                        not compare_args_ipa(ansible_module, member_args, res_find)
+                        and hbacsvc is not None
+                    ):
                         # Generate addition and removal lists
-                        if hbacsvc is not None:
-                            hbacsvc_add, hbacsvc_del = gen_add_del_lists(
-                                hbacsvc, res_find.get("member_hbacsvc"))
+                        hbacsvc_add, hbacsvc_del = gen_add_del_lists(
+                            hbacsvc, res_find.get("member_hbacsvc")
+                        )
 
                 elif action == "member":
                     if res_find is None:
-                        ansible_module.fail_json(
-                            msg="No hbacsvcgroup '%s'" % name)
+                        ansible_module.fail_json(msg=f"No hbacsvcgroup '{name}'")
 
                     # Ensure members are present
                     if hbacsvc:
                         hbacsvc_add = gen_add_list(
-                            hbacsvc, res_find.get("member_hbacsvc"))
+                            hbacsvc, res_find.get("member_hbacsvc")
+                        )
 
             elif state == "absent":
                 if action == "hbacsvcgroup":
@@ -243,34 +257,32 @@ def main():
 
                 elif action == "member":
                     if res_find is None:
-                        ansible_module.fail_json(
-                            msg="No hbacsvcgroup '%s'" % name)
+                        ansible_module.fail_json(msg=f"No hbacsvcgroup '{name}'")
 
                     # Ensure members are absent
                     if hbacsvc:
                         hbacsvc_del = gen_intersection_list(
-                            hbacsvc, res_find.get("member_hbacsvc"))
+                            hbacsvc, res_find.get("member_hbacsvc")
+                        )
 
             else:
-                ansible_module.fail_json(msg="Unkown state '%s'" % state)
+                ansible_module.fail_json(msg=f"Unkown state '{state}'")
 
             # Manage members
             if len(hbacsvc_add) > 0:
-                commands.append([name, "hbacsvcgroup_add_member",
-                                 {
-                                     "hbacsvc": hbacsvc_add
-                                 }])
+                commands.append(
+                    [name, "hbacsvcgroup_add_member", {"hbacsvc": hbacsvc_add}]
+                )
             # Remove members
             if len(hbacsvc_del) > 0:
-                commands.append([name,
-                                 "hbacsvcgroup_remove_member",
-                                 {
-                                     "hbacsvc": hbacsvc_del
-                                 }])
+                commands.append(
+                    [name, "hbacsvcgroup_remove_member", {"hbacsvc": hbacsvc_del}]
+                )
 
         # Execute commands
         changed = ansible_module.execute_ipa_commands(
-            commands, fail_on_member_errors=True)
+            commands, fail_on_member_errors=True
+        )
 
     # Done
 

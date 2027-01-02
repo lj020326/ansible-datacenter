@@ -58,26 +58,27 @@ import collections
 import os
 import sys
 import time
-from distutils.version import StrictVersion
+
+from packaging.version import Version
 
 try:
     import json
-except:
+except ImportError:
     import simplejson as json
 
 import openstack as sdk
 from openstack.cloud import inventory as sdk_inventory
 from openstack.config import loader as cloud_config
 
-CONFIG_FILES = ['/etc/ansible/openstack.yaml', '/etc/ansible/openstack.yml']
+CONFIG_FILES = ["/etc/ansible/openstack.yaml", "/etc/ansible/openstack.yml"]
 
 
 def get_groups_from_server(server_vars, namegroup=True):
     groups = []
 
-    region = server_vars['region']
-    cloud = server_vars['cloud']
-    metadata = server_vars.get('metadata', {})
+    region = server_vars["region"]
+    cloud = server_vars["cloud"]
+    metadata = server_vars.get("metadata", {})
 
     # Create a group for the cloud
     groups.append(cloud)
@@ -86,33 +87,33 @@ def get_groups_from_server(server_vars, namegroup=True):
     groups.append(region)
 
     # And one by cloud_region
-    groups.append("%s_%s" % (cloud, region))
+    groups.append(f"{cloud}_{region}")
 
     # Check if group metadata key in servers' metadata
-    if 'group' in metadata:
-        groups.append(metadata['group'])
+    if "group" in metadata:
+        groups.append(metadata["group"])
 
-    for extra_group in metadata.get('groups', '').split(','):
+    for extra_group in metadata.get("groups", "").split(","):
         if extra_group:
             groups.append(extra_group.strip())
 
-    groups.append('instance-%s' % server_vars['id'])
+    groups.append("instance-{}".format(server_vars["id"]))
     if namegroup:
-        groups.append(server_vars['name'])
+        groups.append(server_vars["name"])
 
-    for key in ('flavor', 'image'):
-        if 'name' in server_vars[key]:
-            groups.append('%s-%s' % (key, server_vars[key]['name']))
+    for key in ("flavor", "image"):
+        if "name" in server_vars[key]:
+            groups.append("{}-{}".format(key, server_vars[key]["name"]))
 
     for key, value in iter(metadata.items()):
-        groups.append('meta-%s_%s' % (key, value))
+        groups.append(f"meta-{key}_{value}")
 
-    az = server_vars.get('az', None)
+    az = server_vars.get("az", None)
     if az:
         # Make groups for az, region_az and cloud_region_az
         groups.append(az)
-        groups.append('%s_%s' % (region, az))
-        groups.append('%s_%s_%s' % (cloud, region, az))
+        groups.append(f"{region}_{az}")
+        groups.append(f"{cloud}_{region}_{az}")
     return groups
 
 
@@ -120,23 +121,24 @@ def get_host_groups(inventory, refresh=False, cloud=None):
     (cache_file, cache_expiration_time) = get_cache_settings(cloud)
     if is_cache_stale(cache_file, cache_expiration_time, refresh=refresh):
         groups = to_json(get_host_groups_from_cloud(inventory))
-        with open(cache_file, 'w') as f:
+        with open(cache_file, "w") as f:
             f.write(groups)
     else:
-        with open(cache_file, 'r') as f:
+        with open(cache_file, "r") as f:
             groups = f.read()
     return groups
 
 
 def append_hostvars(hostvars, groups, key, server, namegroup=False):
-    hostvars[key] = dict(
-        ansible_ssh_host=server['interface_ip'],
-        ansible_host=server['interface_ip'],
-        openstack=server)
+    hostvars[key] = {
+        "ansible_ssh_host": server["interface_ip"],
+        "ansible_host": server["interface_ip"],
+        "openstack": server,
+    }
 
-    metadata = server.get('metadata', {})
-    if 'ansible_user' in metadata:
-        hostvars[key]['ansible_user'] = metadata['ansible_user']
+    metadata = server.get("metadata", {})
+    if "ansible_user" in metadata:
+        hostvars[key]["ansible_user"] = metadata["ansible_user"]
 
     for group in get_groups_from_server(server, namegroup=namegroup):
         groups[group].append(key)
@@ -147,20 +149,18 @@ def get_host_groups_from_cloud(inventory):
     firstpass = collections.defaultdict(list)
     hostvars = {}
     list_args = {}
-    if hasattr(inventory, 'extra_config'):
-        use_hostnames = inventory.extra_config['use_hostnames']
-        list_args['expand'] = inventory.extra_config['expand_hostvars']
-        if StrictVersion(sdk.version.__version__) >= StrictVersion("0.13.0"):
-            list_args['fail_on_cloud_config'] = \
-                inventory.extra_config['fail_on_errors']
+    if hasattr(inventory, "extra_config"):
+        use_hostnames = inventory.extra_config["use_hostnames"]
+        list_args["expand"] = inventory.extra_config["expand_hostvars"]
+        if Version(sdk.version.__version__) >= Version("0.13.0"):
+            list_args["fail_on_cloud_config"] = inventory.extra_config["fail_on_errors"]
     else:
         use_hostnames = False
 
     for server in inventory.list_hosts(**list_args):
-
-        if 'interface_ip' not in server:
+        if "interface_ip" not in server:
             continue
-        firstpass[server['name']].append(server)
+        firstpass[server["name"]].append(server)
     for name, servers in firstpass.items():
         if len(servers) == 1 and use_hostnames:
             append_hostvars(hostvars, groups, name, servers[0])
@@ -168,20 +168,20 @@ def get_host_groups_from_cloud(inventory):
             server_ids = set()
             # Trap for duplicate results
             for server in servers:
-                server_ids.add(server['id'])
+                server_ids.add(server["id"])
             if len(server_ids) == 1 and use_hostnames:
                 append_hostvars(hostvars, groups, name, servers[0])
             else:
                 for server in servers:
                     append_hostvars(
-                        hostvars, groups, server['id'], server,
-                        namegroup=True)
-    groups['_meta'] = {'hostvars': hostvars}
+                        hostvars, groups, server["id"], server, namegroup=True
+                    )
+    groups["_meta"] = {"hostvars": hostvars}
     return groups
 
 
 def is_cache_stale(cache_file, cache_expiration_time, refresh=False):
-    ''' Determines if cache file has expired, or if it is still valid '''
+    """Determines if cache file has expired, or if it is still valid"""
     if refresh:
         return True
     if os.path.isfile(cache_file) and os.path.getsize(cache_file) > 0:
@@ -194,15 +194,16 @@ def is_cache_stale(cache_file, cache_expiration_time, refresh=False):
 
 def get_cache_settings(cloud=None):
     config = cloud_config.OpenStackConfig(
-        config_files=cloud_config.CONFIG_FILES + CONFIG_FILES).get_one()
+        config_files=cloud_config.CONFIG_FILES + CONFIG_FILES
+    ).get_one()
     # For inventory-wide caching
     cache_expiration_time = config.get_cache_expiration_time()
     cache_path = config.get_cache_path()
     if cloud:
-        cache_path = '{0}_{1}'.format(cache_path, cloud)
+        cache_path = f"{cache_path}_{cloud}"
     if not os.path.exists(cache_path):
         os.makedirs(cache_path)
-    cache_file = os.path.join(cache_path, 'ansible-inventory.cache')
+    cache_file = os.path.join(cache_path, "ansible-inventory.cache")
     return (cache_file, cache_expiration_time)
 
 
@@ -211,20 +212,22 @@ def to_json(in_dict):
 
 
 def parse_args():
-    parser = argparse.ArgumentParser(description='OpenStack Inventory Module')
-    parser.add_argument('--cloud', default=os.environ.get('OS_CLOUD'),
-                        help='Cloud name (default: None')
-    parser.add_argument('--private',
-                        action='store_true',
-                        help='Use private address for ansible host')
-    parser.add_argument('--refresh', action='store_true',
-                        help='Refresh cached information')
-    parser.add_argument('--debug', action='store_true', default=False,
-                        help='Enable debug output')
+    parser = argparse.ArgumentParser(description="OpenStack Inventory Module")
+    parser.add_argument(
+        "--cloud", default=os.environ.get("OS_CLOUD"), help="Cloud name (default: None"
+    )
+    parser.add_argument(
+        "--private", action="store_true", help="Use private address for ansible host"
+    )
+    parser.add_argument(
+        "--refresh", action="store_true", help="Refresh cached information"
+    )
+    parser.add_argument(
+        "--debug", action="store_true", default=False, help="Enable debug output"
+    )
     group = parser.add_mutually_exclusive_group(required=True)
-    group.add_argument('--list', action='store_true',
-                       help='List active servers')
-    group.add_argument('--host', help='List details about the specific host')
+    group.add_argument("--list", action="store_true", help="List active servers")
+    group.add_argument("--host", help="List details about the specific host")
 
     return parser.parse_args()
 
@@ -234,34 +237,36 @@ def main():
     try:
         config_files = cloud_config.CONFIG_FILES + CONFIG_FILES
         sdk.enable_logging(debug=args.debug)
-        inventory_args = dict(
-            refresh=args.refresh,
-            config_files=config_files,
-            private=args.private,
-            cloud=args.cloud,
-        )
-        if hasattr(sdk_inventory.OpenStackInventory, 'extra_config'):
-            inventory_args.update(dict(
-                config_key='ansible',
-                config_defaults={
-                    'use_hostnames': False,
-                    'expand_hostvars': True,
-                    'fail_on_errors': True,
+        inventory_args = {
+            "refresh": args.refresh,
+            "config_files": config_files,
+            "private": args.private,
+            "cloud": args.cloud,
+        }
+        if hasattr(sdk_inventory.OpenStackInventory, "extra_config"):
+            inventory_args.update(
+                {
+                    "config_key": "ansible",
+                    "config_defaults": {
+                        "use_hostnames": False,
+                        "expand_hostvars": True,
+                        "fail_on_errors": True,
+                    },
                 }
-            ))
+            )
 
         inventory = sdk_inventory.OpenStackInventory(**inventory_args)
 
         if args.list:
             output = get_host_groups(inventory, refresh=args.refresh, cloud=args.cloud)
-        elif args.host:
+        else:
             output = to_json(inventory.get_host(args.host))
         print(output)
     except sdk.exceptions.OpenStackCloudException as e:
-        sys.stderr.write('%s\n' % e.message)
+        sys.stderr.write(f"{e.message}\n")
         sys.exit(1)
     sys.exit(0)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

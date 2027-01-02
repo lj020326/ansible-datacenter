@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-
 # Authors:
 #   Thomas Woerner <twoerner@redhat.com>
 #
@@ -21,17 +19,14 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
-    'metadata_version': '1.0',
-    'supported_by': 'community',
-    'status': ['preview'],
+    "metadata_version": "1.0",
+    "supported_by": "community",
+    "status": ["preview"],
 }
 
-DOCUMENTATION = '''
+DOCUMENTATION = """
 ---
 module: ipaclient_setup_ntp
 short_description: Setup NTP for IPA client
@@ -68,37 +63,52 @@ options:
     required: no
 author:
     - Thomas Woerner (@t-woerner)
-'''
+"""
 
-EXAMPLES = '''
-'''
+EXAMPLES = """
+"""
 
-RETURN = '''
-'''
+RETURN = """
+"""
 
-from ansible.module_utils.basic import AnsibleModule
 from ansible.module_utils.ansible_ipa_client import (
-    setup_logging, check_imports,
-    options, sysrestore, paths, sync_time, logger, ipadiscovery,
-    timeconf, getargspec
+    check_imports,
+    getargspec,
+    ipadiscovery,
+    logger,
+    options,
+    paths,
+    setup_logging,
+    sync_time,
+    sysrestore,
+    timeconf,
 )
+from ansible.module_utils.basic import AnsibleModule
 
 
 def main():
     module = AnsibleModule(
-        argument_spec=dict(
+        argument_spec={
             # basic
-            ntp_servers=dict(required=False, type='list', elements='str',
-                             default=None),
-            ntp_pool=dict(required=False, type='str', default=None),
-            no_ntp=dict(required=False, type='bool', default=False),
+            "ntp_servers": {
+                "required": False,
+                "type": "list",
+                "elements": "str",
+                "default": None,
+            },
+            "ntp_pool": {"required": False, "type": "str", "default": None},
+            "no_ntp": {"required": False, "type": "bool", "default": False},
             # force_ntpd=dict(required=False, type='bool', default=False),
-            on_controller=dict(required=False, type='bool', default=False),
+            "on_controller": {"required": False, "type": "bool", "default": False},
             # additional
-            servers=dict(required=False, type='list', elements='str',
-                         default=None),
-            domain=dict(required=False, type='str', default=None),
-        ),
+            "servers": {
+                "required": False,
+                "type": "list",
+                "elements": "str",
+                "default": None,
+            },
+            "domain": {"required": False, "type": "str", "default": None},
+        },
         supports_check_mode=False,
     )
 
@@ -106,13 +116,13 @@ def main():
     check_imports(module)
     setup_logging()
 
-    options.ntp_servers = module.params.get('ntp_servers')
-    options.ntp_pool = module.params.get('ntp_pool')
-    options.no_ntp = module.params.get('no_ntp')
+    options.ntp_servers = module.params.get("ntp_servers")
+    options.ntp_pool = module.params.get("ntp_pool")
+    options.no_ntp = module.params.get("no_ntp")
     # options.force_ntpd = module.params.get('force_ntpd')
-    options.on_controller = module.params.get('on_controller')
-    cli_server = module.params.get('servers')
-    cli_domain = module.params.get('domain')
+    options.on_controller = module.params.get("on_controller")
+    cli_server = module.params.get("servers")
+    cli_domain = module.params.get("domain")
 
     options.conf_ntp = not options.no_ntp
     options.debug = False
@@ -128,8 +138,9 @@ def main():
             argspec = getargspec(sync_time)
             # pylint: enable=deprecated-method
             if "options" not in argspec.args:
-                synced_ntp = sync_time(options.ntp_servers, options.ntp_pool,
-                                       fstore, statestore)
+                synced_ntp = sync_time(
+                    options.ntp_servers, options.ntp_pool, fstore, statestore
+                )
             else:
                 synced_ntp = sync_time(options, fstore, statestore)
         elif options.on_controller:
@@ -137,7 +148,8 @@ def main():
             # done in ipa-server-install
             logger.info(
                 "Skipping attempt to configure and synchronize time with"
-                " chrony server as it has been already done on controller.")
+                " chrony server as it has been already done on controller."
+            )
         else:
             logger.info("Skipping chrony configuration")
 
@@ -151,10 +163,11 @@ def main():
             # in the DNS.
             # If that fails, we try to sync directly with IPA server,
             # assuming it runs NTP
-            logger.info('Synchronizing time with KDC...')
+            logger.info("Synchronizing time with KDC...")
             ds = ipadiscovery.IPADiscovery()
-            ntp_srv_servers = ds.ipadns_search_srv(cli_domain, '_ntp._udp',
-                                                   None, break_on_first=False)
+            ntp_srv_servers = ds.ipadns_search_srv(
+                cli_domain, "_ntp._udp", None, break_on_first=False
+            )
             synced_ntp = False
             ntp_servers = ntp_srv_servers
 
@@ -168,19 +181,19 @@ def main():
                     break
 
             if not synced_ntp and not options.ntp_servers:
-                synced_ntp = timeconf.synconce_ntp(cli_server[0],
-                                                   options.debug)
+                synced_ntp = timeconf.synconce_ntp(cli_server[0], options.debug)
             if not synced_ntp:
                 module.warn(
                     "Unable to sync time with NTP "
                     "server, assuming the time is in sync. Please check "
-                    "that 123 UDP port is opened.")
+                    "that 123 UDP port is opened."
+                )
         else:
-            logger.info('Skipping synchronizing time with NTP server.')
+            logger.info("Skipping synchronizing time with NTP server.")
 
     # Done
     module.exit_json(changed=synced_ntp)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

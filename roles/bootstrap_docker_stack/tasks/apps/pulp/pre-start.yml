@@ -1,0 +1,386 @@
+---
+- name: "Pre-start | Pulp | Resolve controller collections path"
+  ansible.builtin.set_fact:
+    __pulp_controller_home: "{{ lookup('env', 'HOME') | default('/root', true) }}"
+    __pulp_collections_root: "{{ (lookup('env', 'HOME') | default('/root', true)) ~ '/.ansible/collections' }}"
+    __pulp_ansible_collections_dir: >-
+      {{ (lookup('env', 'HOME') | default('/root', true)) ~ '/.ansible/collections/ansible_collections' }}
+  delegate_to: localhost
+  run_once: true
+
+- name: "Pre-start | Pulp | Verify ansible_collections directory and community.docker exist"
+  ansible.builtin.stat:
+    path: "{{ __pulp_ansible_collections_dir }}/community/docker"
+  register: __pulp_community_docker_stat
+  delegate_to: localhost
+  run_once: true
+  failed_when: not __pulp_community_docker_stat.stat.exists | default(false)
+
+- name: "Pre-start | Pulp | Display Pulp service info"
+  ansible.builtin.debug:
+    msg:
+      - "Running pre-start tasks for Pulp"
+      - "Base directory: {{ __docker_stack__pulp__base_dir }}"
+      - "Controller collections dir: {{ __pulp_ansible_collections_dir }}"
+
+- name: "Pre-start | Pulp | Set __pulp_service_name"
+  ansible.builtin.set_fact:
+    __pulp_service_name: >-
+      {{
+        docker_stack__compose_stack_name + '_pulp' if (docker_stack__swarm_mode | d(false, false) | bool)
+        else 'pulp'
+      }}
+
+- name: "Pre-start | Pulp | Display __pulp_service_name"
+  ansible.builtin.debug:
+    var: __pulp_service_name
+
+- name: "Pre-start | Pulp | Set __restart_pulp_service"
+  ansible.builtin.set_fact:
+    __restart_pulp_service: >-
+      {{ (docker_stack__swarm_mode | d(false, false) | bool)
+          and (__configure_docker_secrets is defined)
+          and (__configure_docker_secrets.results is defined)
+          and (
+            __configure_docker_secrets.results
+            | selectattr('item.name', 'in', ['pulp_admin_password', 'pulp_admin_username', 'pulp_secret_key'])
+            | selectattr('changed', 'equalto', True)
+            | list
+            | length > 0
+          )
+      }}
+
+- name: "Pre-start | Pulp | Remove Pulp service"
+  when: __restart_pulp_service
+  community.docker.docker_stack:
+    name: "{{ docker_stack__compose_stack_name }}"
+    compose: "{{ docker_stack__compose_stack_compose_file }}"
+    state: absent
+
+- name: "Pre-start | Pulp | Ensure Pulp service deployed before configuring container"
+  when: docker_stack__swarm_mode | d(false, false) | bool
+  community.docker.docker_stack:
+    name: "{{ docker_stack__compose_stack_name }}"
+    compose: "{{ docker_stack__compose_stack_compose_file }}"
+    state: present
+    with_registry_auth: true
+
+- name: "Pre-start | Pulp | Restart Pulp service (standalone)"
+  when: not (docker_stack__swarm_mode | d(false, false) | bool)
+  community.docker.docker_compose_v2:
+    project_src: "{{ docker_stack__dir }}"
+    services:
+      - pulp
+    state: present
+
+- name: "Pre-start | Pulp | Wait for Pulp API to be ready"
+  ansible.builtin.uri:
+    url: "http://localhost:{{ __docker_stack__pulp__http_port }}/pulp/api/v3/"
+    method: GET
+    status_code: 200
+  register: __pulp_api_check
+  retries: 20
+  delay: 5
+  until: __pulp_api_check is success
+
+- name: "Pre-start | Pulp | Get Pulp Status"
+  ansible.builtin.uri:
+    url: "http://localhost:{{ __docker_stack__pulp__http_port }}/pulp/api/v3/status/"
+    user: "{{ __docker_stack__pulp__admin_username }}"
+    password: "{{ __docker_stack__pulp__admin_password }}"
+    force_basic_auth: true
+    status_code: [200, 201]
+  register: __pulp_status_response
+
+- name: "Pre-start | Pulp | Filter and Display Ansible Component Info"
+  ansible.builtin.debug:
+    msg: "{{ __pulp_status_response.json.versions | d({}, true) | selectattr('component', 'in', ['ansible', 'core']) | list }}"
+
+# ------------------------------------------------------------------
+# Ensure internal Ansible repository + distribution exist (API-driven)
+# ------------------------------------------------------------------
+- name: "Pre-start | Pulp | Ensure internal Ansible repository exists"
+  ansible.builtin.uri:
+    url: "http://localhost:{{ __docker_stack__pulp__http_port }}/pulp/api/v3/repositories/ansible/ansible/"
+    method: POST
+    user: "{{ __docker_stack__pulp__admin_username }}"
+    password: "{{ __docker_stack__pulp__admin_password }}"
+    force_basic_auth: true
+    body_format: json
+    body:
+      name: "{{ __docker_stack__pulp__ansible_repo_name | d('internal-collections') }}"
+      description: "Repository for internally developed Ansible collections"
+    status_code: [201, 400]          # 400 = already exists
+  register: __pulp_repo_create
+  retries: 10
+  delay: 3
+  until: __pulp_repo_create.status in [201, 400]
+  failed_when:
+    - __pulp_repo_create.status not in [201, 400]
+    - "'already exists' not in (__pulp_repo_create.json | d({}, true) | to_json)"
+
+- name: "Pre-start | Pulp | Get internal Ansible repository href"
+  ansible.builtin.uri:
+    url: "http://localhost:{{ __docker_stack__pulp__http_port }}/pulp/api/v3/repositories/ansible/ansible/?name={{
+      __docker_stack__pulp__ansible_repo_name }}"
+    method: GET
+    user: "{{ __docker_stack__pulp__admin_username }}"
+    password: "{{ __docker_stack__pulp__admin_password }}"
+    force_basic_auth: true
+    status_code: 200
+  register: __pulp_repo_list
+
+- name: "Pre-start | Pulp | Set repository href fact"
+  ansible.builtin.set_fact:
+    __pulp_ansible_repo_href: "{{ __pulp_repo_list.json.results[0].pulp_href }}"
+
+- name: "Pre-start | Pulp | Ensure internal Ansible distribution exists"
+  ansible.builtin.uri:
+    url: "http://localhost:{{ __docker_stack__pulp__http_port }}/pulp/api/v3/distributions/ansible/ansible/"
+    method: POST
+    user: "{{ __docker_stack__pulp__admin_username }}"
+    password: "{{ __docker_stack__pulp__admin_password }}"
+    force_basic_auth: true
+    body_format: json
+    body:
+      name: "{{ __docker_stack__pulp__ansible_distro_name }}"
+      base_path: "{{ __docker_stack__pulp__ansible_base_path }}"
+      repository: "{{ __pulp_ansible_repo_href }}"
+    status_code: [201, 202, 400]
+  register: __pulp_distro_create
+  failed_when:
+    - __pulp_distro_create.status not in [201, 202, 400]
+    - "'already exists' not in (__pulp_distro_create.json | d({}, true) | to_json | lower)"
+
+- name: "Pre-start | Pulp | Wait for distribution create task (when async)"
+  when:
+    - __pulp_distro_create.status == 202
+    - __pulp_distro_create.json.task is defined
+  ansible.builtin.uri:
+    url: "http://localhost:{{ __docker_stack__pulp__http_port }}{{ __pulp_distro_create.json.task }}"
+    method: GET
+    user: "{{ __docker_stack__pulp__admin_username }}"
+    password: "{{ __docker_stack__pulp__admin_password }}"
+    force_basic_auth: true
+    status_code: 200
+  register: __pulp_task
+  retries: 30
+  delay: 2
+  until: __pulp_task.json.state in ['completed', 'failed', 'canceled']
+  failed_when: __pulp_task.json.state != 'completed'
+
+- name: "Pre-start | Pulp | Ensure Ansible distribution is bound to the latest repository version via API"
+  ansible.builtin.uri:
+    url: "http://localhost:{{ __docker_stack__pulp__http_port }}/pulp/api/v3/distributions/ansible/ansible/"
+    method: GET
+    user: "{{ __docker_stack__pulp__admin_username }}"
+    password: "{{ __docker_stack__pulp__admin_password }}"
+    force_basic_auth: true
+    status_code: 200
+  register: __pulp_distro_list
+
+- name: "Pre-start | Pulp | Patch distribution repository mapping if needed"
+  when:
+    - __pulp_distro_list.json.results is defined
+    - __pulp_distro_list.json.results | length > 0
+  ansible.builtin.uri:
+    url: "http://localhost:{{ __docker_stack__pulp__http_port }}{{
+      (__pulp_distro_list.json.results | selectattr('base_path', 'equalto', __docker_stack__pulp__ansible_base_path)
+        | first).pulp_href }}"
+    method: PATCH
+    user: "{{ __docker_stack__pulp__admin_username }}"
+    password: "{{ __docker_stack__pulp__admin_password }}"
+    force_basic_auth: true
+    body_format: json
+    body:
+      repository: "{{ __pulp_ansible_repo_href }}"
+    status_code: [200, 202]
+  register: __pulp_distro_patch
+
+# ------------------------------------------------------------------
+# 1. Wait for API + provisioning convergence
+# ------------------------------------------------------------------
+- name: "Pre-start | Pulp | Wait for configured Ansible repositories to converge"
+  ansible.builtin.uri:
+    url: "http://localhost:{{ __docker_stack__pulp__http_port }}/pulp/api/v3/repositories/ansible/ansible/"
+    method: GET
+    user: "{{ __docker_stack__pulp__admin_username }}"
+    password: "{{ __docker_stack__pulp__admin_password }}"
+    force_basic_auth: true
+    status_code: 200
+  register: __pulp_repos_check
+  retries: 20
+  delay: 3
+  until: >-
+    (__docker_stack__pulp__ansible_repo_name | d('internal-collections'))
+    in (__pulp_repos_check.json.results | default([]) | map(attribute='name') | list)
+
+- name: "Pre-start | Pulp | Resolve internal and mirror repository records"
+  ansible.builtin.set_fact:
+    __pulp_internal_repo: >-
+      {{
+        __pulp_repos_check.json.results
+        | selectattr('name', 'equalto', __docker_stack__pulp__ansible_repo_name | d('internal-collections'))
+        | first
+      }}
+    __pulp_mirror_repo: >-
+      {{
+        __pulp_repos_check.json.results
+        | selectattr('name', 'equalto', __docker_stack__pulp__ansible_mirror_repo_name | d('galaxy-mirror'))
+        | first
+        | default({})
+      }}
+
+# ------------------------------------------------------------------
+# 2 & 3. Gate on Pulp repo state (versions/0 = empty), resolve target
+#        container ID, and seed via community.docker.docker_container
+# ------------------------------------------------------------------
+- name: "Pre-start | Pulp | Set latest internal-collections version"
+  ansible.builtin.set_fact:
+    __pulp_internal_latest_ver: "{{ __pulp_internal_repo.latest_version_href | default('') }}"
+
+- name: "Pre-start | Pulp | Determine if internal-collections needs seeding"
+  ansible.builtin.set_fact:
+    __pulp_seed_internal: >-
+      {{
+        (__docker_stack__pulp__seed_enabled | default(true) | bool)
+        and (
+          (__docker_stack__pulp__force_seed | default(false) | bool)
+          or (__pulp_internal_latest_ver == '')
+          or (__pulp_internal_latest_ver.rstrip('/').endswith('/versions/0'))
+        )
+      }}
+
+- name: "Pre-start | Pulp | Stage artifacts and seed internal-collections"
+  when: __pulp_seed_internal | bool
+  block:
+    - name: "Pre-start | Pulp | Sync local collection artifacts to host staging dir"
+      when: (__docker_stack__pulp__seed_src_dir | default('')) | length > 0
+      block:
+        - name: "Pre-start | Pulp | Ensure host staging directory exists"
+          ansible.builtin.file:
+            path: "{{ __docker_stack__pulp__seed_host_staging_dir }}"
+            state: directory
+            owner: "{{ docker_stack__user_username }}"
+            group: "{{ docker_stack__user_group }}"
+            mode: "0755"
+
+        - name: "Pre-start | Pulp | Copy collection tarballs to host staging dir"
+          ansible.posix.synchronize:
+            src: "{{ __docker_stack__pulp__seed_src_dir }}/"
+            dest: "{{ __docker_stack__pulp__seed_host_staging_dir }}/"
+            owner: false
+            group: false
+            rsync_opts:
+              - "--include=*.tar.gz"
+              - "--exclude=*"
+
+    - name: "Pre-start | Pulp | Check if host staging dir has tarballs"
+      ansible.builtin.find:
+        paths: "{{ __docker_stack__pulp__seed_host_staging_dir }}"
+        patterns: "*.tar.gz"
+      register: __pulp_staged_tarballs
+      failed_when: false
+
+    - name: "Pre-start | Pulp | Resolve standalone pulp container ID"
+      when: not (docker_stack__swarm_mode | d(false, false) | bool)
+      block:
+        - name: "Pre-start | Pulp | Inspect standalone pulp container"
+          community.docker.docker_container_info:
+            name: "{{ __docker_stack__pulp__container_name }}"
+          register: __pulp_container_info
+
+        - name: "Pre-start | Pulp | Set target container ID (standalone)"
+          ansible.builtin.set_fact:
+            __pulp_target_container_id: "{{ __pulp_container_info.container.Id }}"
+
+    - name: "Pre-start | Pulp | Resolve Swarm pulp container ID"
+      when: docker_stack__swarm_mode | d(false, false) | bool
+      block:
+        - name: "Pre-start | Pulp | Query running Swarm pulp container ID"
+          ansible.builtin.command:
+            argv:
+              - docker
+              - ps
+              - --quiet
+              - --filter
+              - "label=com.docker.swarm.service.name={{ __pulp_service_name }}"
+          register: __pulp_swarm_container
+          changed_when: false
+          failed_when: (__pulp_swarm_container.stdout | trim) | length == 0
+
+        - name: "Pre-start | Pulp | Set target container ID (swarm)"
+          ansible.builtin.set_fact:
+            __pulp_target_container_id: "{{ __pulp_swarm_container.stdout | trim }}"
+
+    - name: "Pre-start | Pulp | Run seeder via docker_container"
+      community.docker.docker_container:
+        name: "pulp-galaxy-seeder"
+        image: "{{ __docker_stack__pulp__image }}"
+        entrypoint: ["python3", "{{ __docker_stack__pulp__seed_script_path }}"]
+        command: >-
+          {{
+            [
+              '--pulp-url', 'http://localhost:80',
+              '--username', __docker_stack__pulp__admin_username,
+              '--password', __docker_stack__pulp__admin_password,
+              '--repo', __docker_stack__pulp__ansible_repo_name | d('internal-collections'),
+              '--seed-dir', __docker_stack__pulp__seed_container_dir
+            ]
+            + (['--force'] if (__docker_stack__pulp__force_seed | default(false) | bool) else [])
+            + (['--insecure'] if (__docker_stack__pulp__seed_insecure | default(false) | bool) else [])
+          }}
+        env:
+          PULP_ADMIN_USERNAME: "{{ __docker_stack__pulp__admin_username }}"
+          PULP_ADMIN_PASSWORD: "{{ __docker_stack__pulp__admin_password }}"
+        network_mode: "container:{{ __pulp_target_container_id }}"
+        volumes:
+          - "{{ __docker_stack__pulp__seed_host_staging_dir }}:{{ __docker_stack__pulp__seed_container_dir }}:ro"
+        detach: false
+        auto_remove: true
+        recreate: true
+      no_log: true
+      register: __pulp_seed_container_result
+
+# ------------------------------------------------------------------
+# 4. Separate, explicit galaxy-mirror sync step
+# ------------------------------------------------------------------
+- name: "Pre-start | Pulp | Trigger explicit galaxy-mirror sync if configured"
+  when:
+    - __docker_stack__pulp__sync_galaxy_mirror | default(false) | bool
+    - (__pulp_mirror_repo.pulp_href | default('')) | length > 0
+    - (__pulp_mirror_repo.remote | default('')) | length > 0
+  block:
+    - name: "Pre-start | Pulp | Start Ansible repository sync task"
+      ansible.builtin.uri:
+        url: "http://localhost:{{ __docker_stack__pulp__http_port }}{{ __pulp_mirror_repo.pulp_href }}sync/"
+        method: POST
+        user: "{{ __docker_stack__pulp__admin_username }}"
+        password: "{{ __docker_stack__pulp__admin_password }}"
+        force_basic_auth: true
+        body_format: json
+        body:
+          remote: "{{ __pulp_mirror_repo.remote }}"
+        status_code: 202
+      register: __pulp_sync_job
+
+    - name: "Pre-start | Pulp | Wait for galaxy-mirror sync task to finish"
+      ansible.builtin.uri:
+        url: "http://localhost:{{ __docker_stack__pulp__http_port }}{{ __pulp_sync_job.json.task }}"
+        method: GET
+        user: "{{ __docker_stack__pulp__admin_username }}"
+        password: "{{ __docker_stack__pulp__admin_password }}"
+        force_basic_auth: true
+        status_code: 200
+      register: __pulp_sync_status
+      retries: 60
+      delay: 5
+      until: __pulp_sync_status.json.state in ['completed', 'failed', 'canceled']
+      failed_when: __pulp_sync_status.json.state != 'completed'
+
+- name: "Pre-start | Pulp | Display final Galaxy endpoint"
+  ansible.builtin.debug:
+    msg:
+      - "Internal collections repository + distribution are ready"
+      - "Galaxy publish / install URL:"
+      - "  {{ __docker_stack__pulp__api_url }}/pulp_ansible/galaxy/{{ __docker_stack__pulp__ansible_base_path | d('internal', true) }}/"

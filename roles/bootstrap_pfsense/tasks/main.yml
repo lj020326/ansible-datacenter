@@ -1,0 +1,41 @@
+---
+
+- name: Validate authoritative pfSense configuration
+  ansible.builtin.assert:
+    that:
+      - bootstrap_pfsense__authoritative | bool
+      - bootstrap_pfsense__features is sequence
+      - bootstrap_pfsense__features is not string
+    fail_msg: >-
+      Set authoritative inventory state and provide a list of configuration
+      features to reconcile.
+
+- name: Validate requested pfSense configuration features
+  ansible.builtin.assert:
+    that:
+      - item in bootstrap_pfsense__feature_task_map
+    fail_msg: >-
+      Unsupported pfSense configuration feature '{{ item }}'. Add its task file
+      to bootstrap_pfsense__feature_task_map before selecting it in inventory.
+  loop: "{{ bootstrap_pfsense__features }}"
+  loop_control:
+    label: "{{ item }}"
+
+- name: Validate pfSense REST API connection settings
+  ansible.builtin.assert:
+    that:
+      - bootstrap_pfsense__api.host | length > 0
+      - bootstrap_pfsense__api.username | length > 0
+      - bootstrap_pfsense__api.password | length > 0
+      - bootstrap_pfsense__api.key | length > 0
+      - bootstrap_pfsense__api.validate_certs | bool
+    fail_msg: >-
+      Configure Vault-protected pfSense API credentials and keep API TLS
+      certificate validation enabled.
+  when: bootstrap_pfsense__features | length > 0
+
+- name: Reconcile selected pfSense configuration features
+  ansible.builtin.include_tasks: "{{ bootstrap_pfsense__feature_task_map[item] }}"
+  loop: "{{ bootstrap_pfsense__features }}"
+  loop_control:
+    label: "{{ item }}"

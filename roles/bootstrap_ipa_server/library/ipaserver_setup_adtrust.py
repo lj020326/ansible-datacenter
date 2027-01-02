@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-
 # Authors:
 #   Thomas Woerner <twoerner@redhat.com>
 #
@@ -21,17 +19,14 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
-    'metadata_version': '1.0',
-    'supported_by': 'community',
-    'status': ['preview'],
+    "metadata_version": "1.0",
+    "supported_by": "community",
+    "status": ["preview"],
 }
 
-DOCUMENTATION = '''
+DOCUMENTATION = """
 ---
 module: ipaserver_setup_adtrust
 short_description: Setup trust ad
@@ -75,36 +70,44 @@ options:
     required: yes
 author:
     - Thomas Woerner (@t-woerner)
-'''
+"""
 
-EXAMPLES = '''
-'''
+EXAMPLES = """
+"""
 
-RETURN = '''
-'''
+RETURN = """
+"""
 
-from ansible.module_utils.basic import AnsibleModule
 from ansible.module_utils.ansible_ipa_server import (
-    check_imports, AnsibleModuleLog, setup_logging, options, sysrestore, paths,
-    api_Backend_ldap2, redirect_stdout, adtrust, api
+    AnsibleModuleLog,
+    adtrust,
+    api,
+    api_Backend_ldap2,
+    check_imports,
+    options,
+    paths,
+    redirect_stdout,
+    setup_logging,
+    sysrestore,
 )
+from ansible.module_utils.basic import AnsibleModule
 
 
 def main():
     ansible_module = AnsibleModule(
-        argument_spec=dict(
+        argument_spec={
             # basic
-            hostname=dict(required=False, type='str'),
-            setup_ca=dict(required=False, type='bool', default=False),
-            setup_adtrust=dict(required=False, type='bool', default=False),
+            "hostname": {"required": False, "type": "str"},
+            "setup_ca": {"required": False, "type": "bool", "default": False},
+            "setup_adtrust": {"required": False, "type": "bool", "default": False},
             # ad trust
-            enable_compat=dict(required=False, type='bool', default=False),
-            rid_base=dict(required=False, type='int'),
-            secondary_rid_base=dict(required=False, type='int'),
+            "enable_compat": {"required": False, "type": "bool", "default": False},
+            "rid_base": {"required": False, "type": "int"},
+            "secondary_rid_base": {"required": False, "type": "int"},
             # additional
-            adtrust_netbios_name=dict(required=True, type='str'),
-            adtrust_reset_netbios_name=dict(required=True, type='bool'),
-        ),
+            "adtrust_netbios_name": {"required": True, "type": "str"},
+            "adtrust_reset_netbios_name": {"required": True, "type": "bool"},
+        },
     )
 
     ansible_module._ansible_debug = True
@@ -114,18 +117,16 @@ def main():
 
     # set values ####################################################
 
-    options.host_name = ansible_module.params.get('hostname')
-    options.setup_ca = ansible_module.params.get('setup_ca')
-    options.setup_adtrust = ansible_module.params.get('setup_adtrust')
+    options.host_name = ansible_module.params.get("hostname")
+    options.setup_ca = ansible_module.params.get("setup_ca")
+    options.setup_adtrust = ansible_module.params.get("setup_adtrust")
     # ad trust
-    options.enable_compat = ansible_module.params.get('enable_compat')
-    options.rid_base = ansible_module.params.get('rid_base')
-    options.secondary_rid_base = ansible_module.params.get(
-        'secondary_rid_base')
+    options.enable_compat = ansible_module.params.get("enable_compat")
+    options.rid_base = ansible_module.params.get("rid_base")
+    options.secondary_rid_base = ansible_module.params.get("secondary_rid_base")
     # additional
-    adtrust.netbios_name = ansible_module.params.get('adtrust_netbios_name')
-    adtrust.reset_netbios_name = ansible_module.params.get(
-        'adtrust_reset_netbios_name')
+    adtrust.netbios_name = ansible_module.params.get("adtrust_netbios_name")
+    adtrust.reset_netbios_name = ansible_module.params.get("adtrust_reset_netbios_name")
 
     # init ##########################################################
 
@@ -143,5 +144,5 @@ def main():
     ansible_module.exit_json(changed=True)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

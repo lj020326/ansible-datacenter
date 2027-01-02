@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-
 # Authors:
 #   Thomas Woerner <twoerner@redhat.com>
 #
@@ -21,17 +19,14 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
-    'metadata_version': '1.0',
-    'supported_by': 'community',
-    'status': ['preview'],
+    "metadata_version": "1.0",
+    "supported_by": "community",
+    "status": ["preview"],
 }
 
-DOCUMENTATION = '''
+DOCUMENTATION = """
 ---
 module: ipaserver_enable_ipa
 short_description: Enable IPA
@@ -51,29 +46,38 @@ options:
     required: yes
 author:
     - Thomas Woerner (@t-woerner)
-'''
+"""
 
-EXAMPLES = '''
-'''
+EXAMPLES = """
+"""
 
-RETURN = '''
-'''
+RETURN = """
+"""
 
-from ansible.module_utils.basic import AnsibleModule
 from ansible.module_utils.ansible_ipa_server import (
+    AnsibleModuleLog,
+    api,
+    bindinstance,
     check_imports,
-    AnsibleModuleLog, setup_logging, options, paths, api, sysrestore, tasks,
-    service, bindinstance, redirect_stdout, services
+    options,
+    paths,
+    redirect_stdout,
+    service,
+    services,
+    setup_logging,
+    sysrestore,
+    tasks,
 )
+from ansible.module_utils.basic import AnsibleModule
 
 
 def main():
     ansible_module = AnsibleModule(
-        argument_spec=dict(
-            hostname=dict(required=False, type='str'),
-            setup_dns=dict(required=True, type='bool'),
-            setup_ca=dict(required=True, type='bool'),
-        ),
+        argument_spec={
+            "hostname": {"required": False, "type": "str"},
+            "setup_dns": {"required": True, "type": "bool"},
+            "setup_ca": {"required": True, "type": "bool"},
+        },
     )
 
     ansible_module._ansible_debug = True
@@ -83,22 +87,22 @@ def main():
 
     # set values #############################################################
 
-    options.host_name = ansible_module.params.get('hostname')
-    options.setup_dns = ansible_module.params.get('setup_dns')
-    options.setup_ca = ansible_module.params.get('setup_ca')
+    options.host_name = ansible_module.params.get("hostname")
+    options.setup_dns = ansible_module.params.get("setup_dns")
+    options.setup_ca = ansible_module.params.get("setup_ca")
 
     # Configuration for ipalib, we will bootstrap and finalize later, after
     # we are sure we have the configuration file ready.
-    cfg = dict(
-        context='installer',
-        confdir=paths.ETC_IPA,
-        in_server=True,
+    cfg = {
+        "context": "installer",
+        "confdir": paths.ETC_IPA,
+        "in_server": True,
         # make sure host name specified by user is used instead of default
-        host=options.host_name,
-    )
+        "host": options.host_name,
+    }
     if options.setup_ca:
         # we have an IPA-integrated CA
-        cfg['ca_host'] = options.host_name
+        cfg["ca_host"] = options.host_name
 
     api.bootstrap(**cfg)
     api.finalize()
@@ -129,5 +133,5 @@ def main():
     ansible_module.exit_json(changed=True)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

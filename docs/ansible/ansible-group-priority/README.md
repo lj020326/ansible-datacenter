@@ -84,7 +84,7 @@ b_group:
 
 In this example, `testvar` would normally be `b`, but with the higher priority for `a_group`, it will be `a`.
 
-> **Note:**  
+> **Note:**
 > `ansible_group_priority` can only be set in the inventory source and not in `group_vars/`, as it is used during the loading of `group_vars`.
 
 ## Example Use Cases Covered

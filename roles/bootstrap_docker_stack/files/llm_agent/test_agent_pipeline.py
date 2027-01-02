@@ -1,11 +1,12 @@
-import os
-import time
-import sys
 import logging
-import httpx
-import urllib3
-import pytest
+import os
 import random
+import sys
+import time
+
+import httpx
+import pytest
+import urllib3
 from markdown_it import MarkdownIt
 from mdit_py_plugins.tasklists import tasklists_plugin
 
@@ -15,7 +16,7 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s - %(levelname)-8s - %(message)s",
     handlers=[logging.StreamHandler(sys.stdout)],
-    stream=sys.stdout
+    stream=sys.stdout,
 )
 
 
@@ -47,7 +48,7 @@ def load_env_file():
 # Bootstrap environment configurations
 load_env_file()
 
-MAX_ATTEMPTS = int(os.getenv("MAX_ATTEMPTS", 40))
+MAX_ATTEMPTS = int(os.getenv("MAX_ATTEMPTS", "40"))
 
 VIKUNJA_API_URL = os.getenv("VIKUNJA_API_URL")
 VIKUNJA_BEARER_TOKEN = os.getenv("VIKUNJA_BEARER_TOKEN")
@@ -77,11 +78,7 @@ def convert_markdown_to_vikunja_html(markdown_text: str) -> str:
 
 def get_task_payload(title: str, description: str, bucket_id: int) -> dict:
     task_description = convert_markdown_to_vikunja_html(description)
-    return {
-        "title": title,
-        "description": task_description,
-        "bucket_id": bucket_id
-    }
+    return {"title": title, "description": task_description, "bucket_id": bucket_id}
 
 
 def move_task_bucket(
@@ -102,7 +99,7 @@ def move_task_bucket(
                 logger.warning(
                     f" -> Failed to move task bucket position: {res.status_code}"
                 )
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - report task API failures as warnings
         logger.warning(f" -> Exception while moving task bucket: {e}")
 
 
@@ -139,7 +136,7 @@ def soft_archive_test_task(
                     archive_bucket_id,
                     "(Teardown)",
                 )
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - report task API failures as warnings
         logger.warning(f"[Teardown Warning] Failed to soft-archive task {task_id}: {e}")
 
 
@@ -243,7 +240,7 @@ def task_teardown_manager(pipeline_metadata):
             },
             project_id=pipeline_metadata["project_id"],
             view_id=pipeline_metadata["view_id_kanban"],
-            layout_map=pipeline_metadata["layout_map"]
+            layout_map=pipeline_metadata["layout_map"],
         )
 
 
@@ -354,7 +351,7 @@ def poll_and_verify_task_lifecycle(
     expected_outcome: str,
     cache_meta: dict,
     max_attempts: int = 20,
-    poll_interval_seconds: int = 20
+    poll_interval_seconds: int = 20,
 ):
     """Polls task state, validates structural outcomes, and ensures safety labels exist."""
     t_id = task_data.get("id")
@@ -421,7 +418,7 @@ def test_langgraph_bypass_flow(pipeline_metadata, task_teardown_manager):
     payload = get_task_payload(
         title="Update architectural-notes.md documentation guidelines [repo: infra-test/docker-crewai]",
         description="Please append a paragraph detailing standard naming convention definitions. No functional code modifications needed.",
-        bucket_id=bucket_id_todo
+        bucket_id=bucket_id_todo,
     )
 
     with httpx.Client(verify=False, timeout=10.0) as client:
@@ -457,7 +454,7 @@ def test_langgraph_bypass_flow(pipeline_metadata, task_teardown_manager):
         task_data=task_data,
         expected_outcome="NO_CHANGES",
         cache_meta=cache_meta,
-        max_attempts=MAX_ATTEMPTS
+        max_attempts=MAX_ATTEMPTS,
     )
 
 
@@ -487,7 +484,7 @@ def test_read_only_analysis_flow(pipeline_metadata, task_teardown_manager):
             "gitea: infra-test/docker-crewai\n\n"
             "branch: main"
         ),
-        bucket_id=bucket_id_todo
+        bucket_id=bucket_id_todo,
     )
 
     with httpx.Client(verify=False, timeout=10.0) as client:
@@ -523,7 +520,7 @@ def test_read_only_analysis_flow(pipeline_metadata, task_teardown_manager):
         task_data=task_data,
         expected_outcome="NO_CHANGES",
         cache_meta=cache_meta,
-        max_attempts=MAX_ATTEMPTS
+        max_attempts=MAX_ATTEMPTS,
     )
 
 
@@ -554,7 +551,7 @@ def test_full_agent_engineering_and_qa_flow(pipeline_metadata, task_teardown_man
             "Write a function that enforces explicit prefix rules on incoming properties, ensuring "
             "full compliance with standard naming schema practices. Include passing test assertions."
         ),
-        bucket_id=bucket_id_todo
+        bucket_id=bucket_id_todo,
     )
 
     with httpx.Client(verify=False, timeout=10.0) as client:
@@ -587,7 +584,7 @@ def test_full_agent_engineering_and_qa_flow(pipeline_metadata, task_teardown_man
         task_data=task_data,
         expected_outcome="PR_CREATED",
         cache_meta=cache_meta,
-        max_attempts=MAX_ATTEMPTS
+        max_attempts=MAX_ATTEMPTS,
     )
 
 
@@ -622,7 +619,7 @@ def test_pull_request_generation_flow(pipeline_metadata, task_teardown_manager):
             "Write the text 'Strict prefix namespacing enforcement proposal' inside it.\n"
             "Do not describe doing this; execute the tool immediately to write the file. This is a mutating test."
         ),
-        bucket_id=bucket_id_todo
+        bucket_id=bucket_id_todo,
     )
 
     with httpx.Client(verify=False, timeout=10.0) as client:
@@ -653,5 +650,5 @@ def test_pull_request_generation_flow(pipeline_metadata, task_teardown_manager):
         task_data=task_data,
         expected_outcome="PR_CREATED",
         cache_meta=cache_meta,
-        max_attempts=MAX_ATTEMPTS
+        max_attempts=MAX_ATTEMPTS,
     )

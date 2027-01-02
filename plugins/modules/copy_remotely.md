@@ -3,7 +3,7 @@
 $ ansible-config dump |grep DEFAULT_MODULE_PATH
 DEFAULT_MODULE_PATH(/Users/ljohnson/repos/ansible/ansible-datacenter/ansible.cfg) = ['/Users/ljohnson/.ansible/plugins/modules', '/usr/share/ansible/plugins/modules', '/Users/ljohnson/repos/ansible/ansible-datacenter/library']
 
-$ 
+$
 ```
 
 
@@ -18,7 +18,7 @@ $ ansible-doc -t module copy_remotely
         sums) or if the destination file does not exist. The
         destination directory is created if missing.
 
-ADDED IN: version 
+ADDED IN: version
 
 OPTIONS (= is mandatory):
 

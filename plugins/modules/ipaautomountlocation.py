@@ -1,8 +1,5 @@
 ## source: https://github.com/freeipa/ansible-freeipa
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
     "metadata_version": "1.0",
@@ -11,7 +8,7 @@ ANSIBLE_METADATA = {
 }
 
 
-DOCUMENTATION = '''
+DOCUMENTATION = """
 ---
 module: ipaautomountlocation
 author:
@@ -35,9 +32,9 @@ options:
     type: str
     default: present
     choices: ["present", "absent"]
-'''
+"""
 
-EXAMPLES = '''
+EXAMPLES = """
 - name: ensure a automount location named DMZ exists
   ipaautomountlocation:
     ipaadmin_password: SomeADMINpassword
@@ -49,28 +46,23 @@ EXAMPLES = '''
     ipaadmin_password: SomeADMINpassword
     name: DMZ
     state: absent
-'''
+"""
 
-RETURN = '''
-'''
+RETURN = """
+"""
 
-from ansible.module_utils.ansible_freeipa_module import (
-    IPAAnsibleModule, ipalib_errors
-)
+from ansible.module_utils.ansible_freeipa_module import IPAAnsibleModule, ipalib_errors
 
 
 class AutomountLocation(IPAAnsibleModule):
-
     def __init__(self, *args, **kwargs):
         # pylint: disable=super-with-arguments
-        super(AutomountLocation, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.commands = []
 
     def get_location(self, location):
         try:
-            response = self.ipa_command(
-                "automountlocation_show", location, {}
-            )
+            response = self.ipa_command("automountlocation_show", location, {})
         except ipalib_errors.NotFound:
             return None
         return response.get("result", None)
@@ -87,26 +79,27 @@ class AutomountLocation(IPAAnsibleModule):
 
             if not location and state == "present":
                 # does not exist and is wanted
-                self.commands.append(
-                    (location_name, "automountlocation_add", {}))
+                self.commands.append((location_name, "automountlocation_add", {}))
             elif location and state == "absent":
                 # exists and is not wanted
-                self.commands.append(
-                    (location_name, "automountlocation_del", {}))
+                self.commands.append((location_name, "automountlocation_del", {}))
 
 
 def main():
     ipa_module = AutomountLocation(
-        argument_spec=dict(
-            state=dict(type='str',
-                       default='present',
-                       choices=['present', 'absent']
-                       ),
-            name=dict(type="list", elements="str",
-                      aliases=["cn", "location"],
-                      required=True
-                      ),
-        ),
+        argument_spec={
+            "state": {
+                "type": "str",
+                "default": "present",
+                "choices": ["present", "absent"],
+            },
+            "name": {
+                "type": "list",
+                "elements": "str",
+                "aliases": ["cn", "location"],
+                "required": True,
+            },
+        },
     )
     ipaapi_context = ipa_module.params_get("ipaapi_context")
     with ipa_module.ipa_connect(context=ipaapi_context):

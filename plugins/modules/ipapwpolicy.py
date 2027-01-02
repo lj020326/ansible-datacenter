@@ -1,8 +1,5 @@
 ## source: https://github.com/freeipa/ansible-freeipa
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
     "metadata_version": "1.0",
@@ -132,8 +129,10 @@ EXAMPLES = """
 RETURN = """
 """
 
-from ansible.module_utils.ansible_freeipa_module import \
-    IPAAnsibleModule, compare_args_ipa
+from ansible.module_utils.ansible_freeipa_module import (
+    IPAAnsibleModule,
+    compare_args_ipa,
+)
 
 
 def find_pwpolicy(module, name):
@@ -145,18 +144,30 @@ def find_pwpolicy(module, name):
     _result = module.ipa_command("pwpolicy_find", name, _args)
 
     if len(_result["result"]) > 1:
-        module.fail_json(
-            msg="There is more than one pwpolicy '%s'" % (name))
+        module.fail_json(msg=f"There is more than one pwpolicy '{name}'")
     elif len(_result["result"]) == 1:
         return _result["result"][0]
 
     return None
 
 
-def gen_args(module,
-             maxlife, minlife, history, minclasses, minlength, priority,
-             maxfail, failinterval, lockouttime, maxrepeat, maxsequence,
-             dictcheck, usercheck, gracelimit):
+def gen_args(
+    module,
+    maxlife,
+    minlife,
+    history,
+    minclasses,
+    minlength,
+    priority,
+    maxfail,
+    failinterval,
+    lockouttime,
+    maxrepeat,
+    maxsequence,
+    dictcheck,
+    usercheck,
+    gracelimit,
+):
     _args = {}
     if maxlife is not None:
         _args["krbmaxpwdlife"] = maxlife
@@ -183,15 +194,25 @@ def gen_args(module,
     if dictcheck is not None:
         if module.ipa_check_version("<", "4.9.10"):
             # Allowed values: "TRUE", "FALSE", ""
-            _args["ipapwddictcheck"] = "TRUE" if dictcheck is True else \
-                "FALSE" if dictcheck is False else dictcheck
+            _args["ipapwddictcheck"] = (
+                "TRUE"
+                if dictcheck is True
+                else "FALSE"
+                if dictcheck is False
+                else dictcheck
+            )
         else:
             _args["ipapwddictcheck"] = dictcheck
     if usercheck is not None:
         if module.ipa_check_version("<", "4.9.10"):
             # Allowed values: "TRUE", "FALSE", ""
-            _args["ipapwdusercheck"] = "TRUE" if usercheck is True else \
-                "FALSE" if usercheck is False else usercheck
+            _args["ipapwdusercheck"] = (
+                "TRUE"
+                if usercheck is True
+                else "FALSE"
+                if usercheck is False
+                else usercheck
+            )
         else:
             _args["ipapwdusercheck"] = usercheck
     if gracelimit is not None:
@@ -206,63 +227,101 @@ def check_supported_params(
     # All password checking parameters were added by the same commit,
     # so we only need to test one of them.
     has_password_check = module.ipa_command_param_exists(
-        "pwpolicy_add", "ipapwdmaxrepeat")
+        "pwpolicy_add", "ipapwdmaxrepeat"
+    )
     # check if gracelimit is supported
     has_gracelimit = module.ipa_command_param_exists(
-        "pwpolicy_add", "passwordgracelimit")
+        "pwpolicy_add", "passwordgracelimit"
+    )
 
     # If needed, report unsupported password checking paramteres
-    if (
-        not has_password_check
-        and any([maxrepeat, maxsequence, dictcheck, usercheck])
-    ):
+    if not has_password_check and any([maxrepeat, maxsequence, dictcheck, usercheck]):
         module.fail_json(
             msg="Your IPA version does not support arguments: "
-                "maxrepeat, maxsequence, dictcheck, usercheck.")
+            "maxrepeat, maxsequence, dictcheck, usercheck."
+        )
 
     if not has_gracelimit and gracelimit is not None:
-        module.fail_json(
-            msg="Your IPA version does not support 'gracelimit'.")
+        module.fail_json(msg="Your IPA version does not support 'gracelimit'.")
 
 
 def main():
     ansible_module = IPAAnsibleModule(
-        argument_spec=dict(
+        argument_spec={
             # general
-            name=dict(type="list", elements="str", aliases=["cn"],
-                      default=None, required=False),
+            "name": {
+                "type": "list",
+                "elements": "str",
+                "aliases": ["cn"],
+                "default": None,
+                "required": False,
+            },
             # present
-
-            maxlife=dict(type="str", aliases=["krbmaxpwdlife"], default=None),
-            minlife=dict(type="str", aliases=["krbminpwdlife"], default=None),
-            history=dict(type="str", aliases=["krbpwdhistorylength"],
-                         default=None),
-            minclasses=dict(type="str", aliases=["krbpwdmindiffchars"],
-                            default=None),
-            minlength=dict(type="str", aliases=["krbpwdminlength"],
-                           default=None),
-            priority=dict(type="str", aliases=["cospriority"], default=None),
-            maxfail=dict(type="str", aliases=["krbpwdmaxfailure"],
-                         default=None),
-            failinterval=dict(type="str",
-                              aliases=["krbpwdfailurecountinterval"],
-                              default=None),
-            lockouttime=dict(type="str", aliases=["krbpwdlockoutduration"],
-                             default=None),
-            maxrepeat=dict(type="str", aliases=["ipapwdmaxrepeat"],
-                           default=None),
-            maxsequence=dict(type="str", aliases=["ipapwdmaxsequence"],
-                             default=None),
-            dictcheck=dict(type="str", aliases=["ipapwdictcheck"],
-                           default=None),
-            usercheck=dict(type="str", aliases=["ipapwdusercheck"],
-                           default=None),
-            gracelimit=dict(type="str", aliases=["passwordgracelimit"],
-                            default=None),
+            "maxlife": {"type": "str", "aliases": ["krbmaxpwdlife"], "default": None},
+            "minlife": {"type": "str", "aliases": ["krbminpwdlife"], "default": None},
+            "history": {
+                "type": "str",
+                "aliases": ["krbpwdhistorylength"],
+                "default": None,
+            },
+            "minclasses": {
+                "type": "str",
+                "aliases": ["krbpwdmindiffchars"],
+                "default": None,
+            },
+            "minlength": {
+                "type": "str",
+                "aliases": ["krbpwdminlength"],
+                "default": None,
+            },
+            "priority": {"type": "str", "aliases": ["cospriority"], "default": None},
+            "maxfail": {
+                "type": "str",
+                "aliases": ["krbpwdmaxfailure"],
+                "default": None,
+            },
+            "failinterval": {
+                "type": "str",
+                "aliases": ["krbpwdfailurecountinterval"],
+                "default": None,
+            },
+            "lockouttime": {
+                "type": "str",
+                "aliases": ["krbpwdlockoutduration"],
+                "default": None,
+            },
+            "maxrepeat": {
+                "type": "str",
+                "aliases": ["ipapwdmaxrepeat"],
+                "default": None,
+            },
+            "maxsequence": {
+                "type": "str",
+                "aliases": ["ipapwdmaxsequence"],
+                "default": None,
+            },
+            "dictcheck": {
+                "type": "str",
+                "aliases": ["ipapwdictcheck"],
+                "default": None,
+            },
+            "usercheck": {
+                "type": "str",
+                "aliases": ["ipapwdusercheck"],
+                "default": None,
+            },
+            "gracelimit": {
+                "type": "str",
+                "aliases": ["passwordgracelimit"],
+                "default": None,
+            },
             # state
-            state=dict(type="str", default="present",
-                       choices=["present", "absent"]),
-        ),
+            "state": {
+                "type": "str",
+                "default": "present",
+                "choices": ["present", "absent"],
+            },
+        },
         supports_check_mode=True,
     )
 
@@ -274,34 +333,40 @@ def main():
     names = ansible_module.params_get("name")
 
     # present
-    maxlife = ansible_module.params_get_with_type_cast(
-        "maxlife", int, allow_empty=True)
-    minlife = ansible_module.params_get_with_type_cast(
-        "minlife", int, allow_empty=True)
-    history = ansible_module.params_get_with_type_cast(
-        "history", int, allow_empty=True)
+    maxlife = ansible_module.params_get_with_type_cast("maxlife", int, allow_empty=True)
+    minlife = ansible_module.params_get_with_type_cast("minlife", int, allow_empty=True)
+    history = ansible_module.params_get_with_type_cast("history", int, allow_empty=True)
     minclasses = ansible_module.params_get_with_type_cast(
-        "minclasses", int, allow_empty=True)
+        "minclasses", int, allow_empty=True
+    )
     minlength = ansible_module.params_get_with_type_cast(
-        "minlength", int, allow_empty=True)
+        "minlength", int, allow_empty=True
+    )
     priority = ansible_module.params_get_with_type_cast(
-        "priority", int, allow_empty=True)
-    maxfail = ansible_module.params_get_with_type_cast(
-        "maxfail", int, allow_empty=True)
+        "priority", int, allow_empty=True
+    )
+    maxfail = ansible_module.params_get_with_type_cast("maxfail", int, allow_empty=True)
     failinterval = ansible_module.params_get_with_type_cast(
-        "failinterval", int, allow_empty=True)
+        "failinterval", int, allow_empty=True
+    )
     lockouttime = ansible_module.params_get_with_type_cast(
-        "lockouttime", int, allow_empty=True)
+        "lockouttime", int, allow_empty=True
+    )
     maxrepeat = ansible_module.params_get_with_type_cast(
-        "maxrepeat", int, allow_empty=True)
+        "maxrepeat", int, allow_empty=True
+    )
     maxsequence = ansible_module.params_get_with_type_cast(
-        "maxsequence", int, allow_empty=True)
+        "maxsequence", int, allow_empty=True
+    )
     dictcheck = ansible_module.params_get_with_type_cast(
-        "dictcheck", bool, allow_empty=True)
+        "dictcheck", bool, allow_empty=True
+    )
     usercheck = ansible_module.params_get_with_type_cast(
-        "usercheck", bool, allow_empty=True)
+        "usercheck", bool, allow_empty=True
+    )
     gracelimit = ansible_module.params_get_with_type_cast(
-        "gracelimit", int, allow_empty=True)
+        "gracelimit", int, allow_empty=True
+    )
 
     # state
     state = ansible_module.params_get("state")
@@ -310,31 +375,38 @@ def main():
     invalid = []
 
     if names is None:
-        names = [u"global_policy"]
+        names = ["global_policy"]
 
-    if state == "present":
-        if len(names) != 1:
-            ansible_module.fail_json(
-                msg="Only one pwpolicy can be set at a time.")
+    if state == "present" and len(names) != 1:
+        ansible_module.fail_json(msg="Only one pwpolicy can be set at a time.")
 
     if state == "absent":
         if len(names) < 1:
             ansible_module.fail_json(msg="No name given.")
         if "global_policy" in names:
-            ansible_module.fail_json(
-                msg="'global_policy' can not be made absent.")
-        invalid = ["maxlife", "minlife", "history", "minclasses",
-                   "minlength", "priority", "maxfail", "failinterval",
-                   "lockouttime", "maxrepeat", "maxsequence", "dictcheck",
-                   "usercheck", "gracelimit"]
+            ansible_module.fail_json(msg="'global_policy' can not be made absent.")
+        invalid = [
+            "maxlife",
+            "minlife",
+            "history",
+            "minclasses",
+            "minlength",
+            "priority",
+            "maxfail",
+            "failinterval",
+            "lockouttime",
+            "maxrepeat",
+            "maxsequence",
+            "dictcheck",
+            "usercheck",
+            "gracelimit",
+        ]
 
     ansible_module.params_fail_used_invalid(invalid, state)
 
     # Ensure gracelimit has proper limit.
-    if gracelimit:
-        if gracelimit < -1:
-            ansible_module.fail_json(
-                msg="'gracelimit' must be no less than -1")
+    if gracelimit and gracelimit < -1:
+        ansible_module.fail_json(msg="'gracelimit' must be no less than -1")
 
     # Init
 
@@ -342,10 +414,8 @@ def main():
     exit_args = {}
 
     with ansible_module.ipa_connect():
-
         check_supported_params(
-            ansible_module, maxrepeat, maxsequence, dictcheck, usercheck,
-            gracelimit
+            ansible_module, maxrepeat, maxsequence, dictcheck, usercheck, gracelimit
         )
 
         commands = []
@@ -357,19 +427,30 @@ def main():
             # Create command
             if state == "present":
                 # Generate args
-                args = gen_args(ansible_module,
-                                maxlife, minlife, history, minclasses,
-                                minlength, priority, maxfail, failinterval,
-                                lockouttime, maxrepeat, maxsequence, dictcheck,
-                                usercheck, gracelimit)
+                args = gen_args(
+                    ansible_module,
+                    maxlife,
+                    minlife,
+                    history,
+                    minclasses,
+                    minlength,
+                    priority,
+                    maxfail,
+                    failinterval,
+                    lockouttime,
+                    maxrepeat,
+                    maxsequence,
+                    dictcheck,
+                    usercheck,
+                    gracelimit,
+                )
 
                 # Found the pwpolicy
                 if res_find is not None:
                     # For all settings is args, check if there are
                     # different settings in the find result.
                     # If yes: modify
-                    if not compare_args_ipa(ansible_module, args,
-                                            res_find):
+                    if not compare_args_ipa(ansible_module, args, res_find):
                         commands.append([name, "pwpolicy_mod", args])
                 else:
                     commands.append([name, "pwpolicy_add", args])
@@ -379,7 +460,7 @@ def main():
                     commands.append([name, "pwpolicy_del", {}])
 
             else:
-                ansible_module.fail_json(msg="Unkown state '%s'" % state)
+                ansible_module.fail_json(msg=f"Unkown state '{state}'")
 
         # Execute commands
 

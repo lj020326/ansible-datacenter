@@ -1,8 +1,5 @@
 ## source: https://github.com/freeipa/ansible-freeipa
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
     "metadata_version": "1.0",
@@ -47,11 +44,10 @@ from ansible.module_utils.ansible_freeipa_module import IPAAnsibleModule
 
 def main():
     ansible_module = IPAAnsibleModule(
-        argument_spec=dict(
-            suffix=dict(type="str", choices=["domain", "ca"], required=True),
-            state=dict(type="str", default="verified",
-                       choices=["verified"]),
-        ),
+        argument_spec={
+            "suffix": {"type": "str", "choices": ["domain", "ca"], "required": True},
+            "state": {"type": "str", "default": "verified", "choices": ["verified"]},
+        },
         supports_check_mode=True,
     )
 
@@ -69,7 +65,7 @@ def main():
     # Create command
 
     if state not in ["verified"]:
-        ansible_module.fail_json(msg="Unkown state '%s'" % state)
+        ansible_module.fail_json(msg=f"Unkown state '{state}'")
 
     # Execute command
 

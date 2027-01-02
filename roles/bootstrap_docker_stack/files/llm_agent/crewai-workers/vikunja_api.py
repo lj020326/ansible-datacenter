@@ -5,19 +5,27 @@ Pure Kanban / Vikunja integration layer.
 Handles authentication, task polling, state transitions, comments, labels, attachments.
 """
 
-import httpx
 import logging
 import os
 import sys
 import time
-import yaml
 from functools import wraps
+
+import httpx
+import yaml
+from config import settings
 from markdown_it import MarkdownIt
 from markdownify import markdownify as md_convert
 from mdit_py_plugins.tasklists import tasklists_plugin
-from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
+from tenacity import (
+    retry,
+    retry_if_exception_type,
+    stop_after_attempt,
+    wait_exponential,
+)
 
-from config import settings
+# API helpers convert external failures into logs, retry results, or task statuses.
+# ruff: noqa: BLE001
 
 __scriptName__ = os.path.basename(sys.argv[0])
 
@@ -33,17 +41,22 @@ VIKUNJA_PROJECT_CACHE = {}
 
 def httpx_retry_decorator(max_attempts=3):
     """Centralized retry for httpx calls."""
+
     def decorator(func):
         @retry(
             stop=stop_after_attempt(max_attempts),
             wait=wait_exponential(multiplier=1, min=2, max=10),
-            retry=retry_if_exception_type((httpx.TimeoutException, httpx.ConnectError, httpx.HTTPStatusError)),
+            retry=retry_if_exception_type(
+                (httpx.TimeoutException, httpx.ConnectError, httpx.HTTPStatusError)
+            ),
             reraise=True,
         )
         @wraps(func)
         def wrapper(*args, **kwargs):
             return func(*args, **kwargs)
+
         return wrapper
+
     return decorator
 
 
@@ -77,6 +90,7 @@ def display_vikunja_api_telemetry_banner():
     vikunja_info_url = f"{settings.VIKUNJA_API_URL}/info"
 
     try:
+
         @httpx_retry_decorator(max_attempts=2)
         def get_info():
             with httpx.Client(timeout=5.0, verify=False) as client:
@@ -99,7 +113,7 @@ def display_vikunja_api_telemetry_banner():
 
 def convert_markdown_to_vikunja_html(markdown_text: str) -> str:
     """Converts markdown to standard HTML matching CommonMark conventions."""
-    md = MarkdownIt("commonmark", {"html": True, "breaks": True}).enable('table')
+    md = MarkdownIt("commonmark", {"html": True, "breaks": True}).enable("table")
     md.use(tasklists_plugin)
     return md.render(markdown_text).strip()
 
@@ -120,7 +134,9 @@ def resolve_project_ids() -> list:
     """Discovers project IDs matching targets, auto-creating missing ones."""
     resolved_ids = []
     monitored_project_list = [
-        name.strip().lower() for name in settings.VIKUNJA_PROJECT_NAMES.split(",") if name.strip()
+        name.strip().lower()
+        for name in settings.VIKUNJA_PROJECT_NAMES.split(",")
+        if name.strip()
     ]
     try:
         with httpx.Client(verify=False, timeout=10.0) as client:
@@ -173,7 +189,6 @@ def populate_vikunja_project_cache(project_ids_list: list):
     logger.info(
         "[Cache Initialization] Constructing static bucket metadata registry..."
     )
-    global VIKUNJA_PROJECT_CACHE
     try:
         with httpx.Client(verify=False, timeout=10.0) as client:
             for p_id in project_ids_list:
@@ -186,7 +201,8 @@ def populate_vikunja_project_cache(project_ids_list: list):
 
                 # Get project title
                 proj_res = client.get(
-                    f"{settings.VIKUNJA_API_URL}/projects/{p_id}", headers=settings.VIKUNJA_HEADERS
+                    f"{settings.VIKUNJA_API_URL}/projects/{p_id}",
+                    headers=settings.VIKUNJA_HEADERS,
                 )
                 project_title = (
                     proj_res.json().get("title", "Unknown")
@@ -195,7 +211,8 @@ def populate_vikunja_project_cache(project_ids_list: list):
                 )
 
                 views_res = client.get(
-                    f"{settings.VIKUNJA_API_URL}/projects/{p_id}/views", headers=settings.VIKUNJA_HEADERS
+                    f"{settings.VIKUNJA_API_URL}/projects/{p_id}/views",
+                    headers=settings.VIKUNJA_HEADERS,
                 )
                 if views_res.status_code != 200 or not views_res.json():
                     logger.warning(
@@ -206,9 +223,7 @@ def populate_vikunja_project_cache(project_ids_list: list):
                 for view in views_res.json() or []:
                     if view.get("view_kind") == "kanban":
                         view_id_kanban = view.get("id")
-                        view_title = view.get(
-                            "title", f"Kanban-View-{view_id_kanban}"
-                        )
+                        view_title = view.get("title", f"Kanban-View-{view_id_kanban}")
                         break
 
                 if view_id_kanban:
@@ -239,7 +254,7 @@ def populate_vikunja_project_cache(project_ids_list: list):
                     "bucket_id_todo": bucket_id_todo,
                     "bucket_id_doing": bucket_id_doing,
                     "bucket_id_review": bucket_id_review,
-                    "layout_map": layout_map
+                    "layout_map": layout_map,
                 }
                 logger.info(
                     f"[Cache Engine] Hydrated routing table layout for Project '{project_title}' (ID: {p_id}): {VIKUNJA_PROJECT_CACHE[p_id]}"
@@ -333,9 +348,7 @@ def move_task_to_bucket(task_data: dict, target_bucket_name: str):
     payload = {"task_id": int(task_id)}
     try:
         with httpx.Client(verify=False) as client:
-            res = client.post(
-                endpoint, headers=settings.VIKUNJA_HEADERS, json=payload
-            )
+            res = client.post(endpoint, headers=settings.VIKUNJA_HEADERS, json=payload)
             if res.status_code in [200, 201]:
                 logger.info(
                     f"[State Machine API] ✅ Advance to {bucket_name} succeeded for Task {t_display_id}"
@@ -415,9 +428,7 @@ def post_kanban_comment(task_id, comment_body_markdown):
     try:
         with httpx.Client(verify=False, timeout=10.0) as client:
             c_res = client.put(
-                endpoint,
-                headers=settings.VIKUNJA_HEADERS,
-                json=comment_payload
+                endpoint, headers=settings.VIKUNJA_HEADERS, json=comment_payload
             )
             if c_res.status_code in [200, 201]:
                 logger.info(
@@ -451,8 +462,14 @@ def attach_execution_context_to_task(t_id: int, index: int, context_data: dict):
                 files=files,
             )
             if res.status_code in [200, 201]:
-                logger.info("[State Memory] Successfully saved telemetry context attachment.")
+                logger.info(
+                    "[State Memory] Successfully saved telemetry context attachment."
+                )
             else:
-                logger.error(f"[State Memory] Failed storing execution context: {res.text}")
+                logger.error(
+                    f"[State Memory] Failed storing execution context: {res.text}"
+                )
     except Exception as e:
-        logger.error(f"[State Memory] Exception occurred pushing task context data: {e}")
+        logger.error(
+            f"[State Memory] Exception occurred pushing task context data: {e}"
+        )

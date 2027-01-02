@@ -8,7 +8,7 @@
 $ ansible-config dump |grep DEFAULT_MODULE_PATH
 DEFAULT_MODULE_PATH(/Users/foobar/repos/ansible/ansible-datacenter/ansible.cfg) = ['/Users/foobar/.ansible/plugins/modules', '/usr/share/ansible/plugins/modules', '/Users/foobar/repos/ansible/ansible-datacenter/library']
 
-$ 
+$
 ```
 
 Local test custom module using python:
@@ -29,7 +29,7 @@ TASK [test_module] *************************************************************
 ok: [localhost]
 
 PLAY RECAP ********************************************************************************************************************************************************************************************************************************************************************
-localhost                  : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+localhost                  : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
 
 ```
 
@@ -92,6 +92,6 @@ RETURN VALUES:
         returned: always
         sample: hello world
         type: str
-$ 
+$
 
 ```

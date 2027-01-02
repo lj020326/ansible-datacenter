@@ -1,16 +1,10 @@
-# -*- coding: utf-8 -*-
-
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
-
 ANSIBLE_METADATA = {
-    'metadata_version': '1.0',
-    'supported_by': 'community',
-    'status': ['preview'],
+    "metadata_version": "1.0",
+    "supported_by": "community",
+    "status": ["preview"],
 }
 
-DOCUMENTATION = '''
+DOCUMENTATION = """
 ---
 module: ipaclient_setup_krb5
 short_description: Setup krb5 for IPA client
@@ -59,9 +53,9 @@ options:
     default: no
 author:
     - Thomas Woerner (@t-woerner)
-'''
+"""
 
-EXAMPLES = '''
+EXAMPLES = """
 # Backup and set hostname
 - name: Backup and set hostname
   ipaclient_setup_krb5:
@@ -69,33 +63,41 @@ EXAMPLES = '''
     domain:
     realm:
     hostname: client1.example.com
-'''
+"""
 
-RETURN = '''
-'''
+RETURN = """
+"""
 
-from ansible.module_utils.basic import AnsibleModule
 from ansible.module_utils.ansible_ipa_client import (
-    setup_logging, check_imports, sysrestore, paths, configure_krb5_conf,
-    logger
+    check_imports,
+    configure_krb5_conf,
+    logger,
+    paths,
+    setup_logging,
+    sysrestore,
 )
+from ansible.module_utils.basic import AnsibleModule
 
 
 def main():
     module = AnsibleModule(
-        argument_spec=dict(
-            domain=dict(required=False, type='str', default=None),
-            servers=dict(required=False, type='list', elements='str',
-                         default=None),
-            realm=dict(required=False, type='str', default=None),
-            hostname=dict(required=False, type='str', default=None),
-            kdc=dict(required=False, type='str', default=None),
-            dnsok=dict(required=False, type='bool', default=False),
-            client_domain=dict(required=False, type='str', default=None),
-            sssd=dict(required=False, type='bool', default=False),
-            force=dict(required=False, type='bool', default=False),
+        argument_spec={
+            "domain": {"required": False, "type": "str", "default": None},
+            "servers": {
+                "required": False,
+                "type": "list",
+                "elements": "str",
+                "default": None,
+            },
+            "realm": {"required": False, "type": "str", "default": None},
+            "hostname": {"required": False, "type": "str", "default": None},
+            "kdc": {"required": False, "type": "str", "default": None},
+            "dnsok": {"required": False, "type": "bool", "default": False},
+            "client_domain": {"required": False, "type": "str", "default": None},
+            "sssd": {"required": False, "type": "bool", "default": False},
+            "force": {"required": False, "type": "bool", "default": False},
             # on_controller=dict(required=False, type='bool', default=False),
-        ),
+        },
         supports_check_mode=False,
     )
 
@@ -103,15 +105,15 @@ def main():
     check_imports(module)
     setup_logging()
 
-    servers = module.params.get('servers')
-    domain = module.params.get('domain')
-    realm = module.params.get('realm')
-    hostname = module.params.get('hostname')
-    kdc = module.params.get('kdc')
-    dnsok = module.params.get('dnsok')
-    client_domain = module.params.get('client_domain')
-    sssd = module.params.get('sssd')
-    force = module.params.get('force')
+    servers = module.params.get("servers")
+    domain = module.params.get("domain")
+    realm = module.params.get("realm")
+    hostname = module.params.get("hostname")
+    kdc = module.params.get("kdc")
+    dnsok = module.params.get("dnsok")
+    client_domain = module.params.get("client_domain")
+    sssd = module.params.get("sssd")
+    force = module.params.get("force")
     # on_controller = module.params.get('on_controller')
 
     fstore = sysrestore.FileStore(paths.IPA_CLIENT_SYSRESTORE)
@@ -140,13 +142,13 @@ def main():
         client_domain=client_domain,
         client_hostname=hostname,
         configure_sssd=sssd,
-        force=force)
+        force=force,
+    )
 
-    logger.info(
-        "Configured /etc/krb5.conf for IPA realm %s", realm)
+    logger.info("Configured /etc/krb5.conf for IPA realm %s", realm)
 
     module.exit_json(changed=True)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

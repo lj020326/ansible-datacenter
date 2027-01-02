@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-
 # Authors:
 #   Thomas Woerner <twoerner@redhat.com>
 #
@@ -19,9 +17,6 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
     "metadata_version": "1.0",
@@ -74,42 +69,39 @@ host:
 """
 
 import os
-import tempfile
 import shutil
+import tempfile
 from contextlib import contextmanager
+
 from ansible.module_utils.basic import AnsibleModule
 from ansible.module_utils.common.text.converters import to_text
-from ansible.module_utils import six
 
 try:
     from ipalib import api
-    from ipalib import errors as ipalib_errors  # noqa
+    from ipalib import errors as ipalib_errors
     from ipalib.config import Env
+    from ipalib.constants import DEFAULT_CONFIG
     from ipaplatform.paths import paths
     from ipapython.ipautil import run
-    from ipalib.constants import DEFAULT_CONFIG
+
     try:
-        from ipalib.kinit import kinit_password, kinit_keytab
+        from ipalib.kinit import kinit_keytab, kinit_password
     except ImportError:
         try:
-            from ipalib.install.kinit import kinit_password, kinit_keytab
+            from ipalib.install.kinit import kinit_keytab, kinit_password
         except ImportError:
             # pre 4.5.0
-            from ipapython.ipautil import kinit_password, kinit_keytab
+            from ipapython.ipautil import kinit_keytab, kinit_password
 except ImportError as _err:
     MODULE_IMPORT_ERROR = str(_err)
 else:
     MODULE_IMPORT_ERROR = None
 
 
-if six.PY3:
-    unicode = str
-
-
 def temp_kinit(principal, password, keytab):
     """Kinit with password or keytab using a temporary ccache."""
-    ccache_dir = tempfile.mkdtemp(prefix='krbcc')
-    ccache_name = os.path.join(ccache_dir, 'ccache')
+    ccache_dir = tempfile.mkdtemp(prefix="krbcc")
+    ccache_name = os.path.join(ccache_dir, "ccache")
 
     try:
         if password:
@@ -117,7 +109,7 @@ def temp_kinit(principal, password, keytab):
         else:
             kinit_keytab(principal, keytab, ccache_name)
     except RuntimeError as e:
-        raise RuntimeError("Kerberos authentication failed: %s" % str(e))
+        raise RuntimeError(f"Kerberos authentication failed: {e!s}")
 
     os.environ["KRB5CCNAME"] = ccache_name
     return ccache_dir, ccache_name
@@ -126,8 +118,8 @@ def temp_kinit(principal, password, keytab):
 def temp_kdestroy(ccache_dir, ccache_name):
     """Destroy temporary ticket and remove temporary ccache."""
     if ccache_name is not None:
-        run([paths.KDESTROY, '-c', ccache_name], raiseonerr=False)
-        os.environ.pop('KRB5CCNAME', None)
+        run([paths.KDESTROY, "-c", ccache_name], raiseonerr=False)
+        os.environ.pop("KRB5CCNAME", None)
     if ccache_dir is not None:
         shutil.rmtree(ccache_dir, ignore_errors=True)
 
@@ -174,12 +166,12 @@ def ipa_connect(module, principal=None, password=None, keytab=None):
         if not backend.isconnected():
             backend.connect(ccache=ccache_name)
         # api_connect end
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - surface any API bootstrap failure to Ansible
         module.fail_json(msg=str(e))
     else:
         try:
             yield ccache_name
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - surface any command failure to Ansible
             module.fail_json(msg=str(e))
         finally:
             temp_kdestroy(ccache_dir, ccache_name)
@@ -207,8 +199,7 @@ def _afm_convert(value):
         if isinstance(value, list):
             return [_afm_convert(x) for x in value]
         if isinstance(value, dict):
-            return {_afm_convert(k): _afm_convert(v)
-                    for k, v in value.items()}
+            return {_afm_convert(k): _afm_convert(v) for k, v in value.items()}
         if isinstance(value, str):
             return to_text(value)
 
@@ -230,19 +221,19 @@ def host_show(module, name):
         msg = str(e)
         if "host not found" in msg:
             return None
-        module.fail_json(msg="host_show failed: %s" % msg)
+        module.fail_json(msg=f"host_show failed: {msg}")
 
     return _result["result"]
 
 
 def main():
     module = AnsibleModule(
-        argument_spec=dict(
-            ipaadmin_principal=dict(type="str", default="admin"),
-            ipaadmin_password=dict(type="str", required=False, no_log=True),
-            ipaadmin_keytab=dict(type="str", required=False, no_log=False),
-            hostname=dict(type="str", required=True),
-        ),
+        argument_spec={
+            "ipaadmin_principal": {"type": "str", "default": "admin"},
+            "ipaadmin_password": {"type": "str", "required": False, "no_log": True},
+            "ipaadmin_keytab": {"type": "str", "required": False, "no_log": False},
+            "hostname": {"type": "str", "required": True},
+        },
         mutually_exclusive=[["ipaadmin_password", "ipaadmin_keytab"]],
         supports_check_mode=True,
     )
@@ -257,18 +248,15 @@ def main():
     ipaadmin_principal = module_params_get(module, "ipaadmin_principal")
     ipaadmin_password = module_params_get(module, "ipaadmin_password")
     ipaadmin_keytab = module_params_get(module, "ipaadmin_keytab")
-    if ipaadmin_keytab:
-        if not os.path.exists(ipaadmin_keytab):
-            module.fail_json(msg="Unable to open ipaadmin_keytab '%s'" %
-                             ipaadmin_keytab)
+    if ipaadmin_keytab and not os.path.exists(ipaadmin_keytab):
+        module.fail_json(msg=f"Unable to open ipaadmin_keytab '{ipaadmin_keytab}'")
 
     hostname = module_params_get(module, "hostname")
 
     exit_args = {}
 
     # Connect to IPA API
-    with ipa_connect(module, ipaadmin_principal, ipaadmin_password,
-                     ipaadmin_keytab):
+    with ipa_connect(module, ipaadmin_principal, ipaadmin_password, ipaadmin_keytab):
         res_show = host_show(module, hostname)
 
         args = {"random": True}
@@ -284,7 +272,7 @@ def main():
                 ipa_command("host_disable", hostname, {})
             result = ipa_command("host_mod", hostname, args)
 
-        exit_args["randompassword"] = result['result']['randompassword']
+        exit_args["randompassword"] = result["result"]["randompassword"]
 
     module.exit_json(changed=True, host=exit_args)
 

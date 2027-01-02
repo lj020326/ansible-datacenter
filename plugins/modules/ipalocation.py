@@ -1,8 +1,5 @@
 ## source: https://github.com/freeipa/ansible-freeipa
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
     "metadata_version": "1.0",
@@ -56,15 +53,18 @@ RETURN = """
 """
 
 
-from ansible.module_utils.ansible_freeipa_module import \
-    IPAAnsibleModule, compare_args_ipa
+from ansible.module_utils.ansible_freeipa_module import (
+    IPAAnsibleModule,
+    compare_args_ipa,
+    ipalib_errors,
+)
 
 
 def find_location(module, name):
     """Find if a location with the given name already exist."""
     try:
         _result = module.ipa_command("location_show", name, {"all": True})
-    except Exception:  # pylint: disable=broad-except
+    except ipalib_errors.NotFound:
         # An exception is raised if location name is not found.
         return None
     return _result["result"]
@@ -79,15 +79,22 @@ def gen_args(description):
 
 def main():
     ansible_module = IPAAnsibleModule(
-        argument_spec=dict(
-            name=dict(type="list", elements="str", aliases=["idnsname"],
-                      required=True),
+        argument_spec={
+            "name": {
+                "type": "list",
+                "elements": "str",
+                "aliases": ["idnsname"],
+                "required": True,
+            },
             # present
-            description=dict(required=False, type='str', default=None),
+            "description": {"required": False, "type": "str", "default": None},
             # state
-            state=dict(type="str", default="present",
-                       choices=["present", "absent"]),
-        ),
+            "state": {
+                "type": "str",
+                "default": "present",
+                "choices": ["present", "absent"],
+            },
+        },
         supports_check_mode=True,
     )
 
@@ -106,10 +113,8 @@ def main():
 
     # Check parameters
     invalid = []
-    if state == "present":
-        if len(names) != 1:
-            ansible_module.fail_json(
-                msg="Only one location be added at a time.")
+    if state == "present" and len(names) != 1:
+        ansible_module.fail_json(msg="Only one location be added at a time.")
 
     if state == "absent":
         if len(names) < 1:
@@ -132,7 +137,6 @@ def main():
 
             # Create command
             if state == "present":
-
                 # Generate args
                 args = gen_args(description)
 
@@ -141,8 +145,7 @@ def main():
                     # For all settings is args, check if there are
                     # different settings in the find result.
                     # If yes: modify
-                    if not compare_args_ipa(ansible_module, args,
-                                            res_find):
+                    if not compare_args_ipa(ansible_module, args, res_find):
                         commands.append([name, "location_mod", args])
                 else:
                     commands.append([name, "location_add", args])
@@ -152,7 +155,7 @@ def main():
                     commands.append([name, "location_del", {}])
 
             else:
-                ansible_module.fail_json(msg="Unkown state '%s'" % state)
+                ansible_module.fail_json(msg=f"Unkown state '{state}'")
 
         # Execute commands
         changed = ansible_module.execute_ipa_commands(commands)

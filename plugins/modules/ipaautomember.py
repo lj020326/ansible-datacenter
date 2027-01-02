@@ -1,8 +1,5 @@
 ## source: https://github.com/freeipa/ansible-freeipa
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
     "metadata_version": "1.0",
@@ -195,15 +192,16 @@ RETURN = """
 """
 
 from ansible.module_utils.ansible_freeipa_module import (
-    IPAAnsibleModule, compare_args_ipa, gen_add_del_lists, ipalib_errors, DN
+    DN,
+    IPAAnsibleModule,
+    compare_args_ipa,
+    gen_add_del_lists,
+    ipalib_errors,
 )
 
 
 def find_automember(module, name, automember_type):
-    _args = {
-        "all": True,
-        "type": automember_type
-    }
+    _args = {"all": True, "type": automember_type}
 
     try:
         _result = module.ipa_command("automember_show", name, _args)
@@ -213,10 +211,7 @@ def find_automember(module, name, automember_type):
 
 
 def find_automember_orphans(module, automember_type):
-    _args = {
-        "all": True,
-        "type": automember_type
-    }
+    _args = {"all": True, "type": automember_type}
 
     try:
         _result = module.ipa_command_no_name("automember_find_orphans", _args)
@@ -226,32 +221,25 @@ def find_automember_orphans(module, automember_type):
 
 
 def find_automember_default_group(module, automember_type):
-    _args = {
-        "all": True,
-        "type": automember_type
-    }
+    _args = {"all": True, "type": automember_type}
 
     try:
-        _result = module.ipa_command_no_name("automember_default_group_show",
-                                             _args)
+        _result = module.ipa_command_no_name("automember_default_group_show", _args)
     except ipalib_errors.NotFound:
         return None
     return _result["result"]
 
 
-def gen_condition_args(automember_type,
-                       key,
-                       inclusiveregex=None,
-                       exclusiveregex=None):
+def gen_condition_args(automember_type, key, inclusiveregex=None, exclusiveregex=None):
     _args = {}
     if automember_type is not None:
-        _args['type'] = automember_type
+        _args["type"] = automember_type
     if key is not None:
-        _args['key'] = key
+        _args["key"] = key
     if inclusiveregex is not None:
-        _args['automemberinclusiveregex'] = inclusiveregex
+        _args["automemberinclusiveregex"] = inclusiveregex
     if exclusiveregex is not None:
-        _args['automemberexclusiveregex'] = exclusiveregex
+        _args["automemberexclusiveregex"] = exclusiveregex
 
     return _args
 
@@ -259,7 +247,7 @@ def gen_condition_args(automember_type,
 def gen_rebuild_args(automember_type, rebuild_users, rebuild_hosts, no_wait):
     _args = {"no_wait": no_wait}
     if automember_type is not None:
-        _args['type'] = automember_type
+        _args["type"] = automember_type
     if rebuild_users is not None:
         _args["users"] = rebuild_users
     if rebuild_hosts is not None:
@@ -272,14 +260,16 @@ def gen_args(description, automember_type):
     if description is not None:
         _args["description"] = description
     if automember_type is not None:
-        _args['type'] = automember_type
+        _args["type"] = automember_type
     return _args
 
 
 def transform_conditions(conditions):
     """Transform a list of dicts into a list with the format of key=value."""
-    transformed = ['%s=%s' % (condition['key'], condition['expression'])
-                   for condition in conditions]
+    transformed = [
+        "{}={}".format(condition["key"], condition["expression"])
+        for condition in conditions
+    ]
     return transformed
 
 
@@ -289,48 +279,64 @@ def check_condition_keys(ansible_module, conditions, aciattrs):
     for condition in conditions:
         if condition["key"] not in aciattrs:
             ansible_module.fail_json(
-                msg="Invalid automember condition key '%s'" % condition["key"])
+                msg="Invalid automember condition key '{}'".format(condition["key"])
+            )
 
 
 def main():
     ansible_module = IPAAnsibleModule(
-        argument_spec=dict(
+        argument_spec={
             # general
-            inclusive=dict(type="list",
-                           aliases=["automemberinclusiveregex"],
-                           default=None,
-                           options=dict(
-                               key=dict(type="str", required=True,
-                                        no_log=False),
-                               expression=dict(type="str", required=True)
-                           ),
-                           elements="dict",
-                           required=False),
-            exclusive=dict(type="list",
-                           aliases=["automemberexclusiveregex"],
-                           default=None,
-                           options=dict(
-                               key=dict(type="str", required=True,
-                                        no_log=False),
-                               expression=dict(type="str", required=True)
-                           ),
-                           elements="dict",
-                           required=False),
-            name=dict(type="list", elements="str", aliases=["cn"],
-                      default=None, required=False),
-            description=dict(type="str", default=None),
-            automember_type=dict(type='str', required=False,
-                                 choices=['group', 'hostgroup']),
-            no_wait=dict(type="bool", default=None),
-            default_group=dict(type="str", default=None),
-            action=dict(type="str", default="automember",
-                        choices=["member", "automember"]),
-            state=dict(type="str", default="present",
-                       choices=["present", "absent", "rebuilt",
-                                "orphans_removed"]),
-            users=dict(type="list", elements="str", default=None),
-            hosts=dict(type="list", elements="str", default=None),
-        ),
+            "inclusive": {
+                "type": "list",
+                "aliases": ["automemberinclusiveregex"],
+                "default": None,
+                "options": {
+                    "key": {"type": "str", "required": True, "no_log": False},
+                    "expression": {"type": "str", "required": True},
+                },
+                "elements": "dict",
+                "required": False,
+            },
+            "exclusive": {
+                "type": "list",
+                "aliases": ["automemberexclusiveregex"],
+                "default": None,
+                "options": {
+                    "key": {"type": "str", "required": True, "no_log": False},
+                    "expression": {"type": "str", "required": True},
+                },
+                "elements": "dict",
+                "required": False,
+            },
+            "name": {
+                "type": "list",
+                "elements": "str",
+                "aliases": ["cn"],
+                "default": None,
+                "required": False,
+            },
+            "description": {"type": "str", "default": None},
+            "automember_type": {
+                "type": "str",
+                "required": False,
+                "choices": ["group", "hostgroup"],
+            },
+            "no_wait": {"type": "bool", "default": None},
+            "default_group": {"type": "str", "default": None},
+            "action": {
+                "type": "str",
+                "default": "automember",
+                "choices": ["member", "automember"],
+            },
+            "state": {
+                "type": "str",
+                "default": "present",
+                "choices": ["present", "absent", "rebuilt", "orphans_removed"],
+            },
+            "users": {"type": "list", "elements": "str", "default": None},
+            "hosts": {"type": "list", "elements": "str", "default": None},
+        },
         supports_check_mode=True,
     )
 
@@ -371,50 +377,51 @@ def main():
     invalid = []
 
     if state in ["rebuilt", "orphans_removed"]:
-        invalid = ["name", "description", "exclusive", "inclusive",
-                   "default_group"]
+        invalid = ["name", "description", "exclusive", "inclusive", "default_group"]
 
         if action == "member":
             ansible_module.fail_json(
-                msg="'action=member' is not usable with state '%s'" % state)
+                msg=f"'action=member' is not usable with state '{state}'"
+            )
 
         if state == "rebuilt":
             if automember_type == "group" and rebuild_hosts is not None:
                 ansible_module.fail_json(
-                    msg="state %s: hosts can not be set when type is '%s'" %
-                        (state, automember_type))
+                    msg=f"state {state}: hosts can not be set when type is '{automember_type}'"
+                )
             if automember_type == "hostgroup" and rebuild_users is not None:
                 ansible_module.fail_json(
-                    msg="state %s: users can not be set when type is '%s'" %
-                        (state, automember_type))
+                    msg=f"state {state}: users can not be set when type is '{automember_type}'"
+                )
 
         elif state == "orphans_removed":
             invalid.extend(["users", "hosts"])
 
             if not automember_type:
                 ansible_module.fail_json(
-                    msg="'automember_type' is required unless state: rebuilt")
+                    msg="'automember_type' is required unless state: rebuilt"
+                )
 
     else:
         if default_group is not None:
-            for param in ["name", "exclusive", "inclusive", "users", "hosts"
-                                                                     "no_wait"]:
+            for param in ["name", "exclusive", "inclusive", "users", "hostsno_wait"]:
                 if ansible_module.params.get(param) is not None:
                     msg = "Cannot use {0} together with default_group"
                     ansible_module.fail_json(msg=msg.format(param))
             if action == "member":
                 ansible_module.fail_json(
-                    msg="Cannot use default_group with action:member")
+                    msg="Cannot use default_group with action:member"
+                )
             if state == "absent":
                 ansible_module.fail_json(
-                    msg="Cannot use default_group with state:absent")
+                    msg="Cannot use default_group with state:absent"
+                )
 
         else:
             invalid = ["users", "hosts", "no_wait"]
 
         if not automember_type:
-            ansible_module.fail_json(
-                msg="'automember_type' is required.")
+            ansible_module.fail_json(msg="'automember_type' is required.")
 
     ansible_module.params_fail_used_invalid(invalid, state, action)
 
@@ -424,7 +431,6 @@ def main():
     res_find = None
 
     with ansible_module.ipa_connect():
-
         commands = []
 
         for name in names:
@@ -439,55 +445,55 @@ def main():
             if inclusive is not None or exclusive is not None:
                 # automember_type is either "group" or "hostgorup"
                 if automember_type == "group":
-                    _type = u"user"
+                    _type = "user"
                 elif automember_type == "hostgroup":
-                    _type = u"host"
+                    _type = "host"
                 else:
                     ansible_module.fail_json(
-                        msg="Bad automember type '%s'" % automember_type)
+                        msg=f"Bad automember type '{automember_type}'"
+                    )
 
                 try:
-                    aciattrs = ansible_module.ipa_command(
-                        "json_metadata", _type, {}
-                    )['objects'][_type]['aciattrs']
-                except Exception as ex:
+                    aciattrs = ansible_module.ipa_command("json_metadata", _type, {})[
+                        "objects"
+                    ][_type]["aciattrs"]
+                except (ipalib_errors.PublicError, KeyError, TypeError) as ex:
                     ansible_module.fail_json(
-                        msg="%s: %s: %s" % ("json_metadata", _type, str(ex)))
+                        msg="{}: {}: {}".format("json_metadata", _type, str(ex))
+                    )
 
                 check_condition_keys(ansible_module, inclusive, aciattrs)
                 check_condition_keys(ansible_module, exclusive, aciattrs)
 
             # Create command
-            if state == 'present':
+            if state == "present":
                 args = gen_args(description, automember_type)
 
                 if action == "automember":
                     if res_find is not None:
-                        if not compare_args_ipa(ansible_module,
-                                                args,
-                                                res_find,
-                                                ignore=['type']):
-                            commands.append([name, 'automember_mod', args])
+                        if not compare_args_ipa(
+                            ansible_module, args, res_find, ignore=["type"]
+                        ):
+                            commands.append([name, "automember_mod", args])
                     else:
-                        commands.append([name, 'automember_add', args])
+                        commands.append([name, "automember_add", args])
                         res_find = {}
 
                     if inclusive is not None:
                         inclusive_add, inclusive_del = gen_add_del_lists(
                             transform_conditions(inclusive),
-                            res_find.get("automemberinclusiveregex", [])
+                            res_find.get("automemberinclusiveregex", []),
                         )
 
                     if exclusive is not None:
                         exclusive_add, exclusive_del = gen_add_del_lists(
                             transform_conditions(exclusive),
-                            res_find.get("automemberexclusiveregex", [])
+                            res_find.get("automemberexclusiveregex", []),
                         )
 
                 elif action == "member":
                     if res_find is None:
-                        ansible_module.fail_json(
-                            msg="No automember '%s'" % name)
+                        ansible_module.fail_json(msg=f"No automember '{name}'")
 
                     inclusive_add = transform_conditions(inclusive or [])
                     exclusive_add = transform_conditions(exclusive or [])
@@ -495,95 +501,121 @@ def main():
                 for _inclusive in inclusive_add:
                     key, regex = _inclusive.split("=", 1)
                     condition_args = gen_condition_args(
-                        automember_type, key, inclusiveregex=regex)
-                    commands.append([name, 'automember_add_condition',
-                                     condition_args])
+                        automember_type, key, inclusiveregex=regex
+                    )
+                    commands.append([name, "automember_add_condition", condition_args])
 
                 for _inclusive in inclusive_del:
                     key, regex = _inclusive.split("=", 1)
                     condition_args = gen_condition_args(
-                        automember_type, key, inclusiveregex=regex)
-                    commands.append([name, 'automember_remove_condition',
-                                     condition_args])
+                        automember_type, key, inclusiveregex=regex
+                    )
+                    commands.append(
+                        [name, "automember_remove_condition", condition_args]
+                    )
 
                 for _exclusive in exclusive_add:
                     key, regex = _exclusive.split("=", 1)
                     condition_args = gen_condition_args(
-                        automember_type, key, exclusiveregex=regex)
-                    commands.append([name, 'automember_add_condition',
-                                     condition_args])
+                        automember_type, key, exclusiveregex=regex
+                    )
+                    commands.append([name, "automember_add_condition", condition_args])
 
                 for _exclusive in exclusive_del:
                     key, regex = _exclusive.split("=", 1)
                     condition_args = gen_condition_args(
-                        automember_type, key, exclusiveregex=regex)
-                    commands.append([name, 'automember_remove_condition',
-                                     condition_args])
+                        automember_type, key, exclusiveregex=regex
+                    )
+                    commands.append(
+                        [name, "automember_remove_condition", condition_args]
+                    )
 
-            elif state == 'absent':
+            elif state == "absent":
                 if action == "automember":
                     if res_find is not None:
-                        commands.append([name, 'automember_del',
-                                         {'type': automember_type}])
+                        commands.append(
+                            [name, "automember_del", {"type": automember_type}]
+                        )
 
                 elif action == "member":
                     if res_find is None:
-                        ansible_module.fail_json(
-                            msg="No automember '%s'" % name)
+                        ansible_module.fail_json(msg=f"No automember '{name}'")
 
                     if inclusive is not None:
                         for _inclusive in transform_conditions(inclusive):
                             key, regex = _inclusive.split("=", 1)
                             condition_args = gen_condition_args(
-                                automember_type, key, inclusiveregex=regex)
+                                automember_type, key, inclusiveregex=regex
+                            )
                             commands.append(
-                                [name, 'automember_remove_condition',
-                                 condition_args])
+                                [name, "automember_remove_condition", condition_args]
+                            )
 
                     if exclusive is not None:
                         for _exclusive in transform_conditions(exclusive):
                             key, regex = _exclusive.split("=", 1)
                             condition_args = gen_condition_args(
-                                automember_type, key, exclusiveregex=regex)
-                            commands.append([name,
-                                             'automember_remove_condition',
-                                             condition_args])
+                                automember_type, key, exclusiveregex=regex
+                            )
+                            commands.append(
+                                [name, "automember_remove_condition", condition_args]
+                            )
 
         if len(names) == 0:
             if state == "rebuilt":
-                args = gen_rebuild_args(automember_type, rebuild_users,
-                                        rebuild_hosts, no_wait)
-                commands.append([None, 'automember_rebuild', args])
+                args = gen_rebuild_args(
+                    automember_type, rebuild_users, rebuild_hosts, no_wait
+                )
+                commands.append([None, "automember_rebuild", args])
 
             elif state == "orphans_removed":
-                res_find = find_automember_orphans(ansible_module,
-                                                   automember_type)
+                res_find = find_automember_orphans(ansible_module, automember_type)
                 if res_find["count"] > 0:
-                    commands.append([None, 'automember_find_orphans',
-                                     {'type': automember_type,
-                                      'remove': True}])
+                    commands.append(
+                        [
+                            None,
+                            "automember_find_orphans",
+                            {"type": automember_type, "remove": True},
+                        ]
+                    )
 
             elif default_group is not None and state == "present":
-                res_find = find_automember_default_group(ansible_module,
-                                                         automember_type)
+                res_find = find_automember_default_group(
+                    ansible_module, automember_type
+                )
 
                 if default_group == "":
                     if isinstance(res_find["automemberdefaultgroup"], list):
-                        commands.append([None,
-                                         'automember_default_group_remove',
-                                         {'type': automember_type}])
+                        commands.append(
+                            [
+                                None,
+                                "automember_default_group_remove",
+                                {"type": automember_type},
+                            ]
+                        )
 
                 else:
-                    dn_default_group = [DN(('cn', default_group),
-                                           ('cn', '%ss' % automember_type),
-                                           ('cn', 'accounts'),
-                                           ansible_module.ipa_get_basedn())]
-                    if repr(res_find["automemberdefaultgroup"]) != \
-                            repr(dn_default_group):
+                    dn_default_group = [
+                        DN(
+                            ("cn", default_group),
+                            ("cn", f"{automember_type}s"),
+                            ("cn", "accounts"),
+                            ansible_module.ipa_get_basedn(),
+                        )
+                    ]
+                    if repr(res_find["automemberdefaultgroup"]) != repr(
+                        dn_default_group
+                    ):
                         commands.append(
-                            [None, 'automember_default_group_set',
-                             {'type': automember_type,
-                              'automemberdefaultgroup': default_group}])
+                            [
+                                None,
+                                "automember_default_group_set",
+                                {
+                                    "type": automember_type,
+                                    "automemberdefaultgroup": default_group,
+                                },
+                            ]
+                        )
 
             else:
                 ansible_module.fail_json(msg="Invalid operation")

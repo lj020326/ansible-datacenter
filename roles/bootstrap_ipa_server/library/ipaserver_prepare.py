@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-
 # Authors:
 #   Thomas Woerner <twoerner@redhat.com>
 #
@@ -21,17 +19,14 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
-    'metadata_version': '1.0',
-    'supported_by': 'community',
-    'status': ['preview'],
+    "metadata_version": "1.0",
+    "supported_by": "community",
+    "status": ["preview"],
 }
 
-DOCUMENTATION = '''
+DOCUMENTATION = """
 ---
 module: ipaserver_prepare
 short_description: Prepare IPA server deployment
@@ -209,86 +204,138 @@ options:
     required: no
 author:
     - Thomas Woerner (@t-woerner)
-'''
+"""
 
-EXAMPLES = '''
-'''
+EXAMPLES = """
+"""
 
-RETURN = '''
-'''
+RETURN = """
+"""
 
 import os
 
-from ansible.module_utils.basic import AnsibleModule
 from ansible.module_utils.ansible_ipa_server import (
-    check_imports, AnsibleModuleLog, setup_logging, options, sysrestore,
-    paths, ansible_module_get_parsed_ip_addresses,
-    redirect_stdout, adtrust, api, default_subject_base,
-    default_ca_subject_dn, ipautil, installutils, ca, kra, dns,
-    get_server_ip_address, no_matching_interface_for_ip_address_warning,
-    services, logger, tasks, update_hosts_file, ScriptError
+    AnsibleModuleLog,
+    ScriptError,
+    adtrust,
+    ansible_module_get_parsed_ip_addresses,
+    api,
+    ca,
+    check_imports,
+    default_ca_subject_dn,
+    default_subject_base,
+    dns,
+    get_server_ip_address,
+    installutils,
+    ipautil,
+    kra,
+    logger,
+    no_matching_interface_for_ip_address_warning,
+    options,
+    paths,
+    redirect_stdout,
+    services,
+    setup_logging,
+    sysrestore,
+    tasks,
+    update_hosts_file,
 )
+from ansible.module_utils.basic import AnsibleModule
 
 
 def main():
     ansible_module = AnsibleModule(
-        argument_spec=dict(
+        argument_spec={
             # basic
-            force=dict(required=False, type='bool', default=False),
-            dm_password=dict(required=True, type='str', no_log=True),
-            password=dict(required=True, type='str', no_log=True),
-            ip_addresses=dict(required=False, type='list', elements='str',
-                              default=[]),
-            domain=dict(required=True, type='str'),
-            realm=dict(required=True, type='str'),
-            hostname=dict(required=False, type='str'),
-            ca_cert_files=dict(required=False, type='list', elements='str',
-                               default=[]),
-            no_host_dns=dict(required=False, type='bool', default=False),
+            "force": {"required": False, "type": "bool", "default": False},
+            "dm_password": {"required": True, "type": "str", "no_log": True},
+            "password": {"required": True, "type": "str", "no_log": True},
+            "ip_addresses": {
+                "required": False,
+                "type": "list",
+                "elements": "str",
+                "default": [],
+            },
+            "domain": {"required": True, "type": "str"},
+            "realm": {"required": True, "type": "str"},
+            "hostname": {"required": False, "type": "str"},
+            "ca_cert_files": {
+                "required": False,
+                "type": "list",
+                "elements": "str",
+                "default": [],
+            },
+            "no_host_dns": {"required": False, "type": "bool", "default": False},
             # server
-            setup_adtrust=dict(required=False, type='bool', default=False),
-            setup_kra=dict(required=False, type='bool', default=False),
-            setup_dns=dict(required=False, type='bool', default=False),
+            "setup_adtrust": {"required": False, "type": "bool", "default": False},
+            "setup_kra": {"required": False, "type": "bool", "default": False},
+            "setup_dns": {"required": False, "type": "bool", "default": False},
             # ssl certificate
             # client
             # certificate system
-            external_ca=dict(required=False, type='bool'),
-            external_ca_type=dict(required=False, type='str'),
-            external_ca_profile=dict(required=False, type='str'),
-            external_cert_files=dict(required=False, type='list',
-                                     elements='str', default=[]),
-            subject_base=dict(required=False, type='str'),
-            ca_subject=dict(required=False, type='str'),
+            "external_ca": {"required": False, "type": "bool"},
+            "external_ca_type": {"required": False, "type": "str"},
+            "external_ca_profile": {"required": False, "type": "str"},
+            "external_cert_files": {
+                "required": False,
+                "type": "list",
+                "elements": "str",
+                "default": [],
+            },
+            "subject_base": {"required": False, "type": "str"},
+            "ca_subject": {"required": False, "type": "str"},
             # dns
-            allow_zone_overlap=dict(required=False, type='bool',
-                                    default=False),
-            reverse_zones=dict(required=False, type='list', elements='str',
-                               default=[]),
-            no_reverse=dict(required=False, type='bool', default=False),
-            auto_reverse=dict(required=False, type='bool', default=False),
-            forwarders=dict(required=False, type='list', elements='str',
-                            default=[]),
-            no_forwarders=dict(required=False, type='bool', default=False),
-            auto_forwarders=dict(required=False, type='bool', default=False),
-            forward_policy=dict(required=False, type='str',
-                                choices=['first', 'only'], default=None),
-            no_dnssec_validation=dict(required=False, type='bool',
-                                      default=False),
+            "allow_zone_overlap": {"required": False, "type": "bool", "default": False},
+            "reverse_zones": {
+                "required": False,
+                "type": "list",
+                "elements": "str",
+                "default": [],
+            },
+            "no_reverse": {"required": False, "type": "bool", "default": False},
+            "auto_reverse": {"required": False, "type": "bool", "default": False},
+            "forwarders": {
+                "required": False,
+                "type": "list",
+                "elements": "str",
+                "default": [],
+            },
+            "no_forwarders": {"required": False, "type": "bool", "default": False},
+            "auto_forwarders": {"required": False, "type": "bool", "default": False},
+            "forward_policy": {
+                "required": False,
+                "type": "str",
+                "choices": ["first", "only"],
+                "default": None,
+            },
+            "no_dnssec_validation": {
+                "required": False,
+                "type": "bool",
+                "default": False,
+            },
             # ad trust
-            enable_compat=dict(required=False, type='bool', default=False),
-            netbios_name=dict(required=False, type='str'),
-            rid_base=dict(required=False, type='int'),
-            secondary_rid_base=dict(required=False, type='int'),
-
+            "enable_compat": {"required": False, "type": "bool", "default": False},
+            "netbios_name": {"required": False, "type": "str"},
+            "rid_base": {"required": False, "type": "int"},
+            "secondary_rid_base": {"required": False, "type": "int"},
             # additional
-            setup_ca=dict(required=False, type='bool', default=False),
-            random_serial_numbers=dict(required=False, type='bool',
-                                       default=False),
-            sid_generation_always=dict(required=False, type='bool',
-                                       default=False),
-            _hostname_overridden=dict(required=False, type='bool',
-                                      default=False),
-        ),
+            "setup_ca": {"required": False, "type": "bool", "default": False},
+            "random_serial_numbers": {
+                "required": False,
+                "type": "bool",
+                "default": False,
+            },
+            "sid_generation_always": {
+                "required": False,
+                "type": "bool",
+                "default": False,
+            },
+            "_hostname_overridden": {
+                "required": False,
+                "type": "bool",
+                "default": False,
+            },
+        },
         supports_check_mode=False,
     )
 
@@ -307,20 +354,19 @@ def main():
 
     # set values ####################################################
 
-    options.force = ansible_module.params.get('force')
-    options.dm_password = ansible_module.params.get('dm_password')
-    options.admin_password = ansible_module.params.get('password')
-    options.ip_addresses = ansible_module_get_parsed_ip_addresses(
-        ansible_module)
-    options.domain_name = ansible_module.params.get('domain')
-    options.realm_name = ansible_module.params.get('realm')
-    options.host_name = ansible_module.params.get('hostname')
-    options.ca_cert_files = ansible_module.params.get('ca_cert_files')
-    options.no_host_dns = ansible_module.params.get('no_host_dns')
+    options.force = ansible_module.params.get("force")
+    options.dm_password = ansible_module.params.get("dm_password")
+    options.admin_password = ansible_module.params.get("password")
+    options.ip_addresses = ansible_module_get_parsed_ip_addresses(ansible_module)
+    options.domain_name = ansible_module.params.get("domain")
+    options.realm_name = ansible_module.params.get("realm")
+    options.host_name = ansible_module.params.get("hostname")
+    options.ca_cert_files = ansible_module.params.get("ca_cert_files")
+    options.no_host_dns = ansible_module.params.get("no_host_dns")
     # server
-    options.setup_adtrust = ansible_module.params.get('setup_adtrust')
-    options.setup_kra = ansible_module.params.get('setup_kra')
-    options.setup_dns = ansible_module.params.get('setup_dns')
+    options.setup_adtrust = ansible_module.params.get("setup_adtrust")
+    options.setup_kra = ansible_module.params.get("setup_kra")
+    options.setup_dns = ansible_module.params.get("setup_dns")
     # options.no_pkinit = ansible_module.params.get('no_pkinit')
     # ssl certificate
     # options.dirsrv_cert_files = ansible_module.params.get(
@@ -328,36 +374,30 @@ def main():
     # client
     # options.no_ntp = ansible_module.params.get('no_ntp')
     # certificate system
-    options.external_ca = ansible_module.params.get('external_ca')
-    options.external_ca_type = ansible_module.params.get('external_ca_type')
-    options.external_ca_profile = ansible_module.params.get(
-        'external_ca_profile')
-    options.external_cert_files = ansible_module.params.get(
-        'external_cert_files')
-    options.subject_base = ansible_module.params.get('subject_base')
-    options.ca_subject = ansible_module.params.get('ca_subject')
+    options.external_ca = ansible_module.params.get("external_ca")
+    options.external_ca_type = ansible_module.params.get("external_ca_type")
+    options.external_ca_profile = ansible_module.params.get("external_ca_profile")
+    options.external_cert_files = ansible_module.params.get("external_cert_files")
+    options.subject_base = ansible_module.params.get("subject_base")
+    options.ca_subject = ansible_module.params.get("ca_subject")
     # dns
-    options.allow_zone_overlap = ansible_module.params.get(
-        'allow_zone_overlap')
-    options.reverse_zones = ansible_module.params.get('reverse_zones')
-    options.no_reverse = ansible_module.params.get('no_reverse')
-    options.auto_reverse = ansible_module.params.get('auto_reverse')
-    options.forwarders = ansible_module.params.get('forwarders')
-    options.no_forwarders = ansible_module.params.get('no_forwarders')
-    options.auto_forwarders = ansible_module.params.get('auto_forwarders')
-    options.forward_policy = ansible_module.params.get('forward_policy')
-    options.no_dnssec_validation = ansible_module.params.get(
-        'no_dnssec_validation')
+    options.allow_zone_overlap = ansible_module.params.get("allow_zone_overlap")
+    options.reverse_zones = ansible_module.params.get("reverse_zones")
+    options.no_reverse = ansible_module.params.get("no_reverse")
+    options.auto_reverse = ansible_module.params.get("auto_reverse")
+    options.forwarders = ansible_module.params.get("forwarders")
+    options.no_forwarders = ansible_module.params.get("no_forwarders")
+    options.auto_forwarders = ansible_module.params.get("auto_forwarders")
+    options.forward_policy = ansible_module.params.get("forward_policy")
+    options.no_dnssec_validation = ansible_module.params.get("no_dnssec_validation")
     # ad trust
-    options.enable_compat = ansible_module.params.get('enable_compat')
-    options.netbios_name = ansible_module.params.get('netbios_name')
+    options.enable_compat = ansible_module.params.get("enable_compat")
+    options.netbios_name = ansible_module.params.get("netbios_name")
     # additional
-    options.setup_ca = ansible_module.params.get('setup_ca')
-    options.random_serial_numbers = ansible_module.params.get(
-        'random_serial_numbers')
-    options._host_name_overridden = ansible_module.params.get(
-        '_hostname_overridden')
-    sid_generation_always = ansible_module.params.get('sid_generation_always')
+    options.setup_ca = ansible_module.params.get("setup_ca")
+    options.random_serial_numbers = ansible_module.params.get("random_serial_numbers")
+    options._host_name_overridden = ansible_module.params.get("_hostname_overridden")
+    sid_generation_always = ansible_module.params.get("sid_generation_always")
     options.kasp_db_file = None
 
     # init ##################################################################
@@ -375,43 +415,41 @@ def main():
         options.ca_subject = str(default_ca_subject_dn(options.subject_base))
 
     try:
-
         # Configuration for ipalib, we will bootstrap and finalize later, after
         # we are sure we have the configuration file ready.
-        cfg = dict(
-            context='installer',
-            confdir=paths.ETC_IPA,
-            in_server=True,
+        cfg = {
+            "context": "installer",
+            "confdir": paths.ETC_IPA,
+            "in_server": True,
             # make sure host name specified by user is used instead of default
-            host=options.host_name,
-        )
+            "host": options.host_name,
+        }
         if options.setup_ca:
             # we have an IPA-integrated CA
-            cfg['ca_host'] = options.host_name
+            cfg["ca_host"] = options.host_name
 
         # Create the management framework config file and finalize api
         target_fname = paths.IPA_DEFAULT_CONF
-        # pylint: disable=invalid-name, consider-using-with
-        fd = open(target_fname, "w")
-        fd.write("[global]\n")
-        fd.write("host=%s\n" % options.host_name)
-        fd.write("basedn=%s\n" % ipautil.realm_to_suffix(options.realm_name))
-        fd.write("realm=%s\n" % options.realm_name)
-        fd.write("domain=%s\n" % options.domain_name)
-        fd.write("xmlrpc_uri=https://%s/ipa/xml\n" %
-                 ipautil.format_netloc(options.host_name))
-        fd.write("ldap_uri=ldapi://%%2fvar%%2frun%%2fslapd-%s.socket\n" %
-                 installutils.realm_to_serverid(options.realm_name))
-        if options.setup_ca:
-            fd.write("enable_ra=True\n")
-            fd.write("ra_plugin=dogtag\n")
-            fd.write("dogtag_version=10\n")
-        else:
-            fd.write("enable_ra=False\n")
-            fd.write("ra_plugin=none\n")
-        fd.write("mode=production\n")
-        fd.close()
-        # pylint: enable=invalid-name, consider-using-with
+        with open(target_fname, "w") as config_file:
+            config_file.write("[global]\n")
+            config_file.write(f"host={options.host_name}\n")
+            config_file.write(f"basedn={ipautil.realm_to_suffix(options.realm_name)}\n")
+            config_file.write(f"realm={options.realm_name}\n")
+            config_file.write(f"domain={options.domain_name}\n")
+            config_file.write(
+                f"xmlrpc_uri=https://{ipautil.format_netloc(options.host_name)}/ipa/xml\n"
+            )
+            config_file.write(
+                f"ldap_uri=ldapi://%2fvar%2frun%2fslapd-{installutils.realm_to_serverid(options.realm_name)}.socket\n"
+            )
+            if options.setup_ca:
+                config_file.write("enable_ra=True\n")
+                config_file.write("ra_plugin=dogtag\n")
+                config_file.write("dogtag_version=10\n")
+            else:
+                config_file.write("enable_ra=False\n")
+                config_file.write("ra_plugin=none\n")
+            config_file.write("mode=production\n")
 
         # Must be readable for everyone
         os.chmod(target_fname, 0o644)
@@ -428,14 +466,12 @@ def main():
 
         if options.setup_dns:
             with redirect_stdout(ansible_log):
-                dns.install_check(False, api, False, options,
-                                  options.host_name)
+                dns.install_check(False, api, False, options, options.host_name)
             ip_addresses = dns.ip_addresses
         else:
-            ip_addresses = get_server_ip_address(options.host_name,
-                                                 not options.interactive,
-                                                 False,
-                                                 options.ip_addresses)
+            ip_addresses = get_server_ip_address(
+                options.host_name, not options.interactive, False, options.ip_addresses
+            )
 
             # check addresses here, dns module is doing own check
             no_matching_interface_for_ip_address_warning(ip_addresses)
@@ -444,10 +480,12 @@ def main():
 
         instance_name = "-".join(options.realm_name.split("."))
         dirsrv = services.knownservices.dirsrv
-        if options.external_cert_files \
-           and dirsrv.is_installed(instance_name) \
-           and not dirsrv.is_running(instance_name):
-            logger.debug('Starting Directory Server')
+        if (
+            options.external_cert_files
+            and dirsrv.is_installed(instance_name)
+            and not dirsrv.is_running(instance_name)
+        ):
+            logger.debug("Starting Directory Server")
             services.knownservices.dirsrv.start(instance_name)
 
         if options.setup_adtrust or sid_generation_always:
@@ -467,12 +505,12 @@ def main():
         if _update_hosts_file:
             update_hosts_file(ip_addresses, options.host_name, fstore)
 
-        if hasattr(tasks, "configure_pkcs11_modules"):
-            if tasks.configure_pkcs11_modules(fstore):
-                ansible_log.info("Disabled p11-kit-proxy")
+        if hasattr(
+            tasks, "configure_pkcs11_modules"
+        ) and tasks.configure_pkcs11_modules(fstore):
+            ansible_log.info("Disabled p11-kit-proxy")
 
-    except (RuntimeError, ValueError, ScriptError,
-            ipautil.CalledProcessError) as err:
+    except (RuntimeError, ValueError, ScriptError, ipautil.CalledProcessError) as err:
         ansible_module.fail_json(msg=str(err))
 
     ansible_module.exit_json(
@@ -491,12 +529,12 @@ def main():
         forwarders=options.forwarders,
         no_dnssec_validation=options.no_dnssec_validation,
         # additional
-        dns_ip_addresses=[str(ip) for ip
-                          in dns.ip_addresses],
+        dns_ip_addresses=[str(ip) for ip in dns.ip_addresses],
         dns_reverse_zones=dns.reverse_zones,
         adtrust_netbios_name=adtrust.netbios_name,
-        adtrust_reset_netbios_name=adtrust.reset_netbios_name)
+        adtrust_reset_netbios_name=adtrust.reset_netbios_name,
+    )
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

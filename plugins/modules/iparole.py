@@ -1,8 +1,5 @@
 ## source: https://github.com/freeipa/ansible-freeipa
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
     "metadata_version": "1.0",
@@ -105,21 +102,22 @@ EXAMPLES = """
 # pylint: disable=wrong-import-position
 # pylint: disable=import-error
 # pylint: disable=no-name-in-module
+from ansible.module_utils.ansible_freeipa_module import (
+    IPAAnsibleModule,
+    compare_args_ipa,
+    ensure_fqdn,
+    gen_add_del_lists,
+    gen_intersection_list,
+    ipalib_errors,
+)
 from ansible.module_utils.common.text.converters import to_text
-from ansible.module_utils.ansible_freeipa_module import \
-    IPAAnsibleModule, gen_add_del_lists, compare_args_ipa, \
-    gen_intersection_list, ensure_fqdn
-from ansible.module_utils import six
-
-if six.PY3:
-    unicode = str
 
 
 def find_role(module, name):
     """Find if a role with the given name already exist."""
     try:
         _result = module.ipa_command("role_show", name, {"all": True})
-    except Exception:  # pylint: disable=broad-except
+    except ipalib_errors.NotFound:
         # An exception is raised if role name is not found.
         return None
     return _result["result"]
@@ -150,12 +148,13 @@ def check_parameters(module):
 
     if state == "renamed":
         if action == "member":
-            module.fail_json(
-                msg="Invalid action 'member' with state 'renamed'.")
+            module.fail_json(msg="Invalid action 'member' with state 'renamed'.")
         invalid = [
             "description",
-            "user", "group",
-            "host", "hostgroup",
+            "user",
+            "group",
+            "host",
+            "hostgroup",
             "service",
             "privilege",
         ]
@@ -163,12 +162,12 @@ def check_parameters(module):
     if state == "present":
         invalid = ["rename"]
         if action == "member":
-            invalid.extend(['description'])
+            invalid.extend(["description"])
 
     if state == "absent":
-        invalid.extend(['description', 'rename'])
+        invalid.extend(["description", "rename"])
         if action != "member":
-            invalid.extend(['privilege'])
+            invalid.extend(["privilege"])
 
     module.params_fail_used_invalid(invalid, state, action)
 
@@ -189,27 +188,25 @@ def ensure_absent_state(module, name, action, res_find):
     commands = []
 
     if action == "role":
-        commands.append([name, 'role_del', {}])
+        commands.append([name, "role_del", {}])
 
     if action == "member":
-
         _members = module.params_get_lowercase("privilege")
         if _members is not None:
             del_list = gen_intersection_list(
-                _members,
-                result_get_value_lowercase(res_find, "memberof_privilege")
+                _members, result_get_value_lowercase(res_find, "memberof_privilege")
             )
             if del_list:
-                commands.append([name, "role_remove_privilege",
-                                 {"privilege": del_list}])
+                commands.append(
+                    [name, "role_remove_privilege", {"privilege": del_list}]
+                )
 
         member_args = {}
-        for key in ['user', 'group', 'hostgroup']:
+        for key in ["user", "group", "hostgroup"]:
             _members = module.params_get_lowercase(key)
             if _members:
                 del_list = gen_intersection_list(
-                    _members,
-                    result_get_value_lowercase(res_find, "member_%s" % key)
+                    _members, result_get_value_lowercase(res_find, f"member_{key}")
                 )
                 if del_list:
                     member_args[key] = del_list
@@ -217,8 +214,7 @@ def ensure_absent_state(module, name, action, res_find):
         # ensure hosts are FQDN.
         _members = get_member_host_with_fqdn_lowercase(module, "host")
         if _members:
-            del_list = gen_intersection_list(
-                _members, res_find.get('member_host'))
+            del_list = gen_intersection_list(_members, res_find.get("member_host"))
             if del_list:
                 member_args["host"] = del_list
 
@@ -250,8 +246,7 @@ def get_service_param(module, key):
     if _services is not None:
         ipa_realm = module.ipa_get_realm()
         _services = [
-            to_text(svc) if '@' in svc else ('%s@%s' % (svc, ipa_realm))
-            for svc in _services
+            to_text(svc) if "@" in svc else (f"{svc}@{ipa_realm}") for svc in _services
         ]
         if _services:
             _services = {svc.lower(): svc for svc in _services}
@@ -272,7 +267,7 @@ def result_get_value_lowercase(res_find, key, default=None):
     if existing is not None:
         if isinstance(existing, (list, tuple)):
             existing = [to_text(item).lower() for item in existing]
-        if isinstance(existing, (str, unicode)):  # pylint: disable=W0012,E0606
+        if isinstance(existing, str):
             existing = existing.lower()
     else:
         existing = default
@@ -300,16 +295,13 @@ def ensure_role_with_members_is_present(module, name, res_find, action):
     _members = module.params_get_lowercase("privilege")
     if _members:
         add_list, del_list = gen_add_del_lists(
-            _members,
-            result_get_value_lowercase(res_find, "memberof_privilege")
+            _members, result_get_value_lowercase(res_find, "memberof_privilege")
         )
 
         if add_list:
-            commands.append([name, "role_add_privilege",
-                             {"privilege": add_list}])
+            commands.append([name, "role_add_privilege", {"privilege": add_list}])
         if action == "role" and del_list:
-            commands.append([name, "role_remove_privilege",
-                             {"privilege": del_list}])
+            commands.append([name, "role_remove_privilege", {"privilege": del_list}])
 
     add_members = {}
     del_members = {}
@@ -318,8 +310,7 @@ def ensure_role_with_members_is_present(module, name, res_find, action):
         _members = module.params_get_lowercase(key)
         if _members is not None:
             add_list, del_list = gen_add_del_lists(
-                _members,
-                result_get_value_lowercase(res_find, "member_%s" % key)
+                _members, result_get_value_lowercase(res_find, f"member_{key}")
             )
             if add_list:
                 add_members[key] = add_list
@@ -329,15 +320,15 @@ def ensure_role_with_members_is_present(module, name, res_find, action):
     # ensure hosts are FQDN.
     _members = get_member_host_with_fqdn_lowercase(module, "host")
     if _members:
-        add_list, del_list = gen_add_del_lists(
-            _members, res_find.get('member_host'))
+        add_list, del_list = gen_add_del_lists(_members, res_find.get("member_host"))
         if add_list:
             add_members["host"] = add_list
         if del_list:
             del_members["host"] = del_list
 
     (add_services, del_services) = gen_services_add_del_lists(
-        module, "service", res_find, "member_service")
+        module, "service", res_find, "member_service"
+    )
     if add_services:
         add_members["service"] = add_services
     if del_services:
@@ -361,28 +352,25 @@ def role_commands_for_name(module, state, action, name):
     if state == "renamed":
         args = gen_args(module)
         if res_find is None:
-            module.fail_json(msg="No role '%s'" % name)
+            module.fail_json(msg=f"No role '{name}'")
         else:
-            commands.append([name, 'role_mod', args])
+            commands.append([name, "role_mod", args])
 
     if state == "present":
         args = gen_args(module)
 
         if action == "role":
             if res_find is None:
-                commands.append([name, 'role_add', args])
+                commands.append([name, "role_add", args])
                 res_find = {}
             else:
                 if not compare_args_ipa(module, args, res_find):
-                    commands.append([name, 'role_mod', args])
+                    commands.append([name, "role_mod", args])
 
-        if action == "member":
-            if res_find is None:
-                module.fail_json(msg="No role '%s'" % name)
+        if action == "member" and res_find is None:
+            module.fail_json(msg=f"No role '{name}'")
 
-        cmds = ensure_role_with_members_is_present(
-            module, name, res_find, action
-        )
+        cmds = ensure_role_with_members_is_present(module, name, res_find, action)
         commands.extend(cmds)
 
     if state == "absent" and res_find is not None:
@@ -395,37 +383,70 @@ def role_commands_for_name(module, state, action, name):
 def create_module():
     """Create module description."""
     ansible_module = IPAAnsibleModule(
-        argument_spec=dict(
+        argument_spec={
             # generalgroups
-            name=dict(type="list", elements="str", aliases=["cn"],
-                      required=True),
+            "name": {
+                "type": "list",
+                "elements": "str",
+                "aliases": ["cn"],
+                "required": True,
+            },
             # present
-            description=dict(required=False, type="str", default=None),
-            rename=dict(required=False, type="str", default=None,
-                        aliases=["new_name"]),
+            "description": {"required": False, "type": "str", "default": None},
+            "rename": {
+                "required": False,
+                "type": "str",
+                "default": None,
+                "aliases": ["new_name"],
+            },
             # members
-            privilege=dict(required=False, type='list', elements="str",
-                           default=None),
-            user=dict(required=False, type='list', elements="str",
-                      default=None),
-            group=dict(required=False, type='list', elements="str",
-                       default=None),
-            host=dict(required=False, type='list', elements="str",
-                      default=None),
-            hostgroup=dict(required=False, type='list', elements="str",
-                           default=None),
-            service=dict(required=False, type='list', elements="str",
-                         default=None),
-
+            "privilege": {
+                "required": False,
+                "type": "list",
+                "elements": "str",
+                "default": None,
+            },
+            "user": {
+                "required": False,
+                "type": "list",
+                "elements": "str",
+                "default": None,
+            },
+            "group": {
+                "required": False,
+                "type": "list",
+                "elements": "str",
+                "default": None,
+            },
+            "host": {
+                "required": False,
+                "type": "list",
+                "elements": "str",
+                "default": None,
+            },
+            "hostgroup": {
+                "required": False,
+                "type": "list",
+                "elements": "str",
+                "default": None,
+            },
+            "service": {
+                "required": False,
+                "type": "list",
+                "elements": "str",
+                "default": None,
+            },
             # state
-            action=dict(type="str", default="role",
-                        choices=["role", "member"]),
-            state=dict(type="str", default="present",
-                       choices=["present", "absent", "renamed"]),
-        ),
+            "action": {"type": "str", "default": "role", "choices": ["role", "member"]},
+            "state": {
+                "type": "str",
+                "default": "present",
+                "choices": ["present", "absent", "renamed"],
+            },
+        },
         supports_check_mode=True,
         mutually_exclusive=[],
-        required_one_of=[]
+        required_one_of=[],
     )
 
     ansible_module._ansible_debug = True  # pylint: disable=protected-access
@@ -442,7 +463,6 @@ def main():
 
     # Connect to IPA API
     with ansible_module.ipa_connect():
-
         state = ansible_module.params_get("state")
         action = ansible_module.params_get("action")
         names = ansible_module.params_get("name")
@@ -457,7 +477,8 @@ def main():
         # Execute commands
 
         changed = ansible_module.execute_ipa_commands(
-            commands, fail_on_member_errors=True)
+            commands, fail_on_member_errors=True
+        )
 
     # Done
     ansible_module.exit_json(changed=changed, **exit_args)

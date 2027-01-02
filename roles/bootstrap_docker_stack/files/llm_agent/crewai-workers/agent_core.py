@@ -5,11 +5,8 @@ All LLM agent, tool definitions, workspace management, GitOps, CrewAI orchestrat
 """
 
 import asyncio
-import asyncpg
 import concurrent.futures
 import fnmatch
-import git
-import httpx
 import inspect
 import json
 import logging
@@ -20,18 +17,20 @@ import subprocess
 import sys
 import tempfile
 import time
-import yaml
 from collections import OrderedDict
+from collections.abc import Callable
 from contextvars import ContextVar
-from crewai import Agent, Task, Crew, CrewOutput, Process, LLM
-from crewai.tools import BaseTool
 from functools import wraps
-from pathlib import Path
-from pydantic import BaseModel, Field
-from typing import List, Dict, Any, Callable
+from typing import Any
 
+import asyncpg
+import git
+import httpx
+import yaml
 from config import settings
-
+from crewai import LLM, Agent, Crew, CrewOutput, Process, Task
+from crewai.tools import BaseTool
+from pydantic import BaseModel, Field
 from vikunja_api import (
     add_task_label,
     attach_execution_context_to_task,
@@ -40,6 +39,9 @@ from vikunja_api import (
     move_task_to_bucket,
     post_kanban_comment,
 )
+
+# Tool wrappers return structured failures for unexpected external errors.
+# ruff: noqa: BLE001
 
 # from coco_index import (
 #     build_repo_index
@@ -69,7 +71,7 @@ TASK_LABEL_FAILED = "agent-failed"
 # Strict instructions targeting JSON-escaping and Python block nesting bugs
 SYNTAX_GUARD_INSTRUCTIONS = (
     "\n\n### CRITICAL PYTHON & DOCUMENTATION SYNTAX RULES:\n"
-    "1. **Never Nest Triple Quotes**: Do NOT wrap a whole Python file or Ansible module in top-level triple-quotes (e.g. \"\"\"...\"\"\").\n"
+    '1. **Never Nest Triple Quotes**: Do NOT wrap a whole Python file or Ansible module in top-level triple-quotes (e.g. """...""").\n'
     "2. **Ansible DOCUMENTATION Variables**: Declare the Ansible `DOCUMENTATION = r'''...'''` directly at the top level of the file. "
     "Never nest it inside an outer Python triple-quoted string block, as this corrupts Python's syntax parser and causes `SyntaxError` failures.\n"
     "3. **Module Utilities**: Helper files under `plugins/module_utils/` are general Python helper scripts. They do NOT require "
@@ -105,7 +107,7 @@ def prettyprint(data: Any):
     return pprint.pformat(data)
 
 
-def _write_file_task(relative_file_path: str, content: str) -> Dict[str, Any]:
+def _write_file_task(relative_file_path: str, content: str) -> dict[str, Any]:
     try:
         os.makedirs(os.path.dirname(relative_file_path), exist_ok=True)
         with open(relative_file_path, "w", encoding="utf-8") as f:
@@ -119,7 +121,7 @@ def _write_file_task(relative_file_path: str, content: str) -> Dict[str, Any]:
         return {"status": "failed", "file": relative_file_path, "error": str(e)}
 
 
-def _execute_shell_command(command: str, cwd: str, timeout=60) -> Dict[str, Any]:
+def _execute_shell_command(command: str, cwd: str, timeout=60) -> dict[str, Any]:
     try:
         env = os.environ.copy()
         env["PYTHONPATH"] = f"{cwd}:{env.get('PYTHONPATH', '')}"
@@ -129,10 +131,11 @@ def _execute_shell_command(command: str, cwd: str, timeout=60) -> Dict[str, Any]
             command,
             cwd=cwd,
             shell=True,
+            check=False,
             capture_output=True,
             text=True,
             timeout=timeout,
-            env=env
+            env=env,
         )
         return {
             "status": "success" if result.returncode == 0 else "failed",
@@ -157,17 +160,14 @@ def register_tool(tool_class):
     return tool_class
 
 
-async def get_remote_embedding(text: str) -> List[float]:
+async def get_remote_embedding(text: str) -> list[float]:
     """Fetch embeddings from remote OpenAI-compatible API using httpx."""
     url = f"{settings.EMBEDDING_API_BASE.rstrip('/')}/embeddings"
     headers = {
         "Authorization": f"Bearer {settings.EMBEDDING_API_KEY}",
-        "Content-Type": "application/json"
+        "Content-Type": "application/json",
     }
-    payload = {
-        "input": text,
-        "model": settings.COCO_EMBED_MODEL
-    }
+    payload = {"input": text, "model": settings.COCO_EMBED_MODEL}
 
     async with httpx.AsyncClient(timeout=30.0) as client:
         response = await client.post(url, json=payload, headers=headers)
@@ -189,7 +189,7 @@ class ActionItem(BaseModel):
 
 
 class BatchActionSchema(BaseModel):
-    actions: List[ActionItem] = Field(
+    actions: list[ActionItem] = Field(
         ..., description="List of structured batch actions to process"
     )
 
@@ -206,15 +206,16 @@ class ExecuteBatchActionsTool(BaseTool):
     )
     args_schema: type[BaseModel] = BatchActionSchema
 
-    def _run(self, actions: List[Any]) -> str:
+    def _run(self, actions: list[Any]) -> str:
         write_actions = []
         serial_actions = []
 
         if isinstance(actions, str):
             try:
                 actions = json.loads(actions)
-            except Exception:
-                pass
+            except (json.JSONDecodeError, TypeError) as exc:
+                logger.warning("Invalid batch action JSON: %s", exc)
+                return json.dumps({"error": "Invalid batch action JSON"})
 
         for action in actions:
             act_dict = action if isinstance(action, dict) else action.dict()
@@ -446,7 +447,7 @@ class ReadCodeComponentFileTool(BaseTool):
             with open(safe_target, "r", encoding="utf-8") as f:
                 return f.read()
         except Exception as file_err:
-            return f"Failed reading file: {str(file_err)}"
+            return f"Failed reading file: {file_err!s}"
 
 
 # --- Tool 4: Read Repo Skill ---
@@ -516,11 +517,7 @@ class RemedyLintErrorsTool(BaseTool):
     )
     args_schema: type[BaseModel] = RemedyLintErrorsSchema
 
-    def _run(
-        self,
-        target_path: str = ".",
-        formatter: str = "ruff"
-    ) -> str:
+    def _run(self, target_path: str = ".", formatter: str = "ruff") -> str:
         # Resolve the role dynamically from context to prevent prompt leakage
         executing_agent_role = active_agent_role.get()
 
@@ -540,31 +537,20 @@ class RemedyLintErrorsTool(BaseTool):
                 cmd_fix = f"ruff check --fix {safe_target}"
                 logger.info(f"[Run Lint Tool] Running: {cmd_fix}")
                 subprocess.run(
-                    cmd_fix.split(),
-                    capture_output=True,
-                    timeout=30,
-                    check=False
+                    cmd_fix.split(), capture_output=True, timeout=30, check=False
                 )
 
                 # Run ruff format
                 cmd_fmt = f"ruff format {safe_target}"
                 logger.info(f"[Run Lint Tool] Running: {cmd_fmt}")
                 subprocess.run(
-                    cmd_fmt.split(),
-                    capture_output=True,
-                    timeout=30,
-                    check=False
+                    cmd_fmt.split(), capture_output=True, timeout=30, check=False
                 )
                 return "Ruff fixes and formatting successfully executed."
             elif formatter == "black":
                 cmd = f"black {safe_target}"
                 logger.info(f"[Run Lint Tool] Running: {cmd}")
-                subprocess.run(
-                    cmd.split(),
-                    capture_output=True,
-                    timeout=30,
-                    check=True
-                )
+                subprocess.run(cmd.split(), capture_output=True, timeout=30, check=True)
                 return "Black formatting executed successfully."
             return f"Unsupported formatter: {formatter}"
         except Exception as e:
@@ -673,15 +659,17 @@ class WriteCodeComponentFileTool(BaseTool):
             # Try Unicode escape decoding for raw literal representation evaluation blocks
             try:
                 file_contents = bytes(file_contents, "utf-8").decode("unicode_escape")
-            except Exception:
-                pass
+            except UnicodeDecodeError as exc:
+                logger.debug(
+                    "Could not decode Unicode escapes in file content: %s", exc
+                )
 
             os.makedirs(os.path.dirname(safe_target), exist_ok=True)
             with open(safe_target, "w", encoding="utf-8") as code_file:
                 code_file.write(file_contents)
             return f"Successfully wrote {relative_file_path}"
         except Exception as file_err:
-            return f"Failed writing file: {str(file_err)}"
+            return f"Failed writing file: {file_err!s}"
 
 
 # --- New: CocoIndex Query Tool ---
@@ -735,7 +723,7 @@ class QueryRepoIndexTool(BaseTool):
 
         except Exception as e:
             logger.error(f"Error querying repository index: {e}")
-            return f"Error querying index: {str(e)}"
+            return f"Error querying index: {e!s}"
 
     def _run(self, query: str, top_k: int = 5) -> str:
         return asyncio.run(self._run_async(query, top_k))
@@ -776,7 +764,9 @@ def create_workspace_tools(workspace_path: str) -> list:
 
 def display_agent_api_telemetry_banner():
     """Outputs basic trace settings at server instantiation."""
-    logger.info(f"Initializing cluster worker targeting model: {settings.LOCAL_LLM_MODEL}")
+    logger.info(
+        f"Initializing cluster worker targeting model: {settings.LOCAL_LLM_MODEL}"
+    )
     logger.info(f"LLM Base URL: {settings.LOCAL_LLM_BASE_URL}")
     logger.info(f"Target Router Connection Endpoint: {settings.LANGGRAPH_ROUTER_URL}")
 
@@ -871,13 +861,14 @@ def get_optimized_llm(complexity: str = "medium"):
 def get_calling_agent_role(args, kwargs) -> str:
     """Helper to detect the calling agent's role dynamically from arguments or the call stack."""
     # 1. Direct schema argument pass-through
-    if "executing_agent_role" in kwargs and kwargs["executing_agent_role"]:
+    if kwargs.get("executing_agent_role"):
         return kwargs["executing_agent_role"]
 
     # 2. Positional argument check
     for arg in args:
         if isinstance(arg, str) and any(
-            role_keyword in arg for role_keyword in ["Engineer", "Architect", "Agent", "QA"]
+            role_keyword in arg
+            for role_keyword in ["Engineer", "Architect", "Agent", "QA"]
         ):
             return arg
 
@@ -892,8 +883,10 @@ def get_calling_agent_role(args, kwargs) -> str:
             if self_obj:
                 if hasattr(self_obj, "role") and isinstance(self_obj.role, str):
                     return self_obj.role
-                if self_obj.__class__.__name__ in ["Agent", "CrewAgent"] and hasattr(self_obj, "role"):
-                    return getattr(self_obj, "role")
+                if self_obj.__class__.__name__ in ["Agent", "CrewAgent"] and hasattr(
+                    self_obj, "role"
+                ):
+                    return self_obj.role
 
             # Check if 'agent' is a local variable in context
             agent_obj = locals_dict.get("agent")
@@ -911,7 +904,7 @@ def get_calling_agent_role(args, kwargs) -> str:
                     if "agent" in class_name:
                         return val.role
     except Exception:
-        pass
+        return "Unknown Agent"
 
     return "Unknown Agent"
 
@@ -934,12 +927,20 @@ def wrap_tool_with_telemetry(tool_instance: Any, agent_times: dict) -> Any:
         start_time = time.perf_counter()
         start_str = time.strftime("%H:%M:%S")
 
-        logger.info(json.dumps({
-            "event": "tool_start",
-            "tool": tool_name,
-            "executing_agent_role": agent_role,
-            "inputs": {k: v for k, v in kwargs.items() if k not in ["content", "file_contents"]}
-        }))
+        logger.info(
+            json.dumps(
+                {
+                    "event": "tool_start",
+                    "tool": tool_name,
+                    "executing_agent_role": agent_role,
+                    "inputs": {
+                        k: v
+                        for k, v in kwargs.items()
+                        if k not in ["content", "file_contents"]
+                    },
+                }
+            )
+        )
 
         token = active_agent_role.set(agent_role)
         try:
@@ -947,13 +948,17 @@ def wrap_tool_with_telemetry(tool_instance: Any, agent_times: dict) -> Any:
             duration = time.perf_counter() - start_time
             end_str = time.strftime("%H:%M:%S", time.localtime())
 
-            logger.info(json.dumps({
-                "event": "tool_success",
-                "tool": tool_name,
-                "executing_agent_role": agent_role,
-                "duration_seconds": round(duration, 4),
-                "status": "success"
-            }))
+            logger.info(
+                json.dumps(
+                    {
+                        "event": "tool_success",
+                        "tool": tool_name,
+                        "executing_agent_role": agent_role,
+                        "duration_seconds": round(duration, 4),
+                        "status": "success",
+                    }
+                )
+            )
 
             # Record metrics
             if agent_role not in agent_times:
@@ -967,13 +972,17 @@ def wrap_tool_with_telemetry(tool_instance: Any, agent_times: dict) -> Any:
 
         except Exception as e:
             duration = time.perf_counter() - start_time
-            logger.error(json.dumps({
-                "event": "tool_failure",
-                "tool": tool_name,
-                "executing_agent_role": agent_role,
-                "duration_seconds": round(duration, 4),
-                "error": str(e)
-            }))
+            logger.error(
+                json.dumps(
+                    {
+                        "event": "tool_failure",
+                        "tool": tool_name,
+                        "executing_agent_role": agent_role,
+                        "duration_seconds": round(duration, 4),
+                        "error": str(e),
+                    }
+                )
+            )
             raise
         finally:
             # Reset ContextVar back to pre-execution state
@@ -1029,8 +1038,8 @@ def execute_pending_tool_calls(result: str, workspace_tools: list) -> str:
                         f"[Tool Fallback] Extracted execution path written: {args['relative_file_path']}"
                     )
                     return result
-        except Exception:
-            pass
+        except (json.JSONDecodeError, KeyError, TypeError) as exc:
+            logger.debug("Skipping malformed tool payload candidate: %s", exc)
     return result
 
 
@@ -1082,12 +1091,13 @@ def scrub_agent_telemetry(raw_output: str) -> str:
     # CRITICAL FIX: Only auto-fence if the block is purely terminal outputs
     # (i.e. it doesn't start with Markdown headers or lists, but contains terminal keywords)
     if (
-        "PASSED" in text_stripped or "EXIT CODE:" in text_stripped
-    ) and not text_stripped.startswith("```"):
-        if not any(
+        ("PASSED" in text_stripped or "EXIT CODE:" in text_stripped)
+        and not text_stripped.startswith("```")
+        and not any(
             text_stripped.startswith(prefix) for prefix in ["#", "*", "-", "1.", "###"]
-        ):
-            return f"```text\n{truncate_log_output(text_stripped)}\n```"
+        )
+    ):
+        return f"```text\n{truncate_log_output(text_stripped)}\n```"
 
     return text.strip()
 
@@ -1222,9 +1232,7 @@ def build_multi_agent_crew(
             "   - Invoke `run_local_tests_tool` with the command argument set to: './run-tests.sh pytest tests/unit/'\n"
             "- Ensure all test and lint executions return a clean exit status code (0) before completing the task."
         ),
-        expected_output=(
-            "Clean code + passing tests."
-        ),
+        expected_output=("Clean code + passing tests."),
         agent=developer_agent,
     )
 
@@ -1271,7 +1279,7 @@ def generate_clean_agent_summary(crew_result) -> str:
         file_matches += re.findall(
             r"\b([a-zA-Z0-9_\-\/]+\.(?:py|md|yml|yaml|json|groovy|sh|tf))\b", raw_out
         )
-        unique_files = sorted(list(set(file_matches)))
+        unique_files = sorted(set(file_matches))
 
         # Handle terminal versus conversational outputs
         terminal_separator = "EXECUTED BY ROLE:"
@@ -1290,18 +1298,22 @@ def generate_clean_agent_summary(crew_result) -> str:
         else:
             clean_conversational = scrub_agent_telemetry(raw_out)
             # FORCE test output visibility
-            if (
-                "PASSED" in raw_out
-                or "EXIT CODE: 0" in raw_out
-                or "tests/" in raw_out
-            ):
+            if "PASSED" in raw_out or "EXIT CODE: 0" in raw_out or "tests/" in raw_out:
                 combined_output = f"```text\n{truncate_log_output(raw_out)}\n```"
-            elif len(clean_conversational) > 500 or "DOCUMENTATION" in clean_conversational:
+            elif (
+                len(clean_conversational) > 500
+                or "DOCUMENTATION" in clean_conversational
+            ):
                 combined_output = "*Raw code payload omitted for readability. Code changes can be reviewed below in the PR Files Changed tab.*"
             else:
                 combined_output = clean_conversational
 
-        files_summary_markdown = "#### 📁 Modified/Created Files:\n" + "\n".join(f"- `{f}`" for f in unique_files) if unique_files else "#### 📁 Modified/Created Files:\n- *No file mutations explicitly logged.*"
+        files_summary_markdown = (
+            "#### 📁 Modified/Created Files:\n"
+            + "\n".join(f"- `{f}`" for f in unique_files)
+            if unique_files
+            else "#### 📁 Modified/Created Files:\n- *No file mutations explicitly logged.*"
+        )
 
         summary_blocks.append(
             f"### 🤖 CrewAI Task Resolution Step {idx}\n"
@@ -1354,7 +1366,7 @@ def generate_optimized_final_summary(
     match = re.search(
         r"(=+\s*[\s\w,]+passed[\s\w,]*=+|\d+\s+passed[\s\w,]+in\s+[\d\.]+s)",
         raw_output,
-        re.IGNORECASE
+        re.IGNORECASE,
     )
     if match:
         test_summary = match.group(1).strip()
@@ -1372,7 +1384,9 @@ def generate_optimized_final_summary(
                 time_table += f"| `{agent}` | `{task_name}` | {start_str} | {end_str} | {duration:.2f}s |\n"
                 total_time += duration
         else:
-            time_table += f"| `{agent}` | `Task Run Execution` | - | - | {tasks:.2f}s |\n"
+            time_table += (
+                f"| `{agent}` | `Task Run Execution` | - | - | {tasks:.2f}s |\n"
+            )
             total_time += tasks
 
     time_table += f"| **Total Overhead** | | | | **{total_time:.2f}s** |\n"
@@ -1481,13 +1495,15 @@ def extract_gitea_metadata(task_data: dict) -> dict:
 
 def clone_gitea_target_repository(repo_identifier, local_disk_destination):
     """Provides authenticated pathing context to orchestrate clones."""
-    sanitized_endpoint = settings.GITEA_BASE_URL.replace("https://", "").replace("http://", "")
-    authenticated_clone_url = (
-        f"https://{settings.GITEA_USER}:{settings.GITEA_TOKEN}@{sanitized_endpoint}/{repo_identifier}.git"
+    sanitized_endpoint = settings.GITEA_BASE_URL.replace("https://", "").replace(
+        "http://", ""
     )
+    authenticated_clone_url = f"https://{settings.GITEA_USER}:{settings.GITEA_TOKEN}@{sanitized_endpoint}/{repo_identifier}.git"
 
     try:
-        logger.info(f"[Git Sandbox] Cloning repository: {settings.GITEA_BASE_URL}/{repo_identifier}")
+        logger.info(
+            f"[Git Sandbox] Cloning repository: {settings.GITEA_BASE_URL}/{repo_identifier}"
+        )
         return git.Repo.clone_from(authenticated_clone_url, local_disk_destination)
     except Exception as exc:
         logger.error(f"[Git Sandbox] Error cloning targets: {exc}")
@@ -1521,7 +1537,9 @@ def dispatch_gitea_pull_request(
             res = client.post(pr_dispatch_url, headers=headers_gitea, json=payload)
             if res.status_code in [200, 201]:
                 pr_data = res.json()
-                logger.info(f"[Gitea API] ✅ Pull Request opened: {pr_data.get('html_url')}")
+                logger.info(
+                    f"[Gitea API] ✅ Pull Request opened: {pr_data.get('html_url')}"
+                )
                 return pr_data.get("html_url", "")
             logger.error(
                 f"[Gitea API] Failed opening PR: {res.status_code} - {res.text}"
@@ -1535,7 +1553,7 @@ def call_langgraph_supervisor(task_data: dict) -> dict:
     """Dispatches Vikunja task to supervisor router with robust retry + longer timeout."""
     langgraph_headers = {
         "X-Agent-Secret": settings.LANGGRAPH_API_KEY,
-        "Content-Type": "application/json"
+        "Content-Type": "application/json",
     }
     payload = {
         "task_id": task_data.get("id"),
@@ -1545,7 +1563,9 @@ def call_langgraph_supervisor(task_data: dict) -> dict:
     }
     t_display_id = get_task_display_id(task_data)
 
-    logger.info(f"[LangGraph Router] Evaluating Task {t_display_id}: '{payload['title']}'")
+    logger.info(
+        f"[LangGraph Router] Evaluating Task {t_display_id}: '{payload['title']}'"
+    )
 
     timeout_list = [15, 30, 45]  # seconds
 
@@ -1556,7 +1576,7 @@ def call_langgraph_supervisor(task_data: dict) -> dict:
                     settings.LANGGRAPH_ROUTER_URL,
                     headers=langgraph_headers,
                     json=payload,
-                    timeout=timeout_sec
+                    timeout=timeout_sec,
                 )
 
                 if response.status_code == 200:
@@ -1571,7 +1591,9 @@ def call_langgraph_supervisor(task_data: dict) -> dict:
                     )
 
         except httpx.TimeoutException:
-            logger.warning(f"[LangGraph Router] Attempt {attempt} timed out after {timeout_sec}s")
+            logger.warning(
+                f"[LangGraph Router] Attempt {attempt} timed out after {timeout_sec}s"
+            )
         except Exception as e:
             logger.warning(f"[LangGraph Router] Attempt {attempt} exception: {e}")
 
@@ -1581,7 +1603,9 @@ def call_langgraph_supervisor(task_data: dict) -> dict:
             time.sleep(backoff)
 
     # Final fallback
-    logger.error(f"[LangGraph Router] All attempts failed for Task {t_display_id}. Using fallback.")
+    logger.error(
+        f"[LangGraph Router] All attempts failed for Task {t_display_id}. Using fallback."
+    )
     return {"routing": "crewai", "summary": "Router unreachable → fallback to CrewAI"}
 
 
@@ -1619,7 +1643,9 @@ def process_gitops_task(task_data: dict, agent_times: dict):
 
     # Operational Early-Exit Path Detection
     if routing in ["complete", "blocked", "fast_path"]:
-        logger.info(f"[Pipeline Engine] ⚡ Early exit via router: {routing} for task {t_display_id}")
+        logger.info(
+            f"[Pipeline Engine] ⚡ Early exit via router: {routing} for task {t_display_id}"
+        )
 
         if routing == "fast_path":
             comment_body = f"### 🤖 Fast-Path Resolution\n\n{decision.get('blueprint', 'No heavy agents required.')}"
@@ -1673,9 +1699,7 @@ def process_gitops_task(task_data: dict, agent_times: dict):
             repo.git.checkout("-b", feature_branch_name)
             # new_branch = repo.create_head(feature_branch_name)
             # new_branch.checkout()
-            logger.info(
-                f"[Git Architecture] Active branch: {feature_branch_name}"
-            )
+            logger.info(f"[Git Architecture] Active branch: {feature_branch_name}")
         except Exception as err:
             logger.error(f"[Git Architecture] Branch setup failed: {err}")
             return
@@ -1693,7 +1717,14 @@ def process_gitops_task(task_data: dict, agent_times: dict):
         # Read testing guidance
         testing_guidance = ""
         try:
-            skill_tool = next((t for t in workspace_tools if getattr(t, "name", None) == "read_repo_skill"), None)
+            skill_tool = next(
+                (
+                    t
+                    for t in workspace_tools
+                    if getattr(t, "name", None) == "read_repo_skill"
+                ),
+                None,
+            )
             if skill_tool:
                 testing_guidance = skill_tool.func("TESTING")
         except Exception as e:
@@ -1704,7 +1735,7 @@ def process_gitops_task(task_data: dict, agent_times: dict):
             workspace_dir=workspace_dir,
             task_data=task_data,
             workspace_tools=workspace_tools,
-            repo_type=repo_type
+            repo_type=repo_type,
         )
 
         # Pass to crew
@@ -1713,7 +1744,7 @@ def process_gitops_task(task_data: dict, agent_times: dict):
             "task_title": t_title,
             "task_description": t_description,
             "repo_type": repo_type,
-            "testing_guidance": testing_guidance[:2000]
+            "testing_guidance": testing_guidance[:2000],
         }
 
         logger.info(
@@ -1837,9 +1868,7 @@ def process_gitops_task(task_data: dict, agent_times: dict):
 
         # Post the optimized final observability matrix
         final_comment_markdown = generate_optimized_final_summary(
-            crew_result=crew_result,
-            agent_times=agent_times,
-            pr_url=pull_request_url
+            crew_result=crew_result, agent_times=agent_times, pr_url=pull_request_url
         )
 
         logger.info("[Crew Stack Loop] posting final comment.")

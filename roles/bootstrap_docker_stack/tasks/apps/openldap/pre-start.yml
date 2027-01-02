@@ -1,23 +1,56 @@
 ---
-- name: "Docker Stack | openldap | pre-start | Check if {{ __docker_stack__openldap__tls_dh_param_path }} exists"
+- name: "Pre-start | openldap | Check if {{ __docker_stack__openldap__tls_dh_param_path }} exists"
   ansible.builtin.stat:
     path: "{{ __docker_stack__openldap__cert_path }}/{{ __docker_stack__openldap__tls_dh_param_path }}"
   register: __dhparam_pem_file
 
-- name: "Docker Stack | openldap | pre-start | Display __dhparam_pem_file.stat.exists"
+- name: "Pre-start | openldap | Display __dhparam_pem_file.stat.exists"
   ansible.builtin.debug:
     var: __dhparam_pem_file.stat.exists
 
-- name: "Docker Stack | openldap | pre-start | Setup dhparam.pem"
+- name: "Pre-start | openldap | Setup dhparam.pem"
   when: not __dhparam_pem_file.stat.exists | bool
   ansible.builtin.command: >
     openssl dhparam -out {{ __docker_stack__openldap__cert_path }}/{{ __docker_stack__openldap__tls_dh_param_path }} 2048
   changed_when: false
   failed_when: false
 
-- name: "Docker Stack | openldap | pre-start | Set ownership of dhparam.pem"
+- name: "Pre-start | openldap | Set ownership of dhparam.pem"
   ansible.builtin.file:
     path: "{{ __docker_stack__openldap__cert_path }}/{{ __docker_stack__openldap__tls_dh_param_path }}"
     owner: "{{ docker_stack__user_username }}"
     group: "{{ docker_stack__user_group }}"
     state: file
+
+- name: "Pre-start | openldap | Remove obsolete v1 config LDIFs"
+  ansible.builtin.file:
+    path: "{{ __docker_stack__openldap__base_dir }}/ldif/config/custom/{{ item }}"
+    state: absent
+  loop:
+    - 02-security.ldif
+    - 03-memberOf.ldif
+    - 04-refint.ldif
+    - 05-dyngroup.ldif
+    - 06-autogroup.ldif
+    - 08-index.ldif
+
+- name: "Pre-start | openldap | Remove seed LDIF with conflicting upstream sequence"
+  ansible.builtin.file:
+    path: "{{ __docker_stack__openldap__base_dir }}/ldif/data/custom/10-bootstrap.ldif"
+    state: absent
+
+- name: "Pre-start | openldap | Check if the container already exists"
+  when: not (docker_stack__swarm_mode | d(false, false) | bool)
+  community.docker.docker_container_info:
+    name: openldap
+  register: __openldap_container_info
+
+- name: "Pre-start | openldap | Restart existing container to apply prepared files"
+  when:
+    - not (docker_stack__swarm_mode | d(false, false) | bool)
+    - __openldap_container_info.exists | d(false, false) | bool
+  community.docker.docker_compose_v2:
+    project_src: "{{ docker_stack__dir }}"
+    services:
+      - openldap
+    state: restarted

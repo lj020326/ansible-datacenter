@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-
 # Authors:
 #   Thomas Woerner <twoerner@redhat.com>
 #
@@ -21,17 +19,14 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
-    'metadata_version': '1.0',
-    'supported_by': 'community',
-    'status': ['preview'],
+    "metadata_version": "1.0",
+    "supported_by": "community",
+    "status": ["preview"],
 }
 
-DOCUMENTATION = '''
+DOCUMENTATION = """
 ---
 module: ipaserver_setup_otpd
 short_description: Setup OTPD
@@ -52,29 +47,35 @@ options:
     required: no
 author:
     - Thomas Woerner (@t-woerner)
-'''
+"""
 
-EXAMPLES = '''
-'''
+EXAMPLES = """
+"""
 
-RETURN = '''
-'''
+RETURN = """
+"""
 
-from ansible.module_utils.basic import AnsibleModule
 from ansible.module_utils.ansible_ipa_server import (
-    check_imports, AnsibleModuleLog, setup_logging, options,
-    api_Backend_ldap2, redirect_stdout, otpdinstance, ipautil
+    AnsibleModuleLog,
+    api_Backend_ldap2,
+    check_imports,
+    ipautil,
+    options,
+    otpdinstance,
+    redirect_stdout,
+    setup_logging,
 )
+from ansible.module_utils.basic import AnsibleModule
 
 
 def main():
     ansible_module = AnsibleModule(
-        argument_spec=dict(
+        argument_spec={
             # basic
-            realm=dict(required=True, type='str'),
-            hostname=dict(required=False, type='str'),
-            setup_ca=dict(required=False, type='bool', default=False),
-        ),
+            "realm": {"required": True, "type": "str"},
+            "hostname": {"required": False, "type": "str"},
+            "setup_ca": {"required": False, "type": "bool", "default": False},
+        },
     )
 
     ansible_module._ansible_debug = True
@@ -84,9 +85,9 @@ def main():
 
     # set values ####################################################
 
-    options.realm_name = ansible_module.params.get('realm')
-    options.host_name = ansible_module.params.get('hostname')
-    options.setup_ca = ansible_module.params.get('setup_ca')
+    options.realm_name = ansible_module.params.get("realm")
+    options.host_name = ansible_module.params.get("hostname")
+    options.setup_ca = ansible_module.params.get("setup_ca")
 
     # init ##########################################################
 
@@ -97,13 +98,14 @@ def main():
     otpd = otpdinstance.OtpdInstance()
     otpd.set_output(ansible_log)
     with redirect_stdout(ansible_log):
-        otpd.create_instance('OTPD', options.host_name,
-                             ipautil.realm_to_suffix(options.realm_name))
+        otpd.create_instance(
+            "OTPD", options.host_name, ipautil.realm_to_suffix(options.realm_name)
+        )
 
     # done ##########################################################
 
     ansible_module.exit_json(changed=True)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

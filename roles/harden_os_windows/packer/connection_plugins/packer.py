@@ -1,10 +1,10 @@
 # https://github.com/hashicorp/packer/blob/master/examples/ansible/connection-plugin/2.6.x/packer.py
-from __future__ import (absolute_import, division, print_function)
-__metaclass__ = type
+
+from typing import ClassVar
 
 from ansible.plugins.connection.ssh import Connection as SSHConnection
 
-DOCUMENTATION = '''
+DOCUMENTATION = """
     connection: packer
     short_description: ssh based connections for powershell via packer
     description:
@@ -204,16 +204,17 @@ DOCUMENTATION = '''
         - {key: usetty, section: ssh_connection}
         type: bool
         yaml: {key: connection.usetty}
-'''
+"""
+
 
 class Connection(SSHConnection):
-    ''' ssh based connections for powershell via packer'''
+    """ssh based connections for powershell via packer"""
 
-    transport = 'packer'
+    transport = "packer"
     has_pipelining = True
-    become_methods = []
+    become_methods: ClassVar[list] = []
     allow_executable = False
-    module_implementation_preferences = ('.ps1', '')
+    module_implementation_preferences = (".ps1", "")
 
     def __init__(self, *args, **kwargs):
-        super(Connection, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)

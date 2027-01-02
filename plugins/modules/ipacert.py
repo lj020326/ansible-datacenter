@@ -1,8 +1,5 @@
 ## source: https://github.com/freeipa/ansible-freeipa
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
     "metadata_version": "1.0",
@@ -219,55 +216,59 @@ certificate:
 """
 
 import base64
-import time
 import ssl
+import time
 
-from ansible.module_utils import six
-from ansible.module_utils.common.text.converters import to_text
 from ansible.module_utils.ansible_freeipa_module import (
-    IPAAnsibleModule, certificate_loader, write_certificate_list,
+    IPAAnsibleModule,
+    certificate_loader,
+    write_certificate_list,
 )
-
-if six.PY3:
-    unicode = str
+from ansible.module_utils.common.text.converters import to_text
 
 # Reasons are defined in RFC 5280 sec. 5.3.1; removeFromCRL is not present in
 # this list; run the module with state=released instead.
 REVOCATION_REASONS = {
-    'unspecified': 0,
-    'keyCompromise': 1,
-    'cACompromise': 2,
-    'affiliationChanged': 3,
-    'superseded': 4,
-    'cessationOfOperation': 5,
-    'certificateHold': 6,
-    'removeFromCRL': 8,
-    'privilegeWithdrawn': 9,
-    'aACompromise': 10,
+    "unspecified": 0,
+    "keyCompromise": 1,
+    "cACompromise": 2,
+    "affiliationChanged": 3,
+    "superseded": 4,
+    "cessationOfOperation": 5,
+    "certificateHold": 6,
+    "removeFromCRL": 8,
+    "privilegeWithdrawn": 9,
+    "aACompromise": 10,
 }
 
 
 def gen_args(
-    module, principal=None, add_principal=None, ca=None, chain=None,
-    profile=None, certificate_out=None, reason=None
+    module,
+    principal=None,
+    add_principal=None,
+    ca=None,
+    chain=None,
+    profile=None,
+    certificate_out=None,
+    reason=None,
 ):
     args = {}
     if principal is not None:
-        args['principal'] = principal
+        args["principal"] = principal
     if add_principal is not None:
-        args['add'] = add_principal
+        args["add"] = add_principal
     if ca is not None:
-        args['cacn'] = ca
+        args["cacn"] = ca
     if profile is not None:
-        args['profile_id'] = profile
+        args["profile_id"] = profile
     if certificate_out is not None:
-        args['out'] = certificate_out
+        args["out"] = certificate_out
     if chain:
-        args['chain'] = True
+        args["chain"] = True
     if ca:
-        args['cacn'] = ca
+        args["cacn"] = ca
     if reason is not None:
-        args['revocation_reason'] = get_revocation_reason(module, reason)
+        args["revocation_reason"] = get_revocation_reason(module, reason)
     return args
 
 
@@ -281,81 +282,91 @@ def get_revocation_reason(module, reason):
         reason_int = REVOCATION_REASONS.get(reason, -1)
 
     if reason_int not in REVOCATION_REASONS.values():
-        module.fail_json(msg="Invalid revocation reason: %s" % reason)
+        module.fail_json(msg=f"Invalid revocation reason: {reason}")
 
     return reason_int
 
 
 def parse_cert_timestamp(dt):
     """Ensure time is in GeneralizedTime format (YYYYMMDDHHMMSSZ)."""
-    return time.strftime(
-        "%Y%m%d%H%M%SZ",
-        time.strptime(dt, "%a %b %d %H:%M:%S %Y UTC")
-    )
+    return time.strftime("%Y%m%d%H%M%SZ", time.strptime(dt, "%a %b %d %H:%M:%S %Y UTC"))
 
 
 def result_handler(_module, result, _command, _name, _args, exit_args, chain):
     """Split certificate into fields."""
     if chain:
-        exit_args['certificate'] = [
+        exit_args["certificate"] = [
             ssl.DER_cert_to_PEM_cert(c)
-            for c in result['result'].get('certificate_chain', [])
+            for c in result["result"].get("certificate_chain", [])
         ]
     else:
-        exit_args['certificate'] = [
-            ssl.DER_cert_to_PEM_cert(
-                base64.b64decode(result['result']['certificate'])
-            )
+        exit_args["certificate"] = [
+            ssl.DER_cert_to_PEM_cert(base64.b64decode(result["result"]["certificate"]))
         ]
 
-    exit_args['san_dnsname'] = [
-        str(dnsname)
-        for dnsname in result['result'].get('san_dnsname', [])
+    exit_args["san_dnsname"] = [
+        str(dnsname) for dnsname in result["result"].get("san_dnsname", [])
     ]
 
-    exit_args.update({
-        key: result['result'][key]
-        for key in [
-            'issuer', 'subject', 'serial_number',
-            'revoked', 'revocation_reason'
-        ]
-        if key in result['result']
-    })
-    exit_args.update({
-        key: result['result'][key][0]
-        for key in ['owner_user', 'owner_host', 'owner_service']
-        if key in result['result']
-    })
+    exit_args.update(
+        {
+            key: result["result"][key]
+            for key in [
+                "issuer",
+                "subject",
+                "serial_number",
+                "revoked",
+                "revocation_reason",
+            ]
+            if key in result["result"]
+        }
+    )
+    exit_args.update(
+        {
+            key: result["result"][key][0]
+            for key in ["owner_user", "owner_host", "owner_service"]
+            if key in result["result"]
+        }
+    )
 
-    exit_args.update({
-        key: parse_cert_timestamp(result['result'][key])
-        for key in ['valid_not_after', 'valid_not_before']
-        if key in result['result']
-    })
+    exit_args.update(
+        {
+            key: parse_cert_timestamp(result["result"][key])
+            for key in ["valid_not_after", "valid_not_before"]
+            if key in result["result"]
+        }
+    )
 
 
 def do_cert_request(
-    module, csr, principal, add_principal=None, ca=None, profile=None,
-    chain=None, certificate_out=None
+    module,
+    csr,
+    principal,
+    add_principal=None,
+    ca=None,
+    profile=None,
+    chain=None,
+    certificate_out=None,
 ):
     """Request a certificate."""
     args = gen_args(
-        module, principal=principal, ca=ca, chain=chain,
-        add_principal=add_principal, profile=profile,
+        module,
+        principal=principal,
+        ca=ca,
+        chain=chain,
+        add_principal=add_principal,
+        profile=profile,
     )
     exit_args = {}
     commands = [[to_text(csr), "cert_request", args]]
     changed = module.execute_ipa_commands(
-        commands,
-        result_handler=result_handler,
-        exit_args=exit_args,
-        chain=chain
+        commands, result_handler=result_handler, exit_args=exit_args, chain=chain
     )
 
     if certificate_out is not None:
         certs = (
             certificate_loader(cert.encode("utf-8"))
-            for cert in exit_args['certificate']
+            for cert in exit_args["certificate"]
         )
         write_certificate_list(certs, certificate_out)
         exit_args = {}
@@ -366,7 +377,7 @@ def do_cert_request(
 def do_cert_revoke(ansible_module, serial_number, reason=None, ca=None):
     """Revoke a certificate."""
     _ign, cert = do_cert_retrieve(ansible_module, serial_number, ca)
-    if not cert or cert.get('revoked', False):
+    if not cert or cert.get("revoked", False):
         return False, cert
 
     args = gen_args(ansible_module, ca=ca, reason=reason)
@@ -380,15 +391,14 @@ def do_cert_revoke(ansible_module, serial_number, reason=None, ca=None):
 def do_cert_release(ansible_module, serial_number, ca=None):
     """Release hold on certificate."""
     _ign, cert = do_cert_retrieve(ansible_module, serial_number, ca)
-    revoked = cert.get('revoked', True)
-    reason = cert.get('revocation_reason', -1)
+    revoked = cert.get("revoked", True)
+    reason = cert.get("revocation_reason", -1)
     if cert and not revoked:
         return False, cert
 
     if revoked and reason != 6:  # can only release held certificates
         ansible_module.fail_json(
-            msg="Cannot release hold on certificate revoked with"
-                " reason: %d" % reason
+            msg=f"Cannot release hold on certificate revoked with reason: {reason}"
         )
     args = gen_args(ansible_module, ca=ca)
 
@@ -398,9 +408,7 @@ def do_cert_release(ansible_module, serial_number, ca=None):
     return changed, cert
 
 
-def do_cert_retrieve(
-    module, serial_number, ca=None, chain=None, outfile=None
-):
+def do_cert_retrieve(module, serial_number, ca=None, chain=None, outfile=None):
     """Retrieve a certificate with 'cert-show'."""
     args = gen_args(module, ca=ca, chain=chain, certificate_out=outfile)
     exit_args = {}
@@ -419,36 +427,34 @@ def do_cert_retrieve(
 
 def main():
     ansible_module = IPAAnsibleModule(
-        argument_spec=dict(
+        argument_spec={
             # requested
-            csr=dict(type="str"),
-            csr_file=dict(type="str"),
-            principal=dict(type="str"),
-            add_principal=dict(type="bool", required=False, aliases=["add"]),
-            profile_id=dict(type="str", aliases=["profile"], required=False),
+            "csr": {"type": "str"},
+            "csr_file": {"type": "str"},
+            "principal": {"type": "str"},
+            "add_principal": {"type": "bool", "required": False, "aliases": ["add"]},
+            "profile_id": {"type": "str", "aliases": ["profile"], "required": False},
             # revoked
-            revocation_reason=dict(type="raw", aliases=["reason"]),
+            "revocation_reason": {"type": "raw", "aliases": ["reason"]},
             # general
-            serial_number=dict(type="int"),
-            ca=dict(type="str"),
-            chain=dict(type="bool", required=False),
-            certificate_out=dict(type="str", required=False),
+            "serial_number": {"type": "int"},
+            "ca": {"type": "str"},
+            "chain": {"type": "bool", "required": False},
+            "certificate_out": {"type": "str", "required": False},
             # state
-            state=dict(
-                type="str",
-                required=True,
-                choices=[
-                    "requested", "held", "released", "revoked", "retrieved"
-                ]
-            ),
-        ),
+            "state": {
+                "type": "str",
+                "required": True,
+                "choices": ["requested", "held", "released", "revoked", "retrieved"],
+            },
+        },
         mutually_exclusive=[["csr", "csr_file"]],
         required_if=[
-            ('state', 'requested', ['principal']),
-            ('state', 'retrieved', ['serial_number']),
-            ('state', 'held', ['serial_number']),
-            ('state', 'released', ['serial_number']),
-            ('state', 'revoked', ['serial_number', 'revocation_reason']),
+            ("state", "requested", ["principal"]),
+            ("state", "retrieved", ["serial_number"]),
+            ("state", "held", ["serial_number"]),
+            ("state", "released", ["serial_number"]),
+            ("state", "revoked", ["serial_number", "revocation_reason"]),
         ],
         supports_check_mode=False,
     )
@@ -488,12 +494,10 @@ def main():
         invalid = ["serial_number", "revocation_reason"]
         if csr is None and csr_file is None:
             ansible_module.fail_json(
-                msg="Required 'csr' or 'csr_file' with 'state: requested'.")
+                msg="Required 'csr' or 'csr_file' with 'state: requested'."
+            )
     else:
-        invalid = [
-            "csr", "principal", "add_principal", "profile"
-            "certificate_out"
-        ]
+        invalid = ["csr", "principal", "add_principal", "profilecertificate_out"]
         if state in ["released", "held"]:
             invalid.extend(["revocation_reason", "certificate_out", "chain"])
         if state == "retrieved":
@@ -516,7 +520,6 @@ def main():
     # resulting in a 'permission denied' exception when attempting to connect
     # the CA service. Therefore 'client' context in forced for this module.
     with ansible_module.ipa_connect(context="client"):
-
         if state == "requested":
             if csr_file is not None:
                 with open(csr_file, "rt") as csr_in:
@@ -529,20 +532,21 @@ def main():
                 ca,
                 profile,
                 chain,
-                certificate_out
+                certificate_out,
             )
 
         elif state in ("held", "revoked"):
             changed, exit_args = do_cert_revoke(
-                ansible_module, serial_number, reason, ca)
+                ansible_module, serial_number, reason, ca
+            )
 
         elif state == "released":
-            changed, exit_args = do_cert_release(
-                ansible_module, serial_number, ca)
+            changed, exit_args = do_cert_release(ansible_module, serial_number, ca)
 
         elif state == "retrieved":
             changed, exit_args = do_cert_retrieve(
-                ansible_module, serial_number, ca, chain, certificate_out)
+                ansible_module, serial_number, ca, chain, certificate_out
+            )
 
     # Done
 

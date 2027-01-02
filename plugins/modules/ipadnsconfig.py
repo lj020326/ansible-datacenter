@@ -1,8 +1,5 @@
 ## source: https://github.com/freeipa/ansible-freeipa
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
     "metadata_version": "1.0",
@@ -98,8 +95,13 @@ EXAMPLES = """
 RETURN = """
 """
 
-from ansible.module_utils.ansible_freeipa_module import \
-    IPAAnsibleModule, compare_args_ipa, is_ipv4_addr, is_ipv6_addr
+from ansible.module_utils.ansible_freeipa_module import (
+    IPAAnsibleModule,
+    compare_args_ipa,
+    ipalib_errors,
+    is_ipv4_addr,
+    is_ipv6_addr,
+)
 
 
 def find_dnsconfig(module):
@@ -110,112 +112,128 @@ def find_dnsconfig(module):
     _result = module.ipa_command_no_name("dnsconfig_show", _args)
 
     if "result" in _result:
-        if _result["result"].get('idnsforwarders', None) is None:
-            _result["result"]['idnsforwarders'] = ['']
+        if _result["result"].get("idnsforwarders", None) is None:
+            _result["result"]["idnsforwarders"] = [""]
         return _result["result"]
 
     module.fail_json(msg="Could not retrieve current DNS configuration.")
     return None
 
 
-def gen_args(module, state, action, dnsconfig, forwarders, forward_policy,
-             allow_sync_ptr):
+def gen_args(
+    module, state, action, dnsconfig, forwarders, forward_policy, allow_sync_ptr
+):
     _args = {}
 
     if forwarders:
         _forwarders = []
         for forwarder in forwarders:
-            ip_address = forwarder.get('ip_address')
-            port = forwarder.get('port')
+            ip_address = forwarder.get("ip_address")
+            port = forwarder.get("port")
             if not (is_ipv4_addr(ip_address) or is_ipv6_addr(ip_address)):
-                module.fail_json(
-                    msg="Invalid IP for DNS forwarder: %s" % ip_address)
+                module.fail_json(msg=f"Invalid IP for DNS forwarder: {ip_address}")
             if port is None:
                 _forwarders.append(ip_address)
             else:
-                _forwarders.append('%s port %d' % (ip_address, port))
+                _forwarders.append(f"{ip_address} port {port}")
 
-        global_forwarders = dnsconfig.get('idnsforwarders', [])
-        if state == 'absent':
+        global_forwarders = dnsconfig.get("idnsforwarders", [])
+        if state == "absent":
             if action == "member":
-                _args['idnsforwarders'] = [
-                    fwd for fwd in global_forwarders if fwd not in _forwarders]
+                _args["idnsforwarders"] = [
+                    fwd for fwd in global_forwarders if fwd not in _forwarders
+                ]
                 # When all forwarders should be excluded,
                 # use an empty string ('').
-                if not _args['idnsforwarders']:
-                    _args['idnsforwarders'] = ['']
+                if not _args["idnsforwarders"]:
+                    _args["idnsforwarders"] = [""]
 
-        elif state == 'present':
+        elif state == "present":
             if action == "member":
-                _args['idnsforwarders'] = \
-                    list(set(list(_forwarders) + list(global_forwarders)))
+                _args["idnsforwarders"] = list(
+                    set(list(_forwarders) + list(global_forwarders))
+                )
             else:
-                _args['idnsforwarders'] = _forwarders
+                _args["idnsforwarders"] = _forwarders
             # If no forwarders should be added, remove argument.
-            if not _args['idnsforwarders']:
-                del _args['idnsforwarders']
+            if not _args["idnsforwarders"]:
+                del _args["idnsforwarders"]
 
         else:
             # shouldn't happen, but let's be paranoid.
-            module.fail_json(msg="Invalid state: %s" % state)
+            module.fail_json(msg=f"Invalid state: {state}")
 
     if forward_policy is not None:
-        _args['idnsforwardpolicy'] = forward_policy
+        _args["idnsforwardpolicy"] = forward_policy
 
     if allow_sync_ptr is not None:
         if module.ipa_check_version("<", "4.9.10"):
-            _args['idnsallowsyncptr'] = "TRUE" if allow_sync_ptr else "FALSE"
+            _args["idnsallowsyncptr"] = "TRUE" if allow_sync_ptr else "FALSE"
         else:
-            _args['idnsallowsyncptr'] = allow_sync_ptr
+            _args["idnsallowsyncptr"] = allow_sync_ptr
 
     return _args
 
 
 def main():
-    forwarder_spec = dict(
-        ip_address=dict(type="str", required=True),
-        port=dict(type="int", required=False, default=None)
-    )
+    forwarder_spec = {
+        "ip_address": {"type": "str", "required": True},
+        "port": {"type": "int", "required": False, "default": None},
+    }
 
     ansible_module = IPAAnsibleModule(
-        argument_spec=dict(
+        argument_spec={
             # dnsconfig
-            forwarders=dict(type='list', elements="dict", default=None,
-                            required=False,
-                            options=dict(**forwarder_spec)),
-            forward_policy=dict(type='str', required=False, default=None,
-                                choices=['only', 'first', 'none'],
-                                aliases=["forwardpolicy"]),
-            allow_sync_ptr=dict(type='bool', required=False, default=None),
-
+            "forwarders": {
+                "type": "list",
+                "elements": "dict",
+                "default": None,
+                "required": False,
+                "options": dict(**forwarder_spec),
+            },
+            "forward_policy": {
+                "type": "str",
+                "required": False,
+                "default": None,
+                "choices": ["only", "first", "none"],
+                "aliases": ["forwardpolicy"],
+            },
+            "allow_sync_ptr": {"type": "bool", "required": False, "default": None},
             # general
-            action=dict(type="str", default="dnsconfig",
-                        choices=["member", "dnsconfig"]),
-            state=dict(type="str", default="present",
-                       choices=["present", "absent"]),
-        ),
+            "action": {
+                "type": "str",
+                "default": "dnsconfig",
+                "choices": ["member", "dnsconfig"],
+            },
+            "state": {
+                "type": "str",
+                "default": "present",
+                "choices": ["present", "absent"],
+            },
+        },
         supports_check_mode=True,
     )
 
     ansible_module._ansible_debug = True
 
     # dnsconfig
-    forwarders = ansible_module.params_get('forwarders') or []
-    forward_policy = ansible_module.params_get('forward_policy')
-    allow_sync_ptr = ansible_module.params_get('allow_sync_ptr')
+    forwarders = ansible_module.params_get("forwarders") or []
+    forward_policy = ansible_module.params_get("forward_policy")
+    allow_sync_ptr = ansible_module.params_get("allow_sync_ptr")
 
-    action = ansible_module.params_get('action')
-    state = ansible_module.params_get('state')
+    action = ansible_module.params_get("action")
+    state = ansible_module.params_get("state")
 
     # Check parameters.
     invalid = []
     if state == "present" and action == "member":
-        invalid = ['forward_policy', 'allow_sync_ptr']
-    if state == 'absent':
+        invalid = ["forward_policy", "allow_sync_ptr"]
+    if state == "absent":
         if action != "member":
             ansible_module.fail_json(
-                msg="State 'absent' is only valid with action 'member'.")
-        invalid = ['forward_policy', 'allow_sync_ptr']
+                msg="State 'absent' is only valid with action 'member'."
+            )
+        invalid = ["forward_policy", "allow_sync_ptr"]
 
     ansible_module.params_fail_used_invalid(invalid, state)
 
@@ -225,22 +243,28 @@ def main():
 
     # Connect to IPA API
     with ansible_module.ipa_connect():
-
         res_find = find_dnsconfig(ansible_module)
-        args = gen_args(ansible_module, state, action, res_find, forwarders,
-                        forward_policy, allow_sync_ptr)
+        args = gen_args(
+            ansible_module,
+            state,
+            action,
+            res_find,
+            forwarders,
+            forward_policy,
+            allow_sync_ptr,
+        )
 
         # Execute command only if configuration changes.
         if not compare_args_ipa(ansible_module, args, res_find):
             try:
                 if not ansible_module.check_mode:
-                    ansible_module.ipa_command_no_name('dnsconfig_mod', args)
+                    ansible_module.ipa_command_no_name("dnsconfig_mod", args)
                 # If command did not fail, something changed.
                 changed = True
 
-            except Exception as e:
+            except ipalib_errors.PublicError as e:
                 msg = str(e)
-                ansible_module.fail_json(msg="dnsconfig_mod: %s" % msg)
+                ansible_module.fail_json(msg=f"dnsconfig_mod: {msg}")
 
     # Done
 

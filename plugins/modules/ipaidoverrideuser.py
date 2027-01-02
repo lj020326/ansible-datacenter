@@ -1,8 +1,5 @@
 ## source: https://github.com/freeipa/ansible-freeipa
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
     "metadata_version": "1.0",
@@ -294,22 +291,25 @@ RETURN = """
 """
 
 
-from ansible.module_utils.ansible_freeipa_module import \
-    IPAAnsibleModule, compare_args_ipa, gen_add_del_lists, gen_add_list, \
-    gen_intersection_list, encode_certificate, convert_input_certificates
-from ansible.module_utils import six
-
-if six.PY3:
-    unicode = str
+from ansible.module_utils.ansible_freeipa_module import (
+    IPAAnsibleModule,
+    compare_args_ipa,
+    convert_input_certificates,
+    encode_certificate,
+    gen_add_del_lists,
+    gen_add_list,
+    gen_intersection_list,
+    ipalib_errors,
+)
 
 
 def find_idoverrideuser(module, idview, anchor):
     """Find if a idoverrideuser with the given name already exist."""
     try:
-        _result = module.ipa_command("idoverrideuser_show", idview,
-                                     {"ipaanchoruuid": anchor,
-                                      "all": True})
-    except Exception:  # pylint: disable=broad-except
+        _result = module.ipa_command(
+            "idoverrideuser_show", idview, {"ipaanchoruuid": anchor, "all": True}
+        )
+    except ipalib_errors.NotFound:
         # An exception is raised if idoverrideuser anchor is not found.
         return None
 
@@ -320,8 +320,9 @@ def find_idoverrideuser(module, idview, anchor):
     return _res
 
 
-def gen_args(anchor, description, name, uid, gecos, gidnumber, homedir, shell,
-             sshpubkey):
+def gen_args(
+    anchor, description, name, uid, gecos, gidnumber, homedir, shell, sshpubkey
+):
     # fallback_to_ldap and nomembers are only runtime tuning parameters
     _args = {}
     if anchor is not None:
@@ -369,43 +370,59 @@ def merge_dicts(dict1, dict2):
 
 def main():
     ansible_module = IPAAnsibleModule(
-        argument_spec=dict(
+        argument_spec={
             # general
-            idview=dict(type="str", required=True, aliases=["idviewcn"]),
-            anchor=dict(type="list", elements="str", required=True,
-                        aliases=["ipaanchoruuid"]),
-
+            "idview": {"type": "str", "required": True, "aliases": ["idviewcn"]},
+            "anchor": {
+                "type": "list",
+                "elements": "str",
+                "required": True,
+                "aliases": ["ipaanchoruuid"],
+            },
             # present
-            description=dict(type="str", required=False, aliases=["desc"]),
-            name=dict(type="str", required=False, aliases=["login"]),
-            uid=dict(type="str", required=False, aliases=["uidnumber"]),
-            gecos=dict(type="str", required=False),
-            gidnumber=dict(type="str", required=False),
-            homedir=dict(type="str", required=False,
-                         aliases=["homedirectory"]),
-            shell=dict(type="str", required=False, aliases=["loginshell"]),
-            sshpubkey=dict(type="list", elements="str", required=False,
-                           aliases=["ipasshpubkey"]),
-            certificate=dict(type="list", elements="str", required=False,
-                             aliases=["usercertificate"]),
-            fallback_to_ldap=dict(type="bool", required=False),
-            nomembers=dict(type="bool", required=False,
-                           aliases=["no_members"]),
-
+            "description": {"type": "str", "required": False, "aliases": ["desc"]},
+            "name": {"type": "str", "required": False, "aliases": ["login"]},
+            "uid": {"type": "str", "required": False, "aliases": ["uidnumber"]},
+            "gecos": {"type": "str", "required": False},
+            "gidnumber": {"type": "str", "required": False},
+            "homedir": {"type": "str", "required": False, "aliases": ["homedirectory"]},
+            "shell": {"type": "str", "required": False, "aliases": ["loginshell"]},
+            "sshpubkey": {
+                "type": "list",
+                "elements": "str",
+                "required": False,
+                "aliases": ["ipasshpubkey"],
+            },
+            "certificate": {
+                "type": "list",
+                "elements": "str",
+                "required": False,
+                "aliases": ["usercertificate"],
+            },
+            "fallback_to_ldap": {"type": "bool", "required": False},
+            "nomembers": {"type": "bool", "required": False, "aliases": ["no_members"]},
             # absent
-            delete_continue=dict(type="bool", required=False,
-                                 aliases=['continue'], default=None),
-
+            "delete_continue": {
+                "type": "bool",
+                "required": False,
+                "aliases": ["continue"],
+                "default": None,
+            },
             # No rename support: 'ID overrides cannot be renamed'
             # ipaserver/plugins/idviews.py:baseidoverride_mod:pre_callback
-
             # action
-            action=dict(type="str", default="idoverrideuser",
-                        choices=["member", "idoverrideuser"]),
+            "action": {
+                "type": "str",
+                "default": "idoverrideuser",
+                "choices": ["member", "idoverrideuser"],
+            },
             # state
-            state=dict(type="str", default="present",
-                       choices=["present", "absent"]),
-        ),
+            "state": {
+                "type": "str",
+                "default": "present",
+                "choices": ["present", "absent"],
+            },
+        },
         supports_check_mode=True,
     )
 
@@ -444,24 +461,41 @@ def main():
     if state == "present":
         if len(anchors) != 1:
             ansible_module.fail_json(
-                msg="Only one idoverrideuser can be added at a time.")
+                msg="Only one idoverrideuser can be added at a time."
+            )
         invalid = ["delete_continue"]
         if action == "member":
-            invalid += ["description", "name", "uid", "gecos", "gidnumber",
-                        "homedir", "shell", "sshpubkey"]
+            invalid += [
+                "description",
+                "name",
+                "uid",
+                "gecos",
+                "gidnumber",
+                "homedir",
+                "shell",
+                "sshpubkey",
+            ]
 
     if state == "absent":
         if len(anchors) < 1:
             ansible_module.fail_json(msg="No name given.")
-        invalid = ["description", "name", "uid", "gecos", "gidnumber",
-                   "homedir", "shell", "sshpubkey", "nomembers"]
+        invalid = [
+            "description",
+            "name",
+            "uid",
+            "gecos",
+            "gidnumber",
+            "homedir",
+            "shell",
+            "sshpubkey",
+            "nomembers",
+        ]
         if action == "idoverrideuser":
             invalid += ["certificate"]
 
     ansible_module.params_fail_used_invalid(invalid, state, action)
 
-    certificate = convert_input_certificates(ansible_module, certificate,
-                                             state)
+    certificate = convert_input_certificates(ansible_module, certificate, state)
 
     # Init
 
@@ -470,7 +504,6 @@ def main():
 
     # Connect to IPA API
     with ansible_module.ipa_connect():
-
         runtime_args = gen_args_runtime(fallback_to_ldap, nomembers)
         commands = []
         for anchor in anchors:
@@ -482,10 +515,18 @@ def main():
 
             # Create command
             if state == "present":
-
                 # Generate args
-                args = gen_args(anchor, description, name, uid, gecos,
-                                gidnumber, homedir, shell, sshpubkey)
+                args = gen_args(
+                    anchor,
+                    description,
+                    name,
+                    uid,
+                    gecos,
+                    gidnumber,
+                    homedir,
+                    shell,
+                    sshpubkey,
+                )
                 # fallback_to_ldap and nomembers are only runtime tuning
                 # parameters
                 all_args = merge_dicts(args, runtime_args)
@@ -495,95 +536,108 @@ def main():
                     if res_find is not None:
                         # For idempotency: Remove empty sshpubkey list if
                         # there are no sshpubkey in the found entry.
-                        if "ipasshpubkey" in args and \
-                           len(args["ipasshpubkey"]) < 1 and \
-                           "ipasshpubkey" not in res_find:
+                        if (
+                            "ipasshpubkey" in args
+                            and len(args["ipasshpubkey"]) < 1
+                            and "ipasshpubkey" not in res_find
+                        ):
                             del args["ipasshpubkey"]
                         # For all settings is args, check if there are
                         # different settings in the find result.
                         # If yes: modify
-                        if not compare_args_ipa(ansible_module, args,
-                                                res_find):
-                            commands.append([idview, "idoverrideuser_mod",
-                                             all_args])
+                        if not compare_args_ipa(ansible_module, args, res_find):
+                            commands.append([idview, "idoverrideuser_mod", all_args])
                     else:
-                        commands.append([idview, "idoverrideuser_add",
-                                         all_args])
+                        commands.append([idview, "idoverrideuser_add", all_args])
                         res_find = {}
 
                     member_args = gen_member_args(certificate)
-                    if not compare_args_ipa(ansible_module, member_args,
-                                            res_find):
-
+                    if not compare_args_ipa(ansible_module, member_args, res_find):
                         # Generate addition and removal lists
                         certificate_add, certificate_del = gen_add_del_lists(
-                            certificate, res_find.get("usercertificate"))
-
-                elif action == "member":
-                    if res_find is None:
-                        ansible_module.fail_json(
-                            msg="No idoverrideuser '%s' in idview '%s'" %
-                            (anchor, idview))
-
-                    # Reduce add lists for certificate
-                    # to new entries only that are not in res_find.
-                    if certificate is not None:
-                        certificate_add = gen_add_list(
-                            certificate, res_find.get("usercertificate"))
-
-            elif state == "absent":
-                if action == "idoverrideuser":
-                    if res_find is not None:
-                        commands.append(
-                            [idview, "idoverrideuser_del",
-                             merge_dicts(
-                                 {
-                                     "ipaanchoruuid": anchor,
-                                     "continue": delete_continue or False
-                                 },
-                                 runtime_args
-                             )]
+                            certificate, res_find.get("usercertificate")
                         )
 
                 elif action == "member":
                     if res_find is None:
                         ansible_module.fail_json(
-                            msg="No idoverrideuser '%s' in idview '%s'" %
-                            (anchor, idview))
+                            msg=f"No idoverrideuser '{anchor}' in idview '{idview}'"
+                        )
+
+                    # Reduce add lists for certificate
+                    # to new entries only that are not in res_find.
+                    if certificate is not None:
+                        certificate_add = gen_add_list(
+                            certificate, res_find.get("usercertificate")
+                        )
+
+            elif state == "absent":
+                if action == "idoverrideuser":
+                    if res_find is not None:
+                        commands.append(
+                            [
+                                idview,
+                                "idoverrideuser_del",
+                                merge_dicts(
+                                    {
+                                        "ipaanchoruuid": anchor,
+                                        "continue": delete_continue or False,
+                                    },
+                                    runtime_args,
+                                ),
+                            ]
+                        )
+
+                elif action == "member":
+                    if res_find is None:
+                        ansible_module.fail_json(
+                            msg=f"No idoverrideuser '{anchor}' in idview '{idview}'"
+                        )
 
                     # Reduce del lists of member_host and member_hostgroup,
                     # to the entries only that are in res_find.
                     if certificate is not None:
                         certificate_del = gen_intersection_list(
-                            certificate, res_find.get("usercertificate"))
+                            certificate, res_find.get("usercertificate")
+                        )
 
             else:
-                ansible_module.fail_json(msg="Unkown state '%s'" % state)
+                ansible_module.fail_json(msg=f"Unkown state '{state}'")
 
             # Member management
 
             # Add members
             if certificate_add:
-                commands.append([idview, "idoverrideuser_add_cert",
-                                 merge_dicts(
-                                     {
-                                         "ipaanchoruuid": anchor,
-                                         "usercertificate": certificate_add
-                                     },
-                                     runtime_args
-                                 )])
+                commands.append(
+                    [
+                        idview,
+                        "idoverrideuser_add_cert",
+                        merge_dicts(
+                            {
+                                "ipaanchoruuid": anchor,
+                                "usercertificate": certificate_add,
+                            },
+                            runtime_args,
+                        ),
+                    ]
+                )
 
             # Remove members
 
             if certificate_del:
-                commands.append([idview, "idoverrideuser_remove_cert",
-                                 merge_dicts(
-                                     {
-                                         "ipaanchoruuid": anchor,
-                                         "usercertificate": certificate_del
-                                     },
-                                     runtime_args
-                                 )])
+                commands.append(
+                    [
+                        idview,
+                        "idoverrideuser_remove_cert",
+                        merge_dicts(
+                            {
+                                "ipaanchoruuid": anchor,
+                                "usercertificate": certificate_del,
+                            },
+                            runtime_args,
+                        ),
+                    ]
+                )
 
         # Execute commands
 

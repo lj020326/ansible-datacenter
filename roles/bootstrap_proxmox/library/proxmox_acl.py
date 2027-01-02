@@ -1,13 +1,12 @@
 #!/usr/bin/python
-# -*- coding: utf-8 -*-
 
 ANSIBLE_METADATA = {
-    'metadata_version': '0.1',
-    'status': ['preview'],
-    'supported_by': 'lae'
+    "metadata_version": "0.1",
+    "status": ["preview"],
+    "supported_by": "lae",
 }
 
-DOCUMENTATION = '''
+DOCUMENTATION = """
 ---
 module: proxmox_acl
 
@@ -44,9 +43,9 @@ options:
 
 author:
     - Musee Ullah (@lae)
-'''
+"""
 
-EXAMPLES = '''
+EXAMPLES = """
 - name: Allow Admins group Administrator access to /
   proxmox_acl:
     path: /
@@ -60,23 +59,24 @@ EXAMPLES = '''
       - pveapi@pve
     groups:
       - test_users
-'''
+"""
 
-RETURN = '''
-'''
+RETURN = """
+"""
 
+from ansible.module_utils import pvesh
 from ansible.module_utils.basic import AnsibleModule
 from ansible.module_utils.pvesh import ProxmoxShellError
-import ansible.module_utils.pvesh as pvesh
 
-class ProxmoxACL(object):
+
+class ProxmoxACL:
     def __init__(self, module):
         self.module = module
-        self.path = module.params['path']
-        self.state = module.params['state']
-        self.roles = module.params['roles']
-        self.groups = module.params['groups']
-        self.users = module.params['users']
+        self.path = module.params["path"]
+        self.state = module.params["state"]
+        self.roles = module.params["roles"]
+        self.groups = module.params["groups"]
+        self.users = module.params["users"]
 
         try:
             self.existing_acl = pvesh.get("access/acl")
@@ -86,7 +86,7 @@ class ProxmoxACL(object):
         # PVE 5.x (unnecessarily) uses a string for this value. This ensures
         # that it's an integer for when we compare values later.
         for acl in self.existing_acl:
-            acl['propagate'] = int(acl['propagate'])
+            acl["propagate"] = int(acl["propagate"])
 
         self.parse_acls()
 
@@ -102,13 +102,15 @@ class ProxmoxACL(object):
         self.acls = []
         for role in self.roles:
             for constituent in constituents:
-                self.acls.append({
-                    "path": self.path,
-                    "propagate": 1, # possibly make this configurable in the module later
-                    "roleid": role,
-                    "type": constituent[0],
-                    "ugid": constituent[1]
-                })
+                self.acls.append(
+                    {
+                        "path": self.path,
+                        "propagate": 1,  # possibly make this configurable in the module later
+                        "roleid": role,
+                        "type": constituent[0],
+                        "ugid": constituent[1],
+                    }
+                )
 
     def exists(self):
         for acl in self.acls:
@@ -119,14 +121,14 @@ class ProxmoxACL(object):
 
     def prepare_acl_args(self):
         args = {}
-        args['path'] = self.path
-        args['roles'] = ','.join(self.roles)
+        args["path"] = self.path
+        args["roles"] = ",".join(self.roles)
 
         if self.groups is not None:
-            args['groups'] = ','.join(self.groups)
+            args["groups"] = ",".join(self.groups)
 
         if self.users is not None:
-            args['users'] = ','.join(self.users)
+            args["users"] = ",".join(self.users)
 
         return args
 
@@ -139,46 +141,51 @@ class ProxmoxACL(object):
         except ProxmoxShellError as e:
             return e.message
 
+
 def main():
     # Refer to https://pve.proxmox.com/pve-docs/api-viewer/index.html
     module = AnsibleModule(
-        argument_spec = dict(
-            path=dict(type='str', required=True, aliases=['resource']),
-            roles=dict(type='list', required=True),
-            state=dict(default='present', choices=['present', 'absent'], type='str'),
-            groups=dict(default=None, type='list'),
-            users=dict(default=None, type='list'),
-        ),
+        argument_spec={
+            "path": {"type": "str", "required": True, "aliases": ["resource"]},
+            "roles": {"type": "list", "required": True},
+            "state": {
+                "default": "present",
+                "choices": ["present", "absent"],
+                "type": "str",
+            },
+            "groups": {"default": None, "type": "list"},
+            "users": {"default": None, "type": "list"},
+        },
         required_one_of=[["groups", "users"]],
-        supports_check_mode=True
+        supports_check_mode=True,
     )
 
     acl = ProxmoxACL(module)
 
     error = None
     result = {}
-    result['state'] = acl.state
-    result['changed'] = False
+    result["state"] = acl.state
+    result["changed"] = False
 
-    if acl.state == 'absent':
+    if acl.state == "absent":
         if acl.exists():
-            result['changed'] = True
+            result["changed"] = True
             if module.check_mode:
                 module.exit_json(**result)
 
             error = acl.set_acl(delete=1)
-    elif acl.state == 'present':
-        if not acl.exists():
-            result['changed'] = True
-            if module.check_mode:
-                module.exit_json(**result)
+    elif acl.state == "present" and not acl.exists():
+        result["changed"] = True
+        if module.check_mode:
+            module.exit_json(**result)
 
-            error = acl.set_acl()
+        error = acl.set_acl()
 
     if error is not None:
         module.fail_json(path=acl.path, msg=error)
 
     module.exit_json(**result)
 
-if __name__ == '__main__':
+
+if __name__ == "__main__":
     main()

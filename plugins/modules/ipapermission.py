@@ -1,8 +1,5 @@
 ## source: https://github.com/freeipa/ansible-freeipa
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
     "metadata_version": "1.0",
@@ -133,29 +130,49 @@ RETURN = """
 """
 
 
-from ansible.module_utils.ansible_freeipa_module import \
-    IPAAnsibleModule, compare_args_ipa, to_text
+from ansible.module_utils.ansible_freeipa_module import (
+    IPAAnsibleModule,
+    compare_args_ipa,
+    ipalib_errors,
+    to_text,
+)
 
 
 def find_permission(module, name):
     """Find if a permission with the given name already exist."""
     try:
         _result = module.ipa_command("permission_show", name, {"all": True})
-    except Exception:  # pylint: disable=broad-except
+    except ipalib_errors.NotFound:
         # An exception is raised if permission name is not found.
         return None
     _res = _result["result"]
-    for param in ["ipapermlocation", "ipapermtarget", "ipapermtargetto",
-                  "ipapermtargetfrom"]:
+    for param in [
+        "ipapermlocation",
+        "ipapermtarget",
+        "ipapermtargetto",
+        "ipapermtargetfrom",
+    ]:
         if param in _res:
             _res[param] = [to_text(elem) for elem in _res[param]]
     return _res
 
 
-def gen_args(right, attrs, bindtype, subtree,
-             extra_target_filter, rawfilter, target,
-             targetto, targetfrom, memberof, targetgroup,
-             object_type, no_members, rename):
+def gen_args(
+    right,
+    attrs,
+    bindtype,
+    subtree,
+    extra_target_filter,
+    rawfilter,
+    target,
+    targetto,
+    targetfrom,
+    memberof,
+    targetgroup,
+    object_type,
+    no_members,
+    rename,
+):
     _args = {}
     if right is not None:
         _args["ipapermright"] = right
@@ -197,58 +214,122 @@ def result_handler(module, result, command, name, args, errors):
         failed = result["failed"][failed_item]
         for member_type in failed:
             for member, failure in failed[member_type]:
-                if "already a member" in failure \
-                   or "not a member" in failure:
+                if "already a member" in failure or "not a member" in failure:
                     continue
-                errors.append("%s: %s %s: %s" % (
-                    command, member_type, member, failure))
+                errors.append(f"{command}: {member_type} {member}: {failure}")
 
 
 def main():
     ansible_module = IPAAnsibleModule(
-        argument_spec=dict(
+        argument_spec={
             # general
-            name=dict(type="list", elements="str", aliases=["cn"],
-                      required=True),
+            "name": {
+                "type": "list",
+                "elements": "str",
+                "aliases": ["cn"],
+                "required": True,
+            },
             # present
-            right=dict(type="list", elements="str", aliases=["ipapermright"],
-                       default=None, required=False,
-                       choices=["read", "search", "compare", "write", "add",
-                                "delete", "all"]),
-            attrs=dict(type="list", elements="str", default=None,
-                       required=False),
+            "right": {
+                "type": "list",
+                "elements": "str",
+                "aliases": ["ipapermright"],
+                "default": None,
+                "required": False,
+                "choices": [
+                    "read",
+                    "search",
+                    "compare",
+                    "write",
+                    "add",
+                    "delete",
+                    "all",
+                ],
+            },
+            "attrs": {
+                "type": "list",
+                "elements": "str",
+                "default": None,
+                "required": False,
+            },
             # Note: bindtype has a default of permission for Adds.
-            bindtype=dict(type="str", aliases=["ipapermbindruletype"],
-                          default=None, required=False, choices=["permission",
-                          "all", "anonymous", "self"]),
-            subtree=dict(type="str", aliases=["ipapermlocation"], default=None,
-                         required=False),
-            extra_target_filter=dict(type="list", elements="str",
-                                     aliases=["filter", "extratargetfilter"],
-                                     default=None, required=False),
-            rawfilter=dict(type="list", elements="str",
-                           aliases=["ipapermtargetfilter"],
-                           default=None, required=False),
-            target=dict(type="str", aliases=["ipapermtarget"], default=None,
-                        required=False),
-            targetto=dict(type="str", aliases=["ipapermtargetto"],
-                          default=None, required=False),
-            targetfrom=dict(type="str", aliases=["ipapermtargetfrom"],
-                            default=None, required=False),
-            memberof=dict(type="list", elements="str", default=None,
-                          required=False),
-            targetgroup=dict(type="str", default=None, required=False),
-            object_type=dict(type="str", aliases=["type"], default=None,
-                             required=False),
-            no_members=dict(type="bool", default=None, required=False),
-            rename=dict(type="str", default=None, required=False,
-                        aliases=["new_name"]),
-            action=dict(type="str", default="permission",
-                        choices=["member", "permission"]),
+            "bindtype": {
+                "type": "str",
+                "aliases": ["ipapermbindruletype"],
+                "default": None,
+                "required": False,
+                "choices": ["permission", "all", "anonymous", "self"],
+            },
+            "subtree": {
+                "type": "str",
+                "aliases": ["ipapermlocation"],
+                "default": None,
+                "required": False,
+            },
+            "extra_target_filter": {
+                "type": "list",
+                "elements": "str",
+                "aliases": ["filter", "extratargetfilter"],
+                "default": None,
+                "required": False,
+            },
+            "rawfilter": {
+                "type": "list",
+                "elements": "str",
+                "aliases": ["ipapermtargetfilter"],
+                "default": None,
+                "required": False,
+            },
+            "target": {
+                "type": "str",
+                "aliases": ["ipapermtarget"],
+                "default": None,
+                "required": False,
+            },
+            "targetto": {
+                "type": "str",
+                "aliases": ["ipapermtargetto"],
+                "default": None,
+                "required": False,
+            },
+            "targetfrom": {
+                "type": "str",
+                "aliases": ["ipapermtargetfrom"],
+                "default": None,
+                "required": False,
+            },
+            "memberof": {
+                "type": "list",
+                "elements": "str",
+                "default": None,
+                "required": False,
+            },
+            "targetgroup": {"type": "str", "default": None, "required": False},
+            "object_type": {
+                "type": "str",
+                "aliases": ["type"],
+                "default": None,
+                "required": False,
+            },
+            "no_members": {"type": "bool", "default": None, "required": False},
+            "rename": {
+                "type": "str",
+                "default": None,
+                "required": False,
+                "aliases": ["new_name"],
+            },
+            "action": {
+                "type": "str",
+                "default": "permission",
+                "choices": ["member", "permission"],
+            },
             # state
-            state=dict(type="str", default="present",
-                       choices=["present", "absent", "renamed"]),
-        ),
+            "state": {
+                "type": "str",
+                "default": "present",
+                "choices": ["present", "absent", "renamed"],
+            },
+        },
         supports_check_mode=True,
     )
 
@@ -285,46 +366,80 @@ def main():
 
     if state == "present":
         if len(names) != 1:
-            ansible_module.fail_json(
-                msg="Only one permission can be added at a time.")
+            ansible_module.fail_json(msg="Only one permission can be added at a time.")
         if action == "member":
-            invalid = ["bindtype", "target", "targetto", "targetfrom",
-                       "subtree", "targetgroup", "object_type", "rename"]
+            invalid = [
+                "bindtype",
+                "target",
+                "targetto",
+                "targetfrom",
+                "subtree",
+                "targetgroup",
+                "object_type",
+                "rename",
+            ]
         else:
             invalid = ["rename"]
 
     if state == "renamed":
         if len(names) != 1:
             ansible_module.fail_json(
-                msg="Only one permission can be renamed at a time.")
+                msg="Only one permission can be renamed at a time."
+            )
         if action == "member":
             ansible_module.fail_json(
-                msg="Member action can not be used with state 'renamed'")
-        invalid = ["right", "attrs", "bindtype", "subtree",
-                   "extra_target_filter", "rawfilter", "target", "targetto",
-                   "targetfrom", "memberof", "targetgroup", "object_type",
-                   "no_members"]
+                msg="Member action can not be used with state 'renamed'"
+            )
+        invalid = [
+            "right",
+            "attrs",
+            "bindtype",
+            "subtree",
+            "extra_target_filter",
+            "rawfilter",
+            "target",
+            "targetto",
+            "targetfrom",
+            "memberof",
+            "targetgroup",
+            "object_type",
+            "no_members",
+        ]
 
     if state == "absent":
         if len(names) < 1:
             ansible_module.fail_json(msg="No name given.")
-        invalid = ["bindtype", "subtree", "target", "targetto",
-                   "targetfrom", "targetgroup", "object_type",
-                   "no_members", "rename"]
+        invalid = [
+            "bindtype",
+            "subtree",
+            "target",
+            "targetto",
+            "targetfrom",
+            "targetgroup",
+            "object_type",
+            "no_members",
+            "rename",
+        ]
         if action != "member":
-            invalid += ["right", "attrs", "memberof",
-                        "extra_target_filter", "rawfilter"]
+            invalid += [
+                "right",
+                "attrs",
+                "memberof",
+                "extra_target_filter",
+                "rawfilter",
+            ]
 
     ansible_module.params_fail_used_invalid(invalid, state, action)
 
     if bindtype == "self" and ansible_module.ipa_check_version("<", "4.8.7"):
         ansible_module.fail_json(
-            msg="Bindtype 'self' is not supported by your IPA version.")
+            msg="Bindtype 'self' is not supported by your IPA version."
+        )
 
     if all([extra_target_filter, rawfilter]):
         ansible_module.fail_json(
-            msg="Cannot specify target filter and extra target filter "
-                "simultaneously.")
+            msg="Cannot specify target filter and extra target filter simultaneously."
+        )
 
     # Init
 
@@ -333,7 +448,6 @@ def main():
 
     # Connect to IPA API
     with ansible_module.ipa_connect():
-
         commands = []
         for name in names:
             # Make sure permission exists
@@ -342,10 +456,22 @@ def main():
             # Create command
             if state == "present":
                 # Generate args
-                args = gen_args(right, attrs, bindtype, subtree,
-                                extra_target_filter, rawfilter, target,
-                                targetto, targetfrom, memberof, targetgroup,
-                                object_type, no_members, rename)
+                args = gen_args(
+                    right,
+                    attrs,
+                    bindtype,
+                    subtree,
+                    extra_target_filter,
+                    rawfilter,
+                    target,
+                    targetto,
+                    targetfrom,
+                    memberof,
+                    targetgroup,
+                    object_type,
+                    no_members,
+                    rename,
+                )
 
                 if action == "permission":
                     # Found the permission
@@ -353,16 +479,14 @@ def main():
                         # For all settings is args, check if there are
                         # different settings in the find result.
                         # If yes: modify
-                        if not compare_args_ipa(ansible_module, args,
-                                                res_find):
+                        if not compare_args_ipa(ansible_module, args, res_find):
                             commands.append([name, "permission_mod", args])
                     else:
                         commands.append([name, "permission_add", args])
 
                 elif action == "member":
                     if res_find is None:
-                        ansible_module.fail_json(
-                            msg="No permission '%s'" % name)
+                        ansible_module.fail_json(msg=f"No permission '{name}'")
 
                     member_attrs = {}
                     check_members = {
@@ -390,33 +514,42 @@ def main():
                         commands.append([name, "permission_mod", member_attrs])
 
                 else:
-                    ansible_module.fail_json(
-                        msg="Unknown action '%s'" % action)
+                    ansible_module.fail_json(msg=f"Unknown action '{action}'")
 
             elif state == "renamed":
                 if action == "permission":
                     # Generate args
                     # Note: Only valid arg for rename is rename.
-                    args = gen_args(right, attrs, bindtype, subtree,
-                                    extra_target_filter, rawfilter, target,
-                                    targetto, targetfrom, memberof,
-                                    targetgroup, object_type, no_members,
-                                    rename)
+                    args = gen_args(
+                        right,
+                        attrs,
+                        bindtype,
+                        subtree,
+                        extra_target_filter,
+                        rawfilter,
+                        target,
+                        targetto,
+                        targetfrom,
+                        memberof,
+                        targetgroup,
+                        object_type,
+                        no_members,
+                        rename,
+                    )
 
                     # Found the permission
                     if res_find is not None:
                         # For all settings is args, check if there are
                         # different settings in the find result.
                         # If yes: modify
-                        if not compare_args_ipa(ansible_module, args,
-                                                res_find):
+                        if not compare_args_ipa(ansible_module, args, res_find):
                             commands.append([name, "permission_mod", args])
                     else:
                         ansible_module.fail_json(
-                            msg="Permission not found, cannot rename")
+                            msg="Permission not found, cannot rename"
+                        )
                 else:
-                    ansible_module.fail_json(
-                        msg="Unknown action '%s'" % action)
+                    ansible_module.fail_json(msg=f"Unknown action '{action}'")
 
             elif state == "absent":
                 if action == "permission":
@@ -425,8 +558,7 @@ def main():
 
                 elif action == "member":
                     if res_find is None:
-                        ansible_module.fail_json(
-                            msg="No permission '%s'" % name)
+                        ansible_module.fail_json(msg=f"No permission '{name}'")
 
                     member_attrs = {}
                     check_members = {
@@ -450,7 +582,7 @@ def main():
                         commands.append([name, "permission_mod", member_attrs])
 
             else:
-                ansible_module.fail_json(msg="Unknown state '%s'" % state)
+                ansible_module.fail_json(msg=f"Unknown state '{state}'")
 
         # Execute commands
 

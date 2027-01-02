@@ -1,21 +1,19 @@
 #!/usr/bin/python
-# -*- coding: utf-8 -*-
 
 # This is a windows documentation stub.  Actual code lives in the .ps1
 # file of the same name.
 
 # GNU General Public License v3.0+ (see LICENSE or https://www.gnu.org/licenses/gpl-3.0.txt)
 
-from __future__ import absolute_import, division, print_function
-__metaclass__ = type
+
+ANSIBLE_METADATA = {
+    "metadata_version": "1.0",
+    "status": ["preview"],
+    "supported_by": "community",
+}
 
 
-ANSIBLE_METADATA = {'metadata_version': '1.0',
-                    'status': ['preview'],
-                    'supported_by': 'community'}
-
-
-DOCUMENTATION = r'''
+DOCUMENTATION = r"""
 ---
 module: win_authorized_key
 short_description: Adds or removes an SSH authorized key
@@ -88,9 +86,9 @@ options:
 author:
   - Stéphane Bilqué (@sbilque) - Translation in PowerShell
   - Brad Olson (brado@movedbylight.com) - Initial work in Python
-'''
+"""
 
-EXAMPLES = r'''
+EXAMPLES = r"""
 ---
 roles:
   - win_authorized_key
@@ -148,9 +146,9 @@ tasks:
       exclusive: True
     with_file:
       - public_keys/doe-jane
-'''
+"""
 
-RETURN = r'''
+RETURN = r"""
 exclusive:
     description: If the key has been forced to be exclusive or not.
     returned: success
@@ -201,4 +199,4 @@ validate_certs:
     returned: success
     type: bool
     sample: true
-'''
+"""

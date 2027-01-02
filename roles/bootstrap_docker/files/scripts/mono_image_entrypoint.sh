@@ -1,6 +1,6 @@
 #!/bin/bash
 
-export CACERTS_FILE=${CACERTS_FILE-"/config/certs/ca-certificates.crt"}
+export CACERTS_FILE="${CACERTS_FILE:-/config/certs/ca-certificates.crt}"
 
 if [ ! -f "${CACERTS_FILE}" ]; then
   echo "Using image ca-certificates..."

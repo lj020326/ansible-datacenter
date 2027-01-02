@@ -1,7 +1,7 @@
 #!/bin/bash
 
-#export CACERTS_FILE=${CACERTS_FILE-"/config/certs/ca-certificates.crt"}
-export CACERTS_FILE=${CACERTS_FILE-"/etc/ssl/certs/ca-certificates.crt"}
+#export CACERTS_FILE="${CACERTS_FILE:-/config/certs/ca-certificates.crt}"
+export CACERTS_FILE="${CACERTS_FILE:-/etc/ssl/certs/ca-certificates.crt}"
 
 PATH=$PATH:/shared/bin
 

@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-
 # Authors:
 #   Thomas Woerner <twoerner@redhat.com>
 #
@@ -21,14 +19,11 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
-    'metadata_version': '1.0',
-    'supported_by': 'community',
-    'status': ['preview'],
+    "metadata_version": "1.0",
+    "supported_by": "community",
+    "status": ["preview"],
 }
 
 DOCUMENTATION = """
@@ -74,13 +69,20 @@ RETURN = """
 import os
 import os.path
 
-from ansible.module_utils.basic import AnsibleModule
 from ansible.module_utils.ansible_ipa_client import (
-    check_imports, services, tasks, paths, sysrestore, CheckedIPAddress
+    CheckedIPAddress,
+    check_imports,
+    paths,
+    services,
+    sysrestore,
+    tasks,
 )
+from ansible.module_utils.basic import AnsibleModule
+
 try:
     from ipalib.installdnsforwarders import detect_resolve1_resolv_conf
 except ImportError:
+
     def detect_resolve1_resolv_conf():
         """
         Detect if /etc/resolv.conf is managed by systemd-resolved.
@@ -100,9 +102,7 @@ except ImportError:
             # not a link
             return False
         # convert path relative to /etc/resolv.conf to abs path
-        dest = os.path.normpath(
-            os.path.join(os.path.dirname(paths.RESOLV_CONF), dest)
-        )
+        dest = os.path.normpath(os.path.join(os.path.dirname(paths.RESOLV_CONF), dest))
         return dest in systemd_resolv_conf_files
 
 
@@ -163,38 +163,34 @@ def configure_dns_resolver(nameservers, searchdomains, fstore=None):
         # Therefore create own service for it.
         nm_service = services.service("NetworkManager.service")
     else:
-        nm_service = services.knownservices['NetworkManager']
+        nm_service = services.knownservices["NetworkManager"]
 
     # At first configure systemd-resolved
-    if resolve1_enabled:
-        if not os.path.exists(SYSTEMD_RESOLVED_IPA_CONF):
-            confd = os.path.dirname(SYSTEMD_RESOLVED_IPA_CONF)
-            if not os.path.isdir(confd):
-                os.mkdir(confd)
-                # owned by root, readable by systemd-resolve user
-                os.chmod(confd, 0o755)
-                tasks.restore_context(confd, force=True)
+    if resolve1_enabled and not os.path.exists(SYSTEMD_RESOLVED_IPA_CONF):
+        confd = os.path.dirname(SYSTEMD_RESOLVED_IPA_CONF)
+        if not os.path.isdir(confd):
+            os.mkdir(confd)
+            # owned by root, readable by systemd-resolve user
+            os.chmod(confd, 0o755)
+            tasks.restore_context(confd, force=True)
 
-            # Additionally to IPA server code also set servers
-            cfg = RESOLVE1_IPA_CONF.format(
-                servers=' '.join(nameservers),
-                searchdomains=" ".join(searchdomains)
-            )
-            with open(SYSTEMD_RESOLVED_IPA_CONF, "w") as outf:
-                os.fchmod(outf.fileno(), 0o644)
-                outf.write(cfg)
+        # Additionally to IPA server code also set servers
+        cfg = RESOLVE1_IPA_CONF.format(
+            servers=" ".join(nameservers), searchdomains=" ".join(searchdomains)
+        )
+        with open(SYSTEMD_RESOLVED_IPA_CONF, "w") as outf:
+            os.fchmod(outf.fileno(), 0o644)
+            outf.write(cfg)
 
-            tasks.restore_context(
-                SYSTEMD_RESOLVED_IPA_CONF, force=True
-            )
+        tasks.restore_context(SYSTEMD_RESOLVED_IPA_CONF, force=True)
 
-            if "systemd-resolved" in services.knownservices:
-                sdrd_service = services.knownservices["systemd-resolved"]
-            else:
-                sdrd_service = services.service("systemd-resolved.service")
-            if sdrd_service.is_enabled():
-                sdrd_service.reload_or_restart()
-            changed = True
+        if "systemd-resolved" in services.knownservices:
+            sdrd_service = services.knownservices["systemd-resolved"]
+        else:
+            sdrd_service = services.service("systemd-resolved.service")
+        if sdrd_service.is_enabled():
+            sdrd_service.reload_or_restart()
+        changed = True
 
     # Then configure NetworkManager or resolve.conf
     if nm_service.is_enabled():
@@ -212,10 +208,10 @@ def configure_dns_resolver(nameservers, searchdomains, fstore=None):
 
             cfg = NM_IPA_CONF.format(
                 dnsprocessing=dnsprocessing,
-                servers=','.join(nameservers),
-                searches=','.join(searchdomains)
+                servers=",".join(nameservers),
+                searches=",".join(searchdomains),
             )
-            with open(NETWORK_MANAGER_IPA_CONF, 'w') as outf:
+            with open(NETWORK_MANAGER_IPA_CONF, "w") as outf:
                 os.fchmod(outf.fileno(), 0o644)
                 outf.write(cfg)
             # reload NetworkManager
@@ -229,12 +225,12 @@ def configure_dns_resolver(nameservers, searchdomains, fstore=None):
         # fall back to /etc/resolv.conf
         cfg = [
             "# auto-generated by IPA installer",
-            "search %s" % ' '.join(searchdomains),
+            "search {}".format(" ".join(searchdomains)),
         ]
         for nameserver in nameservers:
-            cfg.append("nameserver %s" % nameserver)
-        with open(paths.RESOLV_CONF, 'w') as outf:
-            outf.write('\n'.join(cfg))
+            cfg.append(f"nameserver {nameserver}")
+        with open(paths.RESOLV_CONF, "w") as outf:
+            outf.write("\n".join(cfg))
         changed = True
 
     return changed
@@ -259,7 +255,7 @@ def unconfigure_dns_resolver(fstore=None):
             # Therefore create own service for it.
             nm_service = services.service("NetworkManager.service")
         else:
-            nm_service = services.knownservices['NetworkManager']
+            nm_service = services.knownservices["NetworkManager"]
         if nm_service.is_enabled():
             nm_service.reload_or_restart()
         changed = True
@@ -279,19 +275,22 @@ def unconfigure_dns_resolver(fstore=None):
 
 def main():
     module = AnsibleModule(
-        argument_spec=dict(
-            nameservers=dict(type="list", elements="str", required=False),
-            searchdomains=dict(type="list", elements="str", required=False),
-            state=dict(type="str", default="present",
-                       choices=["present", "absent"]),
-        ),
+        argument_spec={
+            "nameservers": {"type": "list", "elements": "str", "required": False},
+            "searchdomains": {"type": "list", "elements": "str", "required": False},
+            "state": {
+                "type": "str",
+                "default": "present",
+                "choices": ["present", "absent"],
+            },
+        },
         supports_check_mode=False,
     )
 
     check_imports(module)
 
-    nameservers = module.params.get('nameservers')
-    searchdomains = module.params.get('searchdomains')
+    nameservers = module.params.get("nameservers")
+    searchdomains = module.params.get("searchdomains")
 
     state = module.params.get("state")
 
@@ -301,34 +300,33 @@ def main():
             value = module.params.get(param)
             if value is None or len(value) < 1:
                 module.fail_json(
-                    msg="Argument '%s' is required for state:present" % param)
+                    msg=f"Argument '{param}' is required for state:present"
+                )
     else:
         invalid = ["nameservers", "searchdomains"]
         for param in invalid:
             if module.params.get(param) is not None:
                 module.fail_json(
-                    msg="Argument '%s' can not be used with state:present" %
-                    param)
+                    msg=f"Argument '{param}' can not be used with state:present"
+                )
 
     # Check nameservers to contain valid IP addresses
     if nameservers is not None:
         for value in nameservers:
             try:
                 CheckedIPAddress(value)
-            except Exception as e:
-                module.fail_json(
-                    msg="Invalid IP address %s: %s" % (value, str(e)))
+            except (TypeError, ValueError) as e:
+                module.fail_json(msg=f"Invalid IP address {value}: {e!s}")
 
     fstore = sysrestore.FileStore(paths.IPA_CLIENT_SYSRESTORE)
 
     if state == "present":
-        changed = configure_dns_resolver(nameservers,
-                                         searchdomains, fstore)
+        changed = configure_dns_resolver(nameservers, searchdomains, fstore)
     else:
         changed = unconfigure_dns_resolver(fstore)
 
     module.exit_json(changed=changed)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

@@ -1,13 +1,11 @@
 ## source: https://github.com/freeipa/ansible-freeipa
 
-from __future__ import (absolute_import, division, print_function)
 
-__metaclass__ = type
-
-ANSIBLE_METADATA = {'metadata_version': '1.1',
-                    'supported_by': 'community',
-                    'status': ['preview'],
-                    }
+ANSIBLE_METADATA = {
+    "metadata_version": "1.1",
+    "supported_by": "community",
+    "status": ["preview"],
+}
 
 DOCUMENTATION = """
 ---
@@ -112,8 +110,7 @@ RETURN = """
 """
 
 
-from ansible.module_utils.ansible_freeipa_module import \
-    IPAAnsibleModule
+from ansible.module_utils.ansible_freeipa_module import IPAAnsibleModule
 
 
 def find_trust(module, realm):
@@ -125,7 +122,7 @@ def find_trust(module, realm):
     _result = module.ipa_command("trust_find", realm, _args)
 
     if len(_result["result"]) > 1:
-        module.fail_json(msg="There is more than one realm '%s'" % (realm))
+        module.fail_json(msg=f"There is more than one realm '{realm}'")
     elif len(_result["result"]) == 1:
         return _result["result"][0]
 
@@ -137,8 +134,7 @@ def del_trust(module, realm):
 
     _result = module.ipa_command("trust_del", realm, _args)
     if len(_result["result"]["failed"]) > 0:
-        module.fail_json(
-            msg="Trust deletion has failed for '%s'" % (realm))
+        module.fail_json(msg=f"Trust deletion has failed for '{realm}'")
 
 
 def add_trust(module, realm, args):
@@ -147,12 +143,21 @@ def add_trust(module, realm, args):
     _result = module.ipa_command("trust_add", realm, _args)
 
     if "cn" not in _result["result"]:
-        module.fail_json(
-            msg="Trust add has failed for '%s'" % (realm))
+        module.fail_json(msg=f"Trust add has failed for '{realm}'")
 
 
-def gen_args(trust_type, admin, password, server, trust_secret, base_id,
-             range_size, range_type, two_way, external):
+def gen_args(
+    trust_type,
+    admin,
+    password,
+    server,
+    trust_secret,
+    base_id,
+    range_size,
+    range_type,
+    two_way,
+    external,
+):
     _args = {}
     if trust_type is not None:
         _args["trust_type"] = trust_type
@@ -180,32 +185,50 @@ def gen_args(trust_type, admin, password, server, trust_secret, base_id,
 
 def main():
     ansible_module = IPAAnsibleModule(
-        argument_spec=dict(
+        argument_spec={
             # general
-            realm=dict(type="str", required=True),
+            "realm": {"type": "str", "required": True},
             # state
-            state=dict(type="str", default="present",
-                       choices=["present", "absent"]),
+            "state": {
+                "type": "str",
+                "default": "present",
+                "choices": ["present", "absent"],
+            },
             # present
-            trust_type=dict(type="str", default="ad", required=False,
-                            choices=["ad"]),
-            admin=dict(type="str", default=None, required=False),
-            password=dict(type="str", default=None,
-                          required=False, no_log=True),
-            server=dict(type="str", default=None, required=False),
-            trust_secret=dict(type="str", default=None,
-                              required=False, no_log=True),
-            base_id=dict(type="int", default=None, required=False),
-            range_size=dict(type="int", default=200000, required=False),
-            range_type=dict(type="str", default="ipa-ad-trust",
-                            required=False, choices=["ipa-ad-trust-posix",
-                                                     "ipa-ad-trust"]),
-            two_way=dict(type="bool", default=False, required=False),
-            external=dict(type="bool", default=False, required=False),
-        ),
+            "trust_type": {
+                "type": "str",
+                "default": "ad",
+                "required": False,
+                "choices": ["ad"],
+            },
+            "admin": {"type": "str", "default": None, "required": False},
+            "password": {
+                "type": "str",
+                "default": None,
+                "required": False,
+                "no_log": True,
+            },
+            "server": {"type": "str", "default": None, "required": False},
+            "trust_secret": {
+                "type": "str",
+                "default": None,
+                "required": False,
+                "no_log": True,
+            },
+            "base_id": {"type": "int", "default": None, "required": False},
+            "range_size": {"type": "int", "default": 200000, "required": False},
+            "range_type": {
+                "type": "str",
+                "default": "ipa-ad-trust",
+                "required": False,
+                "choices": ["ipa-ad-trust-posix", "ipa-ad-trust"],
+            },
+            "two_way": {"type": "bool", "default": False, "required": False},
+            "external": {"type": "bool", "default": False, "required": False},
+        },
         mutually_exclusive=[["trust_secret", "admin"]],
         required_together=[["admin", "password"]],
-        supports_check_mode=True
+        supports_check_mode=True,
     )
 
     ansible_module._ansible_debug = True
@@ -233,7 +256,6 @@ def main():
 
     # Connect to IPA API
     with ansible_module.ipa_connect():
-
         res_find = find_trust(ansible_module, realm)
 
         if state == "absent":
@@ -244,12 +266,21 @@ def main():
         elif res_find is None:
             if admin is None and trust_secret is None:
                 ansible_module.fail_json(
-                    msg="one of admin or trust_secret is required when state "
-                        "is present")
+                    msg="one of admin or trust_secret is required when state is present"
+                )
             else:
-                args = gen_args(trust_type, admin, password, server,
-                                trust_secret, base_id, range_size, range_type,
-                                two_way, external)
+                args = gen_args(
+                    trust_type,
+                    admin,
+                    password,
+                    server,
+                    trust_secret,
+                    base_id,
+                    range_size,
+                    range_type,
+                    two_way,
+                    external,
+                )
 
                 if not ansible_module.check_mode:
                     add_trust(ansible_module, realm, args)

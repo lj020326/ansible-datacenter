@@ -1,8 +1,5 @@
 ## source: https://github.com/freeipa/ansible-freeipa
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
     "metadata_version": "1.0",
@@ -719,14 +716,20 @@ user:
 """
 
 
-from ansible.module_utils.ansible_freeipa_module import \
-    IPAAnsibleModule, compare_args_ipa, gen_add_del_lists, date_format, \
-    encode_certificate, load_cert_from_str, DN_x500_text, to_text, \
-    ipalib_errors, gen_add_list, gen_intersection_list, \
-    convert_input_certificates
-from ansible.module_utils import six
-if six.PY3:
-    unicode = str
+from ansible.module_utils.ansible_freeipa_module import (
+    DN_x500_text,
+    IPAAnsibleModule,
+    compare_args_ipa,
+    convert_input_certificates,
+    date_format,
+    encode_certificate,
+    gen_add_del_lists,
+    gen_add_list,
+    gen_intersection_list,
+    ipalib_errors,
+    load_cert_from_str,
+    to_text,
+)
 
 
 def find_user(module, name):
@@ -749,14 +752,51 @@ def find_user(module, name):
     return _result
 
 
-def gen_args(first, last, fullname, displayname, initials, homedir, gecos,
-             shell, email, principalexpiration, passwordexpiration, password,
-             random, uid, gid, street, city, userstate, postalcode, phone,
-             mobile, pager, fax, orgunit, title, carlicense, sshpubkey,
-             userauthtype, userclass, radius, radiususer, departmentnumber,
-             employeenumber, employeetype, preferredlanguage, smb_logon_script,
-             smb_profile_path, smb_home_dir, smb_home_drive, idp, idp_user_id,
-             noprivate, nomembers):
+def gen_args(
+    first,
+    last,
+    fullname,
+    displayname,
+    initials,
+    homedir,
+    gecos,
+    shell,
+    email,
+    principalexpiration,
+    passwordexpiration,
+    password,
+    random,
+    uid,
+    gid,
+    street,
+    city,
+    userstate,
+    postalcode,
+    phone,
+    mobile,
+    pager,
+    fax,
+    orgunit,
+    title,
+    carlicense,
+    sshpubkey,
+    userauthtype,
+    userclass,
+    radius,
+    radiususer,
+    departmentnumber,
+    employeenumber,
+    employeetype,
+    preferredlanguage,
+    smb_logon_script,
+    smb_profile_path,
+    smb_home_dir,
+    smb_home_drive,
+    idp,
+    idp_user_id,
+    noprivate,
+    nomembers,
+):
     # principal, manager, certificate and certmapdata are handled not in here
     _args = {}
     if first is not None:
@@ -849,54 +889,131 @@ def gen_args(first, last, fullname, displayname, initials, homedir, gecos,
 
 
 def check_parameters(  # pylint: disable=unused-argument
-        module, state, action, first, last, fullname, displayname, initials,
-        homedir, gecos, shell, email, principal, principalexpiration,
-        passwordexpiration, password, random, uid, gid, street, city, phone,
-        mobile, pager, fax, orgunit, title, manager, carlicense, sshpubkey,
-        userauthtype, userclass, radius, radiususer, departmentnumber,
-        employeenumber, employeetype, preferredlanguage, certificate,
-        certmapdata, noprivate, nomembers, preserve, update_password,
-        smb_logon_script, smb_profile_path, smb_home_dir, smb_home_drive,
-        idp, ipa_user_id, rename
+    module,
+    state,
+    action,
+    first,
+    last,
+    fullname,
+    displayname,
+    initials,
+    homedir,
+    gecos,
+    shell,
+    email,
+    principal,
+    principalexpiration,
+    passwordexpiration,
+    password,
+    random,
+    uid,
+    gid,
+    street,
+    city,
+    phone,
+    mobile,
+    pager,
+    fax,
+    orgunit,
+    title,
+    manager,
+    carlicense,
+    sshpubkey,
+    userauthtype,
+    userclass,
+    radius,
+    radiususer,
+    departmentnumber,
+    employeenumber,
+    employeetype,
+    preferredlanguage,
+    certificate,
+    certmapdata,
+    noprivate,
+    nomembers,
+    preserve,
+    update_password,
+    smb_logon_script,
+    smb_profile_path,
+    smb_home_dir,
+    smb_home_drive,
+    idp,
+    ipa_user_id,
+    rename,
 ):
     if state == "present" and action == "user":
         invalid = ["preserve"]
     else:
         invalid = [
-            "first", "last", "fullname", "displayname", "initials", "homedir",
-            "shell", "email", "principalexpiration", "passwordexpiration",
-            "password", "random", "uid", "gid", "street", "city", "phone",
-            "mobile", "pager", "fax", "orgunit", "title", "carlicense",
-            "sshpubkey", "userauthtype", "userclass", "radius", "radiususer",
-            "departmentnumber", "employeenumber", "employeetype",
-            "preferredlanguage", "noprivate", "nomembers", "update_password",
-            "gecos", "smb_logon_script", "smb_profile_path", "smb_home_dir",
-            "smb_home_drive", "idp", "idp_user_id"
+            "first",
+            "last",
+            "fullname",
+            "displayname",
+            "initials",
+            "homedir",
+            "shell",
+            "email",
+            "principalexpiration",
+            "passwordexpiration",
+            "password",
+            "random",
+            "uid",
+            "gid",
+            "street",
+            "city",
+            "phone",
+            "mobile",
+            "pager",
+            "fax",
+            "orgunit",
+            "title",
+            "carlicense",
+            "sshpubkey",
+            "userauthtype",
+            "userclass",
+            "radius",
+            "radiususer",
+            "departmentnumber",
+            "employeenumber",
+            "employeetype",
+            "preferredlanguage",
+            "noprivate",
+            "nomembers",
+            "update_password",
+            "gecos",
+            "smb_logon_script",
+            "smb_profile_path",
+            "smb_home_dir",
+            "smb_home_drive",
+            "idp",
+            "idp_user_id",
         ]
 
         if state == "present" and action == "member":
             invalid.append("preserve")
         else:
             if action == "user":
-                invalid.extend(
-                    ["principal", "manager", "certificate", "certmapdata"])
+                invalid.extend(["principal", "manager", "certificate", "certmapdata"])
 
         if state != "absent" and preserve is not None:
-            module.fail_json(
-                msg="Preserve is only possible for state=absent")
+            module.fail_json(msg="Preserve is only possible for state=absent")
 
     if state != "renamed":
         invalid.append("rename")
     else:
-        invalid.extend([
-            "preserve", "principal", "manager", "certificate", "certmapdata",
-        ])
+        invalid.extend(
+            [
+                "preserve",
+                "principal",
+                "manager",
+                "certificate",
+                "certmapdata",
+            ]
+        )
         if not rename:
-            module.fail_json(
-                msg="A value for attribute 'rename' must be provided.")
+            module.fail_json(msg="A value for attribute 'rename' must be provided.")
         if action == "member":
-            module.fail_json(
-                msg="Action member can not be used with state: renamed.")
+            module.fail_json(msg="Action member can not be used with state: renamed.")
 
     module.params_fail_used_invalid(invalid, state, action)
 
@@ -908,17 +1025,17 @@ def check_parameters(  # pylint: disable=unused-argument
             data = x.get("data")
 
             if data is not None:
-                if certificate is not None or issuer is not None or \
-                   subject is not None:
+                if certificate is not None or issuer is not None or subject is not None:
                     module.fail_json(
                         msg="certmapdata: data can not be used with "
-                        "certificate, issuer or subject")
+                        "certificate, issuer or subject"
+                    )
                 check_certmapdata(data)
-            if certificate is not None \
-               and (issuer is not None or subject is not None):
+            if certificate is not None and (issuer is not None or subject is not None):
                 module.fail_json(
                     msg="certmapdata: certificate can not be used with "
-                    "issuer or subject")
+                    "issuer or subject"
+                )
             if data is None and certificate is None:
                 if issuer is None:
                     module.fail_json(msg="certmapdata: issuer is missing")
@@ -928,18 +1045,21 @@ def check_parameters(  # pylint: disable=unused-argument
 
 def check_userauthtype(module, userauthtype):
     _invalid = module.ipa_command_invalid_param_choices(
-        "user_add", "ipauserauthtype", userauthtype)
+        "user_add", "ipauserauthtype", userauthtype
+    )
     if _invalid:
         module.fail_json(
-            msg="The use of userauthtype '%s' is not supported "
-            "by your IPA version" % "','".join(_invalid))
+            msg="The use of userauthtype '{}' is not supported "
+            "by your IPA version".format("','".join(_invalid))
+        )
 
 
 def extend_emails(email, default_email_domain):
     if email is not None:
-        return ["%s@%s" % (_email, default_email_domain)
-                if "@" not in _email else _email
-                for _email in email]
+        return [
+            f"{_email}@{default_email_domain}" if "@" not in _email else _email
+            for _email in email
+        ]
     return email
 
 
@@ -960,8 +1080,7 @@ def convert_certmapdata(certmapdata):
                 issuer = cert.issuer
                 subject = cert.subject
 
-            _result.append("X509:<I>%s<S>%s" % (DN_x500_text(issuer),
-                                                DN_x500_text(subject)))
+            _result.append(f"X509:<I>{DN_x500_text(issuer)}<S>{DN_x500_text(subject)}")
         else:
             _result.append(data)
 
@@ -973,14 +1092,11 @@ def check_certmapdata(data):
         return False
 
     i = data.find("<I>", 4)
-    s = data.find("<S>", i)   # pylint: disable=invalid-name
-    issuer = data[i + 3:s]
-    subject = data[s + 3:]
+    s = data.find("<S>", i)  # pylint: disable=invalid-name
+    issuer = data[i + 3 : s]
+    subject = data[s + 3 :]
 
-    if i < 0 or s < 0 or "CN" not in issuer or "CN" not in subject:
-        return False
-
-    return True
+    return not (i < 0 or s < 0 or "CN" not in issuer or "CN" not in subject)
 
 
 def gen_certmapdata_args(certmapdata):
@@ -988,141 +1104,210 @@ def gen_certmapdata_args(certmapdata):
 
 
 # pylint: disable=unused-argument
-def result_handler(module, result, command, name, args, exit_args,
-                   errors, single_user):
-    if "random" in args and command in ["user_add", "user_mod"] \
-       and "randompassword" in result["result"]:
+def result_handler(module, result, command, name, args, exit_args, errors, single_user):
+    if (
+        "random" in args
+        and command in ["user_add", "user_mod"]
+        and "randompassword" in result["result"]
+    ):
         if single_user:
-            exit_args["randompassword"] = \
-                result["result"]["randompassword"]
+            exit_args["randompassword"] = result["result"]["randompassword"]
         else:
-            exit_args.setdefault(name, {})["randompassword"] = \
-                result["result"]["randompassword"]
+            exit_args.setdefault(name, {})["randompassword"] = result["result"][
+                "randompassword"
+            ]
 
-    IPAAnsibleModule.member_error_handler(module, result, command, name, args,
-                                          errors)
+    IPAAnsibleModule.member_error_handler(module, result, command, name, args, errors)
 
 
 def main():
-    user_spec = dict(
+    user_spec = {
         # present
-        first=dict(type="str", aliases=["givenname"], default=None),
-        last=dict(type="str", aliases=["sn"], default=None),
-        fullname=dict(type="str", aliases=["cn"], default=None),
-        displayname=dict(type="str", default=None),
-        initials=dict(type="str", default=None),
-        homedir=dict(type="str", default=None),
-        gecos=dict(type="str", default=None),
-        shell=dict(type="str", aliases=["loginshell"], default=None),
-        email=dict(type="list", elements="str", default=None),
-        principal=dict(type="list", elements="str",
-                       aliases=["principalname", "krbprincipalname"],
-                       default=None),
-        principalexpiration=dict(type="str",
-                                 aliases=["krbprincipalexpiration"],
-                                 default=None),
-        passwordexpiration=dict(type="str",
-                                aliases=["krbpasswordexpiration"],
-                                default=None, no_log=False),
-        password=dict(type="str", default=None, no_log=True),
-        random=dict(type='bool', default=None),
-        uid=dict(type="int", aliases=["uidnumber"], default=None),
-        gid=dict(type="int", aliases=["gidnumber"], default=None),
-        street=dict(type="str", default=None),
-        city=dict(type="str", default=None),
-        userstate=dict(type="str", aliases=["st"], default=None),
-        postalcode=dict(type="str", aliases=["zip"], default=None),
-        phone=dict(type="list", elements="str", aliases=["telephonenumber"],
-                   default=None),
-        mobile=dict(type="list", elements="str", default=None),
-        pager=dict(type="list", elements="str", default=None),
-        fax=dict(type="list", elements="str",
-                 aliases=["facsimiletelephonenumber"], default=None),
-        orgunit=dict(type="str", aliases=["ou"], default=None),
-        title=dict(type="str", default=None),
-        manager=dict(type="list", elements="str", default=None),
-        carlicense=dict(type="list", elements="str", default=None),
-        sshpubkey=dict(type="list", elements="str", aliases=["ipasshpubkey"],
-                       default=None),
-        userauthtype=dict(type='list', elements="str",
-                          aliases=["ipauserauthtype"], default=None,
-                          choices=["password", "radius", "otp", "pkinit",
-                                   "hardened", "idp", ""]),
-        userclass=dict(type="list", elements="str", aliases=["class"],
-                       default=None),
-        radius=dict(type="str", aliases=["ipatokenradiusconfiglink"],
-                    default=None),
-        radiususer=dict(type="str", aliases=["radiususername",
-                                             "ipatokenradiususername"],
-                        default=None),
-        departmentnumber=dict(type="list", elements="str", default=None),
-        employeenumber=dict(type="str", default=None),
-        employeetype=dict(type="str", default=None),
-        smb_logon_script=dict(type="str", default=None,
-                              aliases=["ipantlogonscript"]),
-        smb_profile_path=dict(type="str", default=None,
-                              aliases=["ipantprofilepath"]),
-        smb_home_dir=dict(type="str", default=None,
-                          aliases=["ipanthomedirectory"]),
-        smb_home_drive=dict(type="str", default=None,
-                            choices=[
-                                ("%c:" % chr(x))
-                                for x in range(ord('A'), ord('Z') + 1)
-                            ] + [""], aliases=["ipanthomedirectorydrive"]),
-        preferredlanguage=dict(type="str", default=None),
-        certificate=dict(type="list", elements="str",
-                         aliases=["usercertificate"], default=None),
-        certmapdata=dict(type="list", default=None,
-                         options=dict(
-                             # Here certificate is a simple string
-                             certificate=dict(type="str", default=None),
-                             issuer=dict(type="str", default=None),
-                             subject=dict(type="str", default=None),
-                             data=dict(type="str", default=None)
-                         ),
-                         elements='dict', required=False),
-        noprivate=dict(type='bool', default=None),
-        nomembers=dict(type='bool', default=None),
-        idp=dict(type="str", default=None, aliases=['ipaidpconfiglink']),
-        idp_user_id=dict(type="str", default=None,
-                         aliases=['ipaidpsub']),
-        rename=dict(type="str", required=False, default=None,
-                    aliases=["new_name"]),
-    )
+        "first": {"type": "str", "aliases": ["givenname"], "default": None},
+        "last": {"type": "str", "aliases": ["sn"], "default": None},
+        "fullname": {"type": "str", "aliases": ["cn"], "default": None},
+        "displayname": {"type": "str", "default": None},
+        "initials": {"type": "str", "default": None},
+        "homedir": {"type": "str", "default": None},
+        "gecos": {"type": "str", "default": None},
+        "shell": {"type": "str", "aliases": ["loginshell"], "default": None},
+        "email": {"type": "list", "elements": "str", "default": None},
+        "principal": {
+            "type": "list",
+            "elements": "str",
+            "aliases": ["principalname", "krbprincipalname"],
+            "default": None,
+        },
+        "principalexpiration": {
+            "type": "str",
+            "aliases": ["krbprincipalexpiration"],
+            "default": None,
+        },
+        "passwordexpiration": {
+            "type": "str",
+            "aliases": ["krbpasswordexpiration"],
+            "default": None,
+            "no_log": False,
+        },
+        "password": {"type": "str", "default": None, "no_log": True},
+        "random": {"type": "bool", "default": None},
+        "uid": {"type": "int", "aliases": ["uidnumber"], "default": None},
+        "gid": {"type": "int", "aliases": ["gidnumber"], "default": None},
+        "street": {"type": "str", "default": None},
+        "city": {"type": "str", "default": None},
+        "userstate": {"type": "str", "aliases": ["st"], "default": None},
+        "postalcode": {"type": "str", "aliases": ["zip"], "default": None},
+        "phone": {
+            "type": "list",
+            "elements": "str",
+            "aliases": ["telephonenumber"],
+            "default": None,
+        },
+        "mobile": {"type": "list", "elements": "str", "default": None},
+        "pager": {"type": "list", "elements": "str", "default": None},
+        "fax": {
+            "type": "list",
+            "elements": "str",
+            "aliases": ["facsimiletelephonenumber"],
+            "default": None,
+        },
+        "orgunit": {"type": "str", "aliases": ["ou"], "default": None},
+        "title": {"type": "str", "default": None},
+        "manager": {"type": "list", "elements": "str", "default": None},
+        "carlicense": {"type": "list", "elements": "str", "default": None},
+        "sshpubkey": {
+            "type": "list",
+            "elements": "str",
+            "aliases": ["ipasshpubkey"],
+            "default": None,
+        },
+        "userauthtype": {
+            "type": "list",
+            "elements": "str",
+            "aliases": ["ipauserauthtype"],
+            "default": None,
+            "choices": ["password", "radius", "otp", "pkinit", "hardened", "idp", ""],
+        },
+        "userclass": {
+            "type": "list",
+            "elements": "str",
+            "aliases": ["class"],
+            "default": None,
+        },
+        "radius": {
+            "type": "str",
+            "aliases": ["ipatokenradiusconfiglink"],
+            "default": None,
+        },
+        "radiususer": {
+            "type": "str",
+            "aliases": ["radiususername", "ipatokenradiususername"],
+            "default": None,
+        },
+        "departmentnumber": {"type": "list", "elements": "str", "default": None},
+        "employeenumber": {"type": "str", "default": None},
+        "employeetype": {"type": "str", "default": None},
+        "smb_logon_script": {
+            "type": "str",
+            "default": None,
+            "aliases": ["ipantlogonscript"],
+        },
+        "smb_profile_path": {
+            "type": "str",
+            "default": None,
+            "aliases": ["ipantprofilepath"],
+        },
+        "smb_home_dir": {
+            "type": "str",
+            "default": None,
+            "aliases": ["ipanthomedirectory"],
+        },
+        "smb_home_drive": {
+            "type": "str",
+            "default": None,
+            "choices": [f"{chr(x)}:" for x in range(ord("A"), ord("Z") + 1)] + [""],
+            "aliases": ["ipanthomedirectorydrive"],
+        },
+        "preferredlanguage": {"type": "str", "default": None},
+        "certificate": {
+            "type": "list",
+            "elements": "str",
+            "aliases": ["usercertificate"],
+            "default": None,
+        },
+        "certmapdata": {
+            "type": "list",
+            "default": None,
+            "options": {
+                # Here certificate is a simple string
+                "certificate": {"type": "str", "default": None},
+                "issuer": {"type": "str", "default": None},
+                "subject": {"type": "str", "default": None},
+                "data": {"type": "str", "default": None},
+            },
+            "elements": "dict",
+            "required": False,
+        },
+        "noprivate": {"type": "bool", "default": None},
+        "nomembers": {"type": "bool", "default": None},
+        "idp": {"type": "str", "default": None, "aliases": ["ipaidpconfiglink"]},
+        "idp_user_id": {"type": "str", "default": None, "aliases": ["ipaidpsub"]},
+        "rename": {
+            "type": "str",
+            "required": False,
+            "default": None,
+            "aliases": ["new_name"],
+        },
+    }
 
     ansible_module = IPAAnsibleModule(
         argument_spec=dict(
             # general
-            name=dict(type="list", elements="str", aliases=["login"],
-                      default=None, required=False),
-            users=dict(type="list",
-                       default=None,
-                       options=dict(
-                           # Here name is a simple string
-                           name=dict(type="str", required=True,
-                                     aliases=["login"]),
-                           # Add user specific parameters
-                           **user_spec
-                       ),
-                       elements='dict',
-                       required=False),
-
+            name={
+                "type": "list",
+                "elements": "str",
+                "aliases": ["login"],
+                "default": None,
+                "required": False,
+            },
+            users={
+                "type": "list",
+                "default": None,
+                "options": dict(
+                    # Here name is a simple string
+                    name={"type": "str", "required": True, "aliases": ["login"]},
+                    # Add user specific parameters
+                    **user_spec,
+                ),
+                "elements": "dict",
+                "required": False,
+            },
             # deleted
-            preserve=dict(required=False, type='bool', default=None),
-
+            preserve={"required": False, "type": "bool", "default": None},
             # mod
-            update_password=dict(type='str', default=None, no_log=False,
-                                 choices=['always', 'on_create']),
-
+            update_password={
+                "type": "str",
+                "default": None,
+                "no_log": False,
+                "choices": ["always", "on_create"],
+            },
             # general
-            action=dict(type="str", default="user",
-                        choices=["member", "user"]),
-            state=dict(type="str", default="present",
-                       choices=["present", "absent", "enabled", "disabled",
-                                "unlocked", "undeleted", "renamed"]),
-
+            action={"type": "str", "default": "user", "choices": ["member", "user"]},
+            state={
+                "type": "str",
+                "default": "present",
+                "choices": [
+                    "present",
+                    "absent",
+                    "enabled",
+                    "disabled",
+                    "unlocked",
+                    "undeleted",
+                    "renamed",
+                ],
+            },
             # Add user specific parameters for simple use case
-            **user_spec
+            **user_spec,
         ),
         mutually_exclusive=[["name", "users"]],
         required_one_of=[["name", "users"]],
@@ -1148,8 +1333,7 @@ def main():
     shell = ansible_module.params_get("shell")
     email = ansible_module.params_get("email")
     principal = ansible_module.params_get("principal")
-    principalexpiration = ansible_module.params_get(
-        "principalexpiration")
+    principalexpiration = ansible_module.params_get("principalexpiration")
     if principalexpiration is not None:
         if principalexpiration[:-1] != "Z":
             principalexpiration = principalexpiration + "Z"
@@ -1175,10 +1359,8 @@ def main():
     title = ansible_module.params_get("title")
     manager = ansible_module.params_get("manager")
     carlicense = ansible_module.params_get("carlicense")
-    sshpubkey = ansible_module.params_get("sshpubkey",
-                                          allow_empty_list_item=True)
-    userauthtype = ansible_module.params_get("userauthtype",
-                                             allow_empty_list_item=True)
+    sshpubkey = ansible_module.params_get("sshpubkey", allow_empty_list_item=True)
+    userauthtype = ansible_module.params_get("userauthtype", allow_empty_list_item=True)
     userclass = ansible_module.params_get("userclass")
     radius = ansible_module.params_get("radius")
     radiususer = ansible_module.params_get("radiususer")
@@ -1208,35 +1390,73 @@ def main():
 
     # Check parameters
 
-    if (names is None or len(names) < 1) and \
-       (users is None or len(users) < 1):
+    if (names is None or len(names) < 1) and (users is None or len(users) < 1):
         ansible_module.fail_json(msg="One of name and users is required")
 
-    if state in ["present", "renamed"]:
-        if names is not None and len(names) != 1:
-            act = "renamed" if state == "renamed" else "added"
-            ansible_module.fail_json(
-                msg="Only one user can be %s at a time using name." % (act))
+    if state in ["present", "renamed"] and names is not None and len(names) != 1:
+        act = "renamed" if state == "renamed" else "added"
+        ansible_module.fail_json(
+            msg=f"Only one user can be {act} at a time using name."
+        )
 
     # Use users if names is None
     if users is not None:
         names = users
     else:
         check_parameters(
-            ansible_module, state, action,
-            first, last, fullname, displayname, initials, homedir, gecos,
-            shell, email,
-            principal, principalexpiration, passwordexpiration, password,
+            ansible_module,
+            state,
+            action,
+            first,
+            last,
+            fullname,
+            displayname,
+            initials,
+            homedir,
+            gecos,
+            shell,
+            email,
+            principal,
+            principalexpiration,
+            passwordexpiration,
+            password,
             random,
-            uid, gid, street, city, phone, mobile, pager, fax, orgunit, title,
-            manager, carlicense, sshpubkey, userauthtype, userclass, radius,
-            radiususer, departmentnumber, employeenumber, employeetype,
-            preferredlanguage, certificate, certmapdata, noprivate, nomembers,
-            preserve, update_password, smb_logon_script, smb_profile_path,
-            smb_home_dir, smb_home_drive, idp, idp_user_id, rename,
+            uid,
+            gid,
+            street,
+            city,
+            phone,
+            mobile,
+            pager,
+            fax,
+            orgunit,
+            title,
+            manager,
+            carlicense,
+            sshpubkey,
+            userauthtype,
+            userclass,
+            radius,
+            radiususer,
+            departmentnumber,
+            employeenumber,
+            employeetype,
+            preferredlanguage,
+            certificate,
+            certmapdata,
+            noprivate,
+            nomembers,
+            preserve,
+            update_password,
+            smb_logon_script,
+            smb_profile_path,
+            smb_home_dir,
+            smb_home_drive,
+            idp,
+            idp_user_id,
+            rename,
         )
-        certificate = convert_input_certificates(ansible_module, certificate,
-                                                 state)
+        certificate = convert_input_certificates(ansible_module, certificate, state)
         certmapdata = convert_certmapdata(certmapdata)
 
     # Init
@@ -1246,7 +1466,6 @@ def main():
 
     # Connect to IPA API
     with ansible_module.ipa_connect():
-
         # Check version specific settings
 
         server_realm = ansible_module.ipa_get_realm()
@@ -1274,7 +1493,8 @@ def main():
                 name = user.get("name")
                 if name in user_set:
                     ansible_module.fail_json(
-                        msg="user '%s' is used more than once" % name)
+                        msg=f"user '{name}' is used more than once"
+                    )
                 user_set.add(name)
                 # present
                 first = user.get("first")
@@ -1335,20 +1555,61 @@ def main():
                 nomembers = user.get("nomembers")
 
                 check_parameters(
-                    ansible_module, state, action,
-                    first, last, fullname, displayname, initials, homedir,
-                    gecos, shell, email, principal, principalexpiration,
-                    passwordexpiration, password, random, uid, gid, street,
-                    city, phone, mobile, pager, fax, orgunit, title, manager,
-                    carlicense, sshpubkey, userauthtype, userclass, radius,
-                    radiususer, departmentnumber, employeenumber,
-                    employeetype, preferredlanguage, certificate,
-                    certmapdata, noprivate, nomembers, preserve,
-                    update_password, smb_logon_script, smb_profile_path,
-                    smb_home_dir, smb_home_drive, idp, idp_user_id, rename,
+                    ansible_module,
+                    state,
+                    action,
+                    first,
+                    last,
+                    fullname,
+                    displayname,
+                    initials,
+                    homedir,
+                    gecos,
+                    shell,
+                    email,
+                    principal,
+                    principalexpiration,
+                    passwordexpiration,
+                    password,
+                    random,
+                    uid,
+                    gid,
+                    street,
+                    city,
+                    phone,
+                    mobile,
+                    pager,
+                    fax,
+                    orgunit,
+                    title,
+                    manager,
+                    carlicense,
+                    sshpubkey,
+                    userauthtype,
+                    userclass,
+                    radius,
+                    radiususer,
+                    departmentnumber,
+                    employeenumber,
+                    employeetype,
+                    preferredlanguage,
+                    certificate,
+                    certmapdata,
+                    noprivate,
+                    nomembers,
+                    preserve,
+                    update_password,
+                    smb_logon_script,
+                    smb_profile_path,
+                    smb_home_dir,
+                    smb_home_drive,
+                    idp,
+                    idp_user_id,
+                    rename,
                 )
-                certificate = convert_input_certificates(ansible_module,
-                                                         certificate, state)
+                certificate = convert_input_certificates(
+                    ansible_module, certificate, state
+                )
                 certmapdata = convert_certmapdata(certmapdata)
 
                 # Check API specific parameters
@@ -1359,72 +1620,72 @@ def main():
 
                 email = extend_emails(email, default_email_domain)
 
-            elif (
-                isinstance(
-                    user, (str, unicode)  # pylint: disable=W0012,E0606
-                )
+            elif isinstance(
+                user,
+                str,
             ):
                 name = user
             else:
-                ansible_module.fail_json(msg="User '%s' is not valid" %
-                                         repr(user))
+                ansible_module.fail_json(msg=f"User '{user!r}' is not valid")
 
             # Fix principals: add realm if missing
             # We need the connected API for the realm, therefore it can not
             # be part of check_parameters as this is used also before the
             # connection to the API has been established.
             if principal is not None:
-                principal = [x if "@" in x else x + "@" + server_realm
-                             for x in principal]
+                principal = [
+                    x if "@" in x else x + "@" + server_realm for x in principal
+                ]
 
             # Check passwordexpiration availability.
             # We need the connected API for this test, therefore it can not
             # be part of check_parameters as this is used also before the
             # connection to the API has been established.
-            if passwordexpiration is not None and \
-               not ansible_module.ipa_command_param_exists(
-                   "user_add", "krbpasswordexpiration"):
+            if (
+                passwordexpiration is not None
+                and not ansible_module.ipa_command_param_exists(
+                    "user_add", "krbpasswordexpiration"
+                )
+            ):
                 ansible_module.fail_json(
                     msg="The use of passwordexpiration is not supported by "
-                    "your IPA version")
+                    "your IPA version"
+                )
 
             # Check certmapdata availability.
             # We need the connected API for this test, therefore it can not
             # be part of check_parameters as this is used also before the
             # connection to the API has been established.
-            if certmapdata is not None and \
-               not ansible_module.ipa_command_exists("user_add_certmapdata"):
+            if certmapdata is not None and not ansible_module.ipa_command_exists(
+                "user_add_certmapdata"
+            ):
                 ansible_module.fail_json(
-                    msg="The use of certmapdata is not supported by "
-                    "your IPA version")
+                    msg="The use of certmapdata is not supported by your IPA version"
+                )
 
             # Check if SMB attributes are available
-            if (
-                any([
-                    smb_logon_script, smb_profile_path, smb_home_dir,
-                    smb_home_drive
-                ])
-                and not ansible_module.ipa_command_param_exists(
-                    "user_mod", "ipanthomedirectory"
-                )
+            if any(
+                [smb_logon_script, smb_profile_path, smb_home_dir, smb_home_drive]
+            ) and not ansible_module.ipa_command_param_exists(
+                "user_mod", "ipanthomedirectory"
             ):
                 ansible_module.fail_json(
                     msg="The use of smb_logon_script, smb_profile_path, "
                     "smb_profile_path, and smb_home_drive is not supported "
-                    "by your IPA version")
+                    "by your IPA version"
+                )
 
             # Check if IdP support is available
             require_idp = (
-                idp is not None
-                or idp_user_id is not None
-                or userauthtype == "idp"
+                idp is not None or idp_user_id is not None or userauthtype == "idp"
             )
             has_idp_support = ansible_module.ipa_command_param_exists(
                 "user_add", "ipaidpconfiglink"
             )
             if require_idp and not has_idp_support:
                 ansible_module.fail_json(
-                    msg="Your IPA version does not support External IdP.")
+                    msg="Your IPA version does not support External IdP."
+                )
 
             # Make sure user exists
             res_find = find_user(ansible_module, name)
@@ -1433,15 +1694,48 @@ def main():
             if state == "present":
                 # Generate args
                 args = gen_args(
-                    first, last, fullname, displayname, initials, homedir,
+                    first,
+                    last,
+                    fullname,
+                    displayname,
+                    initials,
+                    homedir,
                     gecos,
-                    shell, email, principalexpiration, passwordexpiration,
-                    password, random, uid, gid, street, city, userstate,
-                    postalcode, phone, mobile, pager, fax, orgunit, title,
-                    carlicense, sshpubkey, userauthtype, userclass, radius,
-                    radiususer, departmentnumber, employeenumber, employeetype,
-                    preferredlanguage, smb_logon_script, smb_profile_path,
-                    smb_home_dir, smb_home_drive, idp, idp_user_id, noprivate,
+                    shell,
+                    email,
+                    principalexpiration,
+                    passwordexpiration,
+                    password,
+                    random,
+                    uid,
+                    gid,
+                    street,
+                    city,
+                    userstate,
+                    postalcode,
+                    phone,
+                    mobile,
+                    pager,
+                    fax,
+                    orgunit,
+                    title,
+                    carlicense,
+                    sshpubkey,
+                    userauthtype,
+                    userclass,
+                    radius,
+                    radiususer,
+                    departmentnumber,
+                    employeenumber,
+                    employeetype,
+                    preferredlanguage,
+                    smb_logon_script,
+                    smb_profile_path,
+                    smb_home_dir,
+                    smb_home_drive,
+                    idp,
+                    idp_user_id,
+                    noprivate,
                     nomembers,
                 )
 
@@ -1470,18 +1764,16 @@ def main():
                         # res_find from user-show, therefore this parameter
                         # needs to be ignored in compare_args_ipa.
                         if not compare_args_ipa(
-                                ansible_module, args, res_find,
-                                ignore=["no_members"]):
+                            ansible_module, args, res_find, ignore=["no_members"]
+                        ):
                             commands.append([name, "user_mod", args])
 
                     else:
                         # Make sure we have a first and last name
                         if first is None:
-                            ansible_module.fail_json(
-                                msg="First name is needed")
+                            ansible_module.fail_json(msg="First name is needed")
                         if last is None:
-                            ansible_module.fail_json(
-                                msg="Last name is needed")
+                            ansible_module.fail_json(msg="Last name is needed")
 
                         smb_attrs = {
                             k: args[k]
@@ -1493,7 +1785,7 @@ def main():
                             ]
                             if k in args
                         }
-                        for key in smb_attrs.keys():
+                        for key in smb_attrs:
                             del args[key]
                         commands.append([name, "user_add", args])
                         if smb_attrs:
@@ -1503,20 +1795,24 @@ def main():
                     if res_find is not None:
                         # Generate addition and removal lists
                         manager_add, manager_del = gen_add_del_lists(
-                            manager, res_find.get("manager"))
+                            manager, res_find.get("manager")
+                        )
 
                         principal_add, principal_del = gen_add_del_lists(
-                            principal, res_find.get("krbprincipalname"))
+                            principal, res_find.get("krbprincipalname")
+                        )
                         # Principals are not returned as utf8 for IPA using
                         # python2 using user_find, therefore we need to
                         # convert the principals that we should remove.
                         principal_del = [to_text(x) for x in principal_del]
 
                         certificate_add, certificate_del = gen_add_del_lists(
-                            certificate, res_find.get("usercertificate"))
+                            certificate, res_find.get("usercertificate")
+                        )
 
                         certmapdata_add, certmapdata_del = gen_add_del_lists(
-                            certmapdata, res_find.get("ipacertmapdata"))
+                            certmapdata, res_find.get("ipacertmapdata")
+                        )
 
                     else:
                         # Use given managers and principals
@@ -1536,16 +1832,26 @@ def main():
 
                     # Add managers
                     if len(manager_add) > 0:
-                        commands.append([name, "user_add_manager",
-                                         {
-                                             "user": manager_add,
-                                         }])
+                        commands.append(
+                            [
+                                name,
+                                "user_add_manager",
+                                {
+                                    "user": manager_add,
+                                },
+                            ]
+                        )
                     # Remove managers
                     if len(manager_del) > 0:
-                        commands.append([name, "user_remove_manager",
-                                         {
-                                             "user": manager_del,
-                                         }])
+                        commands.append(
+                            [
+                                name,
+                                "user_remove_manager",
+                                {
+                                    "user": manager_del,
+                                },
+                            ]
+                        )
 
                     # Principals need to be added and removed one by one,
                     # because if entry already exists, the processing of
@@ -1555,19 +1861,27 @@ def main():
                     # Add principals
                     if len(principal_add) > 0:
                         for _principal in principal_add:
-                            commands.append([name, "user_add_principal",
-                                             {
-                                                 "krbprincipalname":
-                                                 _principal,
-                                             }])
+                            commands.append(
+                                [
+                                    name,
+                                    "user_add_principal",
+                                    {
+                                        "krbprincipalname": _principal,
+                                    },
+                                ]
+                            )
                     # Remove principals
                     if len(principal_del) > 0:
                         for _principal in principal_del:
-                            commands.append([name, "user_remove_principal",
-                                             {
-                                                 "krbprincipalname":
-                                                 _principal,
-                                             }])
+                            commands.append(
+                                [
+                                    name,
+                                    "user_remove_principal",
+                                    {
+                                        "krbprincipalname": _principal,
+                                    },
+                                ]
+                            )
 
                     # Certificates need to be added and removed one by one,
                     # because if entry already exists, the processing of
@@ -1577,19 +1891,27 @@ def main():
                     # Add certificates
                     if len(certificate_add) > 0:
                         for _certificate in certificate_add:
-                            commands.append([name, "user_add_cert",
-                                             {
-                                                 "usercertificate":
-                                                 _certificate,
-                                             }])
+                            commands.append(
+                                [
+                                    name,
+                                    "user_add_cert",
+                                    {
+                                        "usercertificate": _certificate,
+                                    },
+                                ]
+                            )
                     # Remove certificates
                     if len(certificate_del) > 0:
                         for _certificate in certificate_del:
-                            commands.append([name, "user_remove_cert",
-                                             {
-                                                 "usercertificate":
-                                                 _certificate,
-                                             }])
+                            commands.append(
+                                [
+                                    name,
+                                    "user_remove_cert",
+                                    {
+                                        "usercertificate": _certificate,
+                                    },
+                                ]
+                            )
 
                     # certmapdata need to be added and removed one by one,
                     # because issuer and subject can only be done one by
@@ -1598,27 +1920,40 @@ def main():
                     # Add certmapdata
                     if len(certmapdata_add) > 0:
                         for _data in certmapdata_add:
-                            commands.append([name, "user_add_certmapdata",
-                                             gen_certmapdata_args(_data)])
+                            commands.append(
+                                [
+                                    name,
+                                    "user_add_certmapdata",
+                                    gen_certmapdata_args(_data),
+                                ]
+                            )
                     # Remove certmapdata
                     if len(certmapdata_del) > 0:
                         for _data in certmapdata_del:
-                            commands.append([name, "user_remove_certmapdata",
-                                             gen_certmapdata_args(_data)])
+                            commands.append(
+                                [
+                                    name,
+                                    "user_remove_certmapdata",
+                                    gen_certmapdata_args(_data),
+                                ]
+                            )
 
                 elif action == "member":
                     if res_find is None:
-                        ansible_module.fail_json(
-                            msg="No user '%s'" % name)
+                        ansible_module.fail_json(msg=f"No user '{name}'")
 
                     # Ensure managers are present
-                    manager_add = gen_add_list(
-                        manager, res_find.get("manager"))
+                    manager_add = gen_add_list(manager, res_find.get("manager"))
                     if manager_add is not None and len(manager_add) > 0:
-                        commands.append([name, "user_add_manager",
-                                         {
-                                             "user": manager_add,
-                                         }])
+                        commands.append(
+                            [
+                                name,
+                                "user_add_manager",
+                                {
+                                    "user": manager_add,
+                                },
+                            ]
+                        )
 
                     # Principals need to be added and removed one by one,
                     # because if entry already exists, the processing of
@@ -1627,14 +1962,19 @@ def main():
 
                     # Ensure principals are present
                     principal_add = gen_add_list(
-                        principal, res_find.get("krbprincipalname"))
+                        principal, res_find.get("krbprincipalname")
+                    )
                     if principal_add is not None and len(principal_add) > 0:
                         for _principal in principal_add:
-                            commands.append([name, "user_add_principal",
-                                             {
-                                                 "krbprincipalname":
-                                                 _principal,
-                                             }])
+                            commands.append(
+                                [
+                                    name,
+                                    "user_add_principal",
+                                    {
+                                        "krbprincipalname": _principal,
+                                    },
+                                ]
+                            )
 
                     # Certificates need to be added and removed one by one,
                     # because if entry already exists, the processing of
@@ -1643,15 +1983,19 @@ def main():
 
                     # Ensure certificates are present
                     certificate_add = gen_add_list(
-                        certificate, res_find.get("usercertificate"))
-                    if certificate_add is not None and \
-                       len(certificate_add) > 0:
+                        certificate, res_find.get("usercertificate")
+                    )
+                    if certificate_add is not None and len(certificate_add) > 0:
                         for _certificate in certificate_add:
-                            commands.append([name, "user_add_cert",
-                                             {
-                                                 "usercertificate":
-                                                 _certificate,
-                                             }])
+                            commands.append(
+                                [
+                                    name,
+                                    "user_add_cert",
+                                    {
+                                        "usercertificate": _certificate,
+                                    },
+                                ]
+                            )
 
                     # certmapdata need to be added and removed one by one,
                     # because issuer and subject can only be done one by
@@ -1659,12 +2003,17 @@ def main():
 
                     # Ensure certmapdata are present
                     certmapdata_add = gen_add_list(
-                        certmapdata, res_find.get("ipacertmapdata"))
-                    if certmapdata_add is not None and \
-                       len(certmapdata_add) > 0:
+                        certmapdata, res_find.get("ipacertmapdata")
+                    )
+                    if certmapdata_add is not None and len(certmapdata_add) > 0:
                         for _data in certmapdata_add:
-                            commands.append([name, "user_add_certmapdata",
-                                             gen_certmapdata_args(_data)])
+                            commands.append(
+                                [
+                                    name,
+                                    "user_add_certmapdata",
+                                    gen_certmapdata_args(_data),
+                                ]
+                            )
 
             elif state == "absent":
                 if action == "user":
@@ -1672,24 +2021,28 @@ def main():
                         args = {}
                         if preserve is not None:
                             args["preserve"] = preserve
-                        if (
-                            not res_find.get("preserved", False)
-                            or not args.get("preserve", False)
+                        if not res_find.get("preserved", False) or not args.get(
+                            "preserve", False
                         ):
                             commands.append([name, "user_del", args])
                 elif action == "member":
                     if res_find is None:
-                        ansible_module.fail_json(
-                            msg="No user '%s'" % name)
+                        ansible_module.fail_json(msg=f"No user '{name}'")
 
                     # Ensure managers are absent
                     manager_del = gen_intersection_list(
-                        manager, res_find.get("manager"))
+                        manager, res_find.get("manager")
+                    )
                     if manager_del is not None and len(manager_del) > 0:
-                        commands.append([name, "user_remove_manager",
-                                         {
-                                             "user": manager_del,
-                                         }])
+                        commands.append(
+                            [
+                                name,
+                                "user_remove_manager",
+                                {
+                                    "user": manager_del,
+                                },
+                            ]
+                        )
 
                     # Principals need to be added and removed one by one,
                     # because if entry already exists, the processing of
@@ -1698,12 +2051,18 @@ def main():
 
                     # Ensure principals are absent
                     principal_del = gen_intersection_list(
-                        principal, res_find.get("krbprincipalname"))
+                        principal, res_find.get("krbprincipalname")
+                    )
                     if principal_del is not None and len(principal_del) > 0:
-                        commands.append([name, "user_remove_principal",
-                                         {
-                                             "krbprincipalname": principal_del,
-                                         }])
+                        commands.append(
+                            [
+                                name,
+                                "user_remove_principal",
+                                {
+                                    "krbprincipalname": principal_del,
+                                },
+                            ]
+                        )
 
                     # Certificates need to be added and removed one by one,
                     # because if entry already exists, the processing of
@@ -1712,15 +2071,19 @@ def main():
 
                     # Ensure certificates are absent
                     certificate_del = gen_intersection_list(
-                        certificate, res_find.get("usercertificate"))
-                    if certificate_del is not None and \
-                       len(certificate_del) > 0:
+                        certificate, res_find.get("usercertificate")
+                    )
+                    if certificate_del is not None and len(certificate_del) > 0:
                         for _certificate in certificate_del:
-                            commands.append([name, "user_remove_cert",
-                                             {
-                                                 "usercertificate":
-                                                 _certificate,
-                                             }])
+                            commands.append(
+                                [
+                                    name,
+                                    "user_remove_cert",
+                                    {
+                                        "usercertificate": _certificate,
+                                    },
+                                ]
+                            )
 
                     # certmapdata need to be added and removed one by one,
                     # because issuer and subject can only be done one by
@@ -1728,57 +2091,67 @@ def main():
 
                     # Ensure certmapdata are absent
                     certmapdata_del = gen_intersection_list(
-                        certmapdata, res_find.get("ipacertmapdata"))
-                    if certmapdata_del is not None and \
-                       len(certmapdata_del) > 0:
+                        certmapdata, res_find.get("ipacertmapdata")
+                    )
+                    if certmapdata_del is not None and len(certmapdata_del) > 0:
                         # Using issuer and subject can only be done one by
                         # one reliably (https://pagure.io/freeipa/issue/8097)
                         for _data in certmapdata_del:
-                            commands.append([name, "user_remove_certmapdata",
-                                             gen_certmapdata_args(_data)])
+                            commands.append(
+                                [
+                                    name,
+                                    "user_remove_certmapdata",
+                                    gen_certmapdata_args(_data),
+                                ]
+                            )
             elif state == "undeleted":
                 if res_find is not None:
                     if res_find.get("preserved", False):
                         commands.append([name, "user_undel", {}])
                 else:
-                    raise ValueError("No user '%s'" % name)
+                    raise ValueError(f"No user '{name}'")
 
             elif state == "enabled":
                 if res_find is not None:
                     if res_find["nsaccountlock"]:
                         commands.append([name, "user_enable", {}])
                 else:
-                    raise ValueError("No user '%s'" % name)
+                    raise ValueError(f"No user '{name}'")
 
             elif state == "disabled":
                 if res_find is not None:
                     if not res_find["nsaccountlock"]:
                         commands.append([name, "user_disable", {}])
                 else:
-                    raise ValueError("No user '%s'" % name)
+                    raise ValueError(f"No user '{name}'")
 
             elif state == "unlocked":
                 if res_find is not None:
                     commands.append([name, "user_unlock", {}])
                 else:
-                    raise ValueError("No user '%s'" % name)
+                    raise ValueError(f"No user '{name}'")
 
             elif state == "renamed":
                 if res_find is None:
-                    ansible_module.fail_json(msg="No user '%s'" % name)
+                    ansible_module.fail_json(msg=f"No user '{name}'")
                 else:
                     if rename != name:
-                        commands.append([name, 'user_mod', {"rename": rename}])
+                        commands.append([name, "user_mod", {"rename": rename}])
             else:
-                ansible_module.fail_json(msg="Unkown state '%s'" % state)
+                ansible_module.fail_json(msg=f"Unkown state '{state}'")
 
         del user_set
 
         # Execute commands
 
         changed = ansible_module.execute_ipa_commands(
-            commands, result_handler, batch=True, keeponly=["randompassword"],
-            exit_args=exit_args, single_user=users is None)
+            commands,
+            result_handler,
+            batch=True,
+            keeponly=["randompassword"],
+            exit_args=exit_args,
+            single_user=users is None,
+        )
 
     # Done
     ansible_module.exit_json(changed=changed, user=exit_args)

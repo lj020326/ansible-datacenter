@@ -1,8 +1,5 @@
 ## source: https://github.com/freeipa/ansible-freeipa
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
     "metadata_version": "1.0",
@@ -11,7 +8,7 @@ ANSIBLE_METADATA = {
 }
 
 
-DOCUMENTATION = '''
+DOCUMENTATION = """
 ---
 module: ipadnsforwardzone
 author:
@@ -75,9 +72,9 @@ options:
     required: false
     type: bool
     aliases: ["managedby"]
-'''
+"""
 
-EXAMPLES = '''
+EXAMPLES = """
 # Ensure dns zone is present
 - ipadnsforwardzone:
     ipaadmin_password: SomeADMINpassword
@@ -105,27 +102,25 @@ EXAMPLES = '''
     ipaadmin_password: SomeADMINpassword
     name: example.com
     state: absent
-'''
+"""
 
-RETURN = '''
-'''
+RETURN = """
+"""
 
 
+from ansible.module_utils.ansible_freeipa_module import (
+    IPAAnsibleModule,
+    compare_args_ipa,
+)
 from ansible.module_utils.common.text.converters import to_text
-from ansible.module_utils.ansible_freeipa_module import \
-    IPAAnsibleModule, compare_args_ipa
 
 
 def find_dnsforwardzone(module, name):
-    _args = {
-        "all": True,
-        "idnsname": name
-    }
+    _args = {"all": True, "idnsname": name}
     _result = module.ipa_command("dnsforwardzone_find", name, _args)
 
     if len(_result["result"]) > 1:
-        module.fail_json(
-            msg="There is more than one dnsforwardzone '%s'" % (name))
+        module.fail_json(msg=f"There is more than one dnsforwardzone '{name}'")
     elif len(_result["result"]) == 1:
         return _result["result"][0]
 
@@ -151,7 +146,7 @@ def forwarder_list(forwarders):
         return None
     fwd_list = []
     for forwarder in forwarders:
-        if forwarder.get('port', None) is not None:
+        if forwarder.get("port", None) is not None:
             formatter = "{ip_address} port {port}"
         else:
             formatter = "{ip_address}"
@@ -174,30 +169,45 @@ def fix_resource_data_types(resource):
 
 def main():
     ansible_module = IPAAnsibleModule(
-        argument_spec=dict(
+        argument_spec={
             # general
-            name=dict(type="list", elements="str", aliases=["cn"],
-                      required=True),
-            forwarders=dict(type="list", default=None, required=False,
-                            aliases=["idnsforwarders"], elements='dict',
-                            options=dict(
-                                 ip_address=dict(type='str', required=True),
-                                 port=dict(type='int', required=False,
-                                           default=None),
-                            )),
-            forwardpolicy=dict(type='str',
-                               aliases=["idnsforwardpolicy", "forward_policy"],
-                               required=False,
-                               choices=['only', 'first', 'none']),
-            skip_overlap_check=dict(type='bool', required=False),
-            permission=dict(type='bool', required=False,
-                            aliases=['managedby']),
-            action=dict(type="str", default="dnsforwardzone",
-                        choices=["member", "dnsforwardzone"]),
+            "name": {
+                "type": "list",
+                "elements": "str",
+                "aliases": ["cn"],
+                "required": True,
+            },
+            "forwarders": {
+                "type": "list",
+                "default": None,
+                "required": False,
+                "aliases": ["idnsforwarders"],
+                "elements": "dict",
+                "options": {
+                    "ip_address": {"type": "str", "required": True},
+                    "port": {"type": "int", "required": False, "default": None},
+                },
+            },
+            "forwardpolicy": {
+                "type": "str",
+                "aliases": ["idnsforwardpolicy", "forward_policy"],
+                "required": False,
+                "choices": ["only", "first", "none"],
+            },
+            "skip_overlap_check": {"type": "bool", "required": False},
+            "permission": {"type": "bool", "required": False, "aliases": ["managedby"]},
+            "action": {
+                "type": "str",
+                "default": "dnsforwardzone",
+                "choices": ["member", "dnsforwardzone"],
+            },
             # state
-            state=dict(type='str', default='present',
-                       choices=['present', 'absent', 'enabled', 'disabled']),
-        ),
+            "state": {
+                "type": "str",
+                "default": "present",
+                "choices": ["present", "absent", "enabled", "disabled"],
+            },
+        },
         supports_check_mode=True,
     )
 
@@ -206,17 +216,15 @@ def main():
     # Get parameters
     names = ansible_module.params_get("name")
     action = ansible_module.params_get("action")
-    forwarders = forwarder_list(
-        ansible_module.params_get("forwarders"))
+    forwarders = forwarder_list(ansible_module.params_get("forwarders"))
     forwardpolicy = ansible_module.params_get("forwardpolicy")
     skip_overlap_check = ansible_module.params_get("skip_overlap_check")
     permission = ansible_module.params_get("permission")
     state = ansible_module.params_get("state")
 
-    if state == 'present' and len(names) != 1:
-        ansible_module.fail_json(
-            msg="Only one dnsforwardzone can be added at a time.")
-    if state == 'absent' and len(names) < 1:
+    if state == "present" and len(names) != 1:
+        ansible_module.fail_json(msg="Only one dnsforwardzone can be added at a time.")
+    if state == "absent" and len(names) < 1:
         ansible_module.fail_json(msg="No name given.")
 
     # absent stae means delete if the action is NOT member but update if it is
@@ -235,17 +243,13 @@ def main():
     if state in ["enabled", "disabled"]:
         if action == "member":
             ansible_module.fail_json(
-                msg="Action `member` cannot be used with state `%s`"
-                    % (state))
-        invalid = [
-            "forwarders", "forwardpolicy", "skip_overlap_check", "permission"
-        ]
+                msg=f"Action `member` cannot be used with state `{state}`"
+            )
+        invalid = ["forwarders", "forwardpolicy", "skip_overlap_check", "permission"]
         wants_enable = state == "enabled"
 
     if operation == "del":
-        invalid = [
-            "forwarders", "forwardpolicy", "skip_overlap_check", "permission"
-        ]
+        invalid = ["forwarders", "forwardpolicy", "skip_overlap_check", "permission"]
 
     ansible_module.params_fail_used_invalid(invalid, state, action)
 
@@ -256,7 +260,6 @@ def main():
 
     # Connect to IPA API
     with ansible_module.ipa_connect():
-
         # we need to determine 3 variables
         # args = the values we want to change/set
         # command = the ipa api command to call del, add, or mod
@@ -271,16 +274,14 @@ def main():
             existing_resource = find_dnsforwardzone(ansible_module, name)
 
             # validate parameters
-            if state == 'present':
-                if existing_resource is None and not forwarders:
-                    ansible_module.fail_json(msg='No forwarders specified.')
+            if state == "present" and existing_resource is None and not forwarders:
+                ansible_module.fail_json(msg="No forwarders specified.")
 
             if existing_resource is None:
                 if operation == "add":
                     # does not exist but should be present
                     # determine args
-                    args = gen_args(forwarders, forwardpolicy,
-                                    skip_overlap_check)
+                    args = gen_args(forwarders, forwardpolicy, skip_overlap_check)
                     # set command
                     command = "dnsforwardzone_add"
                     # enabled or disabled?
@@ -288,37 +289,34 @@ def main():
                 elif operation == "update":
                     # does not exist and is updating
                     # trying to update something that doesn't exist, so error
-                    ansible_module.fail_json(
-                        msg="dnsforwardzone '%s' not found." % (name))
+                    ansible_module.fail_json(msg=f"dnsforwardzone '{name}' not found.")
 
                 elif operation == "del":
                     # there's nothnig to do.
                     continue
 
-            else:   # existing_resource is not None
+            else:  # existing_resource is not None
                 fix_resource_data_types(existing_resource)
                 if state != "absent":
                     if forwarders:
                         forwarders = list(
-                            set(existing_resource["idnsforwarders"]
-                                + forwarders))
+                            set(existing_resource["idnsforwarders"] + forwarders)
+                        )
                 else:
                     if forwarders:
                         forwarders = list(
-                            set(existing_resource["idnsforwarders"])
-                            - set(forwarders))
+                            set(existing_resource["idnsforwarders"]) - set(forwarders)
+                        )
 
                 if operation == "add":
                     # exists and should be present, has it changed?
                     # determine args
-                    args = gen_args(
-                        forwarders, forwardpolicy, skip_overlap_check)
-                    if 'skip_overlap_check' in args:
-                        del args['skip_overlap_check']
+                    args = gen_args(forwarders, forwardpolicy, skip_overlap_check)
+                    if "skip_overlap_check" in args:
+                        del args["skip_overlap_check"]
 
                     # set command
-                    if not compare_args_ipa(
-                            ansible_module, args, existing_resource):
+                    if not compare_args_ipa(ansible_module, args, existing_resource):
                         command = "dnsforwardzone_mod"
 
                 elif operation == "del":
@@ -330,28 +328,23 @@ def main():
                 elif operation == "update":
                     # exists and is updating
                     # calculate the new forwarders and mod
-                    args = gen_args(
-                        forwarders, forwardpolicy, skip_overlap_check)
+                    args = gen_args(forwarders, forwardpolicy, skip_overlap_check)
                     if "skip_overlap_check" in args:
-                        del args['skip_overlap_check']
+                        del args["skip_overlap_check"]
 
                     # command
-                    if not compare_args_ipa(
-                            ansible_module, args, existing_resource):
+                    if not compare_args_ipa(ansible_module, args, existing_resource):
                         command = "dnsforwardzone_mod"
 
-            if state in ['enabled', 'disabled']:
+            if state in ["enabled", "disabled"]:
                 if existing_resource is not None:
                     # FreeIPA 4.9.10+ and 4.10 use proper mapping for
                     # boolean values, so we need to convert it to str
                     # for comparison.
                     # See: https://github.com/freeipa/freeipa/pull/6294
-                    is_enabled = (
-                        str(existing_resource["idnszoneactive"][0]).upper()
-                    )
+                    is_enabled = str(existing_resource["idnszoneactive"][0]).upper()
                 else:
-                    ansible_module.fail_json(
-                        msg="dnsforwardzone '%s' not found." % (name))
+                    ansible_module.fail_json(msg=f"dnsforwardzone '{name}' not found.")
 
             # does the enabled state match what we want (if we care)
             if is_enabled != "IGNORE":
@@ -368,20 +361,15 @@ def main():
                 if existing_resource is None:
                     managedby = None
                 else:
-                    managedby = existing_resource.get('managedby', None)
+                    managedby = existing_resource.get("managedby", None)
                 if permission and managedby is None:
-                    commands.append(
-                        [name, 'dnsforwardzone_add_permission', {}]
-                    )
+                    commands.append([name, "dnsforwardzone_add_permission", {}])
                 elif not permission and managedby is not None:
-                    commands.append(
-                        [name, 'dnsforwardzone_remove_permission', {}]
-                    )
+                    commands.append([name, "dnsforwardzone_remove_permission", {}])
 
             # Check mode exit
             if ansible_module.check_mode:
-                ansible_module.exit_json(changed=len(commands) > 0,
-                                         **exit_args)
+                ansible_module.exit_json(changed=len(commands) > 0, **exit_args)
 
             # Execute commands
             for _name, command, args in commands:

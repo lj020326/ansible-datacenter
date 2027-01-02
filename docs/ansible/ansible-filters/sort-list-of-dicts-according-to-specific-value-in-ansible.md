@@ -17,7 +17,7 @@ my_users:
 
 ```
 
-I would like to sort it according to the 'age' field and print it again using a method similar to the following. 
+I would like to sort it according to the 'age' field and print it again using a method similar to the following.
 
 ```
   tasks:
@@ -37,13 +37,13 @@ You can write a simple filter plugin in Python:
 class FilterModule(object):
     def filters(self):
         return {
-            'sortbysubkey': self.sortbysubkey,
+            "sortbysubkey": self.sortbysubkey,
         }
 
     def sortbysubkey(self, dictlist_to_sort, sorting_key):
         return sorted(dictlist_to_sort, key=lambda item: item.get(sorting_key))
-        #return dictlist_to_sort.sort(key=lambda item: item.get(sorting_key))
-        #return sorted(dictlist_to_sort, key=lambda x: x[1][sorting_key])
+        # return dictlist_to_sort.sort(key=lambda item: item.get(sorting_key))
+        # return sorted(dictlist_to_sort, key=lambda x: x[1][sorting_key])
 ```
 
 Then use the custom filter to sort the list of dicts:
@@ -58,4 +58,4 @@ Then use the custom filter to sort the list of dicts:
 
 * https://therenegadecoder.com/code/how-to-sort-a-list-of-dictionaries-in-python/
 * https://stackoverflow.com/questions/51864288/sort-dict-according-to-specific-value-in-ansible
-* 
+*

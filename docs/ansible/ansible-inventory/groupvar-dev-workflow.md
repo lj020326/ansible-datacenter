@@ -12,7 +12,7 @@ At a high level, the process of adding/removing inventory groups consists of the
 3) map hosts into the _child (purpose|environment)-specific group_ in the respective environment `hosts.yml`.
 4) run [script to synchronize environment symlinks](./../../../verify_inventory.py).
 5) run [script to perform inventory verification tests](./../../../verify_inventory.py).
-6) Commit/Push the inventory groupvars code change(s). 
+6) Commit/Push the inventory groupvars code change(s).
 
 ## Inventory Group Development Process Details/Examples
 
@@ -121,11 +121,11 @@ ljohnson@ansible01.dev.dettonville.int[aap-inventory](develop-lj)$ ./verify_inve
 ljohnson@ansible01.dev.dettonville.int[aap-inventory](develop-lj)$
 ```
 
-Running the synchronization will only need to be done upon adding or removing a `group_vars` file. 
+Running the synchronization will only need to be done upon adding or removing a `group_vars` file.
 
 The `group_vars` synchronization script enforces:
 
-1) highly efficient `group_vars` development workflow 
+1) highly efficient `group_vars` development workflow
 2) maintaining all `group_vars` in a _DRY_/_deduplicated_ method
 3) consolidated env-specific `group_vars` files available across all inventory child directories
 
@@ -156,7 +156,7 @@ ljohnson@ansible01.dev.dettonville.int[aap-inventory](develop-lj)$ ./verify_inve
 [INFO   ] verify_inventory.py: OVERALL INVENTORY TEST RESULTS
 [INFO   ] verify_inventory.py: TOTAL FAILED=0
 [INFO   ] verify_inventory.py: TEST SUCCEEDED!
-ljohnson@ansible01.dev.dettonville.int[aap-inventory](develop-lj)$ 
+ljohnson@ansible01.dev.dettonville.int[aap-inventory](develop-lj)$
 ```
 
 __Resolve any/all reported inventory issue(s) if any exist and repeat this step until none exist.__
@@ -167,8 +167,8 @@ After successful test, then add, commit, and push the inventory groupvars code c
 
 E.g., given a example feature branch named "feature/INFRA-1234", the git code commit/push process is accomplished with:
 ```shell
-ljohnson@ansible01.dev.dettonville.int[aap-inventory](develop-lj)$ git add . 
-ljohnson@ansible01.dev.dettonville.int[aap-inventory](develop-lj)$ git commit -m "AIM-1234 - inventory group enhancements" 
+ljohnson@ansible01.dev.dettonville.int[aap-inventory](develop-lj)$ git add .
+ljohnson@ansible01.dev.dettonville.int[aap-inventory](develop-lj)$ git commit -m "AIM-1234 - inventory group enhancements"
 ljohnson@ansible01.dev.dettonville.int[aap-inventory](develop-lj)$ git push origin develop-lj
 ```
 
@@ -181,23 +181,23 @@ The inventory test pipeline will execute the same inventory test script (run-inv
 Make sure to pull in the latest default upstream branch ('development') code changes and switch to the upstream branch ('development'):
 
 ```shell
-ljohnson@ansible01.dev.dettonville.int[aap-inventory](develop-lj)$ git fetch origin development:development 
+ljohnson@ansible01.dev.dettonville.int[aap-inventory](develop-lj)$ git fetch origin development:development
 ## or if older git version, use 'git checkout development'
-ljohnson@ansible01.dev.dettonville.int[aap-inventory](develop-lj)$ git switch development  
-ljohnson@ansible01.dev.dettonville.int[aap-inventory](development)$ 
+ljohnson@ansible01.dev.dettonville.int[aap-inventory](develop-lj)$ git switch development
+ljohnson@ansible01.dev.dettonville.int[aap-inventory](development)$
 ```
 
 Create the feature branch locally or using the equivalent branch create button from the Jira UI:
 
 ```shell
 ljohnson@ansible01.dev.dettonville.int[aap-inventory](development)$ git checkout -b feature/AIM-1234
-ljohnson@ansible01.dev.dettonville.int[aap-inventory](feature/AIM-1234)$  
+ljohnson@ansible01.dev.dettonville.int[aap-inventory](feature/AIM-1234)$
 ```
 
 Make sure to set/push the feature upstream branch to same origin feature branch:
 
 ```shell
-ljohnson@ansible01.dev.dettonville.int[aap-inventory](feature/AIM-1234)$ git push -u origin feature/AIM-1234 
+ljohnson@ansible01.dev.dettonville.int[aap-inventory](feature/AIM-1234)$ git push -u origin feature/AIM-1234
 ```
 
 Copy the changes made in the developer's branch in the 'inventory/' directory to the feature branch:
@@ -259,7 +259,7 @@ python3 verify_inventory.py test -r .test-results/junit-inventory-report.xml
 Add, commit and push the feature branch changes:
 ```shell
 ljohnson@ansible01.dev.dettonville.int[aap-inventory](feature/AIM-1234)$ git add .
-ljohnson@ansible01.dev.dettonville.int[aap-inventory](feature/AIM-1234)$ git commit -m "AIM-1234 - inventory group enhancements" 
+ljohnson@ansible01.dev.dettonville.int[aap-inventory](feature/AIM-1234)$ git commit -m "AIM-1234 - inventory group enhancements"
 ljohnson@ansible01.dev.dettonville.int[aap-inventory](feature/AIM-1234)$ git push origin feature/AIM-1234
 ```
 
@@ -398,7 +398,7 @@ Upon promotion into any upper environment, the developer/operator can use the sa
 
 The assumption is that the same test groups exist across all environment but with environment-specific hosts mapped into the test groups for each environment.
 
-For example, for the ntp playbook mentioned earlier, in all environments, the test group `testgroup_ntp` should exist.  
+For example, for the ntp playbook mentioned earlier, in all environments, the test group `testgroup_ntp` should exist.
 Then the test group hosts yaml (e.g., `TEST/testgroup_lnx.yml`) specifies the environment-specific hosts that belong to the test group `testgroup_ntp`.
 
 ### TEST group configuration across environments

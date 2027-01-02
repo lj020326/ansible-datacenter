@@ -1,8 +1,5 @@
 ## source: https://github.com/freeipa/ansible-freeipa
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
     "metadata_version": "1.0",
@@ -11,7 +8,7 @@ ANSIBLE_METADATA = {
 }
 
 
-DOCUMENTATION = '''
+DOCUMENTATION = """
 ---
 module: ipaconfig
 author:
@@ -171,9 +168,9 @@ options:
           and SID generation to be activated.
         required: false
         type: bool
-'''
+"""
 
-EXAMPLES = '''
+EXAMPLES = """
 ---
 - name: Playbook to handle global configuration options
   hosts: ipaserver
@@ -210,9 +207,9 @@ EXAMPLES = '''
         ipaadmin_password: SomeADMINpassword
         enable_sid: yes
         netbios_name: IPADOM
-'''
+"""
 
-RETURN = '''
+RETURN = """
 config:
   description: Dict of all global config options
   returned: When no options are set
@@ -320,11 +317,14 @@ config:
         description: NetBIOS name of the IPA domain. Requires IPA 4.9.8+.
         type: str
         returned: if enable_sid is True
-'''
+"""
 
 
-from ansible.module_utils.ansible_freeipa_module import \
-    IPAAnsibleModule, compare_args_ipa, ipalib_errors
+from ansible.module_utils.ansible_freeipa_module import (
+    IPAAnsibleModule,
+    compare_args_ipa,
+    ipalib_errors,
+)
 
 
 def config_show(module):
@@ -336,7 +336,7 @@ def config_show(module):
 def get_netbios_name(module):
     try:
         _result = module.ipa_command_no_name("trustconfig_show", {"all": True})
-    except Exception:  # pylint: disable=broad-except
+    except ipalib_errors.PublicError:
         return None
     return _result["result"]["ipantflatname"][0]
 
@@ -349,73 +349,145 @@ def is_enable_sid(module):
         return False
     _result = module.ipa_command("group_show", "admins", {"all": True})
     sid = _result["result"].get("ipantsecurityidentifier", [""])
-    if not sid[0].endswith("-512"):
-        return False
-    return True
+    return sid[0].endswith("-512")
 
 
 def main():
     ansible_module = IPAAnsibleModule(
-        argument_spec=dict(
+        argument_spec={
             # general
-            maxusername=dict(type="int", required=False,
-                             aliases=['ipamaxusernamelength']),
-            maxhostname=dict(type="int", required=False,
-                             aliases=['ipamaxhostnamelength']),
-            homedirectory=dict(type="str", required=False,
-                               aliases=['ipahomesrootdir']),
-            defaultshell=dict(type="str", required=False,
-                              aliases=['ipadefaultloginshell',
-                                       'loginshell']),
-            defaultgroup=dict(type="str", required=False,
-                              aliases=['ipadefaultprimarygroup']),
-            emaildomain=dict(type="str", required=False,
-                             aliases=['ipadefaultemaildomain']),
-            searchtimelimit=dict(type="int", required=False,
-                                 aliases=['ipasearchtimelimit']),
-            searchrecordslimit=dict(type="int", required=False,
-                                    aliases=['ipasearchrecordslimit']),
-            usersearch=dict(type="list", elements="str", required=False,
-                            aliases=['ipausersearchfields']),
-            groupsearch=dict(type="list", elements="str", required=False,
-                             aliases=['ipagroupsearchfields']),
-            enable_migration=dict(type="bool", required=False,
-                                  aliases=['ipamigrationenabled']),
-            groupobjectclasses=dict(type="list", elements="str",
-                                    required=False,
-                                    aliases=['ipagroupobjectclasses']),
-            userobjectclasses=dict(type="list", elements="str", required=False,
-                                   aliases=['ipauserobjectclasses']),
-            pwdexpnotify=dict(type="int", required=False,
-                              aliases=['ipapwdexpadvnotify']),
-            configstring=dict(type="list", elements="str", required=False,
-                              aliases=['ipaconfigstring'],
-                              choices=["AllowNThash",
-                                       "KDC:Disable Last Success",
-                                       "KDC:Disable Lockout",
-                                       "KDC:Disable Default Preauth for SPNs",
-                                       ""]),  # noqa E128
-            selinuxusermaporder=dict(type="list", elements="str",
-                                     required=False,
-                                     aliases=['ipaselinuxusermaporder']),
-            selinuxusermapdefault=dict(type="str", required=False,
-                                       aliases=['ipaselinuxusermapdefault']),
-            pac_type=dict(type="list", elements="str", required=False,
-                          aliases=["ipakrbauthzdata"],
-                          choices=["MS-PAC", "PAD", "nfs:NONE", ""]),
-            user_auth_type=dict(type="list", elements="str", required=False,
-                                choices=["password", "radius", "otp",
-                                         "pkinit", "hardened", "idp",
-                                         "disabled", ""],
-                                aliases=["ipauserauthtype"]),
-            ca_renewal_master_server=dict(type="str", required=False),
-            domain_resolution_order=dict(type="list", elements="str",
-                                         required=False,
-                                         aliases=["ipadomainresolutionorder"]),
-            enable_sid=dict(type="bool", required=False),
-            add_sids=dict(type="bool", required=False),
-            netbios_name=dict(type="str", required=False),
-        ),
+            "maxusername": {
+                "type": "int",
+                "required": False,
+                "aliases": ["ipamaxusernamelength"],
+            },
+            "maxhostname": {
+                "type": "int",
+                "required": False,
+                "aliases": ["ipamaxhostnamelength"],
+            },
+            "homedirectory": {
+                "type": "str",
+                "required": False,
+                "aliases": ["ipahomesrootdir"],
+            },
+            "defaultshell": {
+                "type": "str",
+                "required": False,
+                "aliases": ["ipadefaultloginshell", "loginshell"],
+            },
+            "defaultgroup": {
+                "type": "str",
+                "required": False,
+                "aliases": ["ipadefaultprimarygroup"],
+            },
+            "emaildomain": {
+                "type": "str",
+                "required": False,
+                "aliases": ["ipadefaultemaildomain"],
+            },
+            "searchtimelimit": {
+                "type": "int",
+                "required": False,
+                "aliases": ["ipasearchtimelimit"],
+            },
+            "searchrecordslimit": {
+                "type": "int",
+                "required": False,
+                "aliases": ["ipasearchrecordslimit"],
+            },
+            "usersearch": {
+                "type": "list",
+                "elements": "str",
+                "required": False,
+                "aliases": ["ipausersearchfields"],
+            },
+            "groupsearch": {
+                "type": "list",
+                "elements": "str",
+                "required": False,
+                "aliases": ["ipagroupsearchfields"],
+            },
+            "enable_migration": {
+                "type": "bool",
+                "required": False,
+                "aliases": ["ipamigrationenabled"],
+            },
+            "groupobjectclasses": {
+                "type": "list",
+                "elements": "str",
+                "required": False,
+                "aliases": ["ipagroupobjectclasses"],
+            },
+            "userobjectclasses": {
+                "type": "list",
+                "elements": "str",
+                "required": False,
+                "aliases": ["ipauserobjectclasses"],
+            },
+            "pwdexpnotify": {
+                "type": "int",
+                "required": False,
+                "aliases": ["ipapwdexpadvnotify"],
+            },
+            "configstring": {
+                "type": "list",
+                "elements": "str",
+                "required": False,
+                "aliases": ["ipaconfigstring"],
+                "choices": [
+                    "AllowNThash",
+                    "KDC:Disable Last Success",
+                    "KDC:Disable Lockout",
+                    "KDC:Disable Default Preauth for SPNs",
+                    "",
+                ],
+            },
+            "selinuxusermaporder": {
+                "type": "list",
+                "elements": "str",
+                "required": False,
+                "aliases": ["ipaselinuxusermaporder"],
+            },
+            "selinuxusermapdefault": {
+                "type": "str",
+                "required": False,
+                "aliases": ["ipaselinuxusermapdefault"],
+            },
+            "pac_type": {
+                "type": "list",
+                "elements": "str",
+                "required": False,
+                "aliases": ["ipakrbauthzdata"],
+                "choices": ["MS-PAC", "PAD", "nfs:NONE", ""],
+            },
+            "user_auth_type": {
+                "type": "list",
+                "elements": "str",
+                "required": False,
+                "choices": [
+                    "password",
+                    "radius",
+                    "otp",
+                    "pkinit",
+                    "hardened",
+                    "idp",
+                    "disabled",
+                    "",
+                ],
+                "aliases": ["ipauserauthtype"],
+            },
+            "ca_renewal_master_server": {"type": "str", "required": False},
+            "domain_resolution_order": {
+                "type": "list",
+                "elements": "str",
+                "required": False,
+                "aliases": ["ipadomainresolutionorder"],
+            },
+            "enable_sid": {"type": "bool", "required": False},
+            "add_sids": {"type": "bool", "required": False},
+            "netbios_name": {"type": "str", "required": False},
+        },
         supports_check_mode=True,
     )
 
@@ -456,30 +528,28 @@ def main():
     params = {}
     for x in field_map:
         val = ansible_module.params_get(
-            x, allow_empty_list_item=x in allow_empty_list_item)
+            x, allow_empty_list_item=x in allow_empty_list_item
+        )
 
         if val is not None:
             params[field_map.get(x, x)] = val
 
     if params.get("ipamigrationenabled") is not None:
-        params["ipamigrationenabled"] = \
-            str(params["ipamigrationenabled"]).upper()
+        params["ipamigrationenabled"] = str(params["ipamigrationenabled"]).upper()
 
     if params.get("ipaselinuxusermaporder", None):
-        params["ipaselinuxusermaporder"] = \
-            "$".join(params["ipaselinuxusermaporder"])
+        params["ipaselinuxusermaporder"] = "$".join(params["ipaselinuxusermaporder"])
 
     if params.get("ipadomainresolutionorder", None):
-        params["ipadomainresolutionorder"] = \
-            ":".join(params["ipadomainresolutionorder"])
+        params["ipadomainresolutionorder"] = ":".join(
+            params["ipadomainresolutionorder"]
+        )
 
     if params.get("ipausersearchfields", None):
-        params["ipausersearchfields"] = \
-            ",".join(params["ipausersearchfields"])
+        params["ipausersearchfields"] = ",".join(params["ipausersearchfields"])
 
     if params.get("ipagroupsearchfields", None):
-        params["ipagroupsearchfields"] = \
-            ",".join(params["ipagroupsearchfields"])
+        params["ipagroupsearchfields"] = ",".join(params["ipagroupsearchfields"])
 
     # verify limits on INT values.
     args_with_limits = [
@@ -492,8 +562,8 @@ def main():
     for arg, minimum, maximum in args_with_limits:
         if arg in params and (params[arg] > maximum or params[arg] < minimum):
             ansible_module.fail_json(
-                msg="Argument '%s' must be between %d and %d."
-                    % (arg, minimum, maximum))
+                msg=f"Argument '{arg}' must be between {minimum} and {maximum}."
+            )
 
     changed = False
     exit_args = {}
@@ -501,19 +571,22 @@ def main():
     # Connect to IPA API (enable_sid requires context == 'client')
     with ansible_module.ipa_connect(context="client"):
         has_enable_sid = ansible_module.ipa_command_param_exists(
-            "config_mod", "enable_sid")
+            "config_mod", "enable_sid"
+        )
 
         result = config_show(ansible_module)
 
         if params:
             # Verify ipauserauthtype(s)
-            if "ipauserauthtype" in params and params["ipauserauthtype"]:
+            if params.get("ipauserauthtype"):
                 _invalid = ansible_module.ipa_command_invalid_param_choices(
-                    "config_mod", "ipauserauthtype", params["ipauserauthtype"])
+                    "config_mod", "ipauserauthtype", params["ipauserauthtype"]
+                )
                 if _invalid:
                     ansible_module.fail_json(
-                        msg="The use of userauthtype '%s' is not "
-                        "supported by your IPA version" % "','".join(_invalid))
+                        msg="The use of userauthtype '{}' is not "
+                        "supported by your IPA version".format("','".join(_invalid))
+                    )
 
             enable_sid = params.get("enable_sid")
             sid_is_enabled = has_enable_sid and is_enable_sid(ansible_module)
@@ -524,10 +597,7 @@ def main():
             netbios_name = params.get("netbios_name")
             add_sids = params.get("add_sids")
             if has_enable_sid:
-                if (
-                    netbios_name
-                    and netbios_name == get_netbios_name(ansible_module)
-                ):
+                if netbios_name and netbios_name == get_netbios_name(ansible_module):
                     del params["netbios_name"]
                     netbios_name = None
                 if not add_sids and "add_sids" in params:
@@ -539,8 +609,8 @@ def main():
                         if not enable_sid:
                             ansible_module.fail_json(
                                 msg="SID generation must be enabled for "
-                                    "'netbios_name' and 'add_sids'. Use "
-                                    "'enable_sid: yes'."
+                                "'netbios_name' and 'add_sids'. Use "
+                                "'enable_sid: yes'."
                             )
                 else:
                     if sid_is_enabled and "enable_sid" in params:
@@ -550,51 +620,42 @@ def main():
                 if any([enable_sid, netbios_name, add_sids is not None]):
                     ansible_module.fail_json(
                         msg="This version of IPA does not support enable_sid, "
-                            "add_sids or netbios_name setting through the "
-                            "config module"
+                        "add_sids or netbios_name setting through the "
+                        "config module"
                     )
             params = {
-                k: v for k, v in params.items()
-                if k not in result or result[k] != v
+                k: v for k, v in params.items() if k not in result or result[k] != v
             }
             # Remove empty string args from params if result arg is not set
             for k in ["ipakrbauthzdata", "ipauserauthtype", "ipaconfigstring"]:
                 if k not in result and k in params and params[k] == [""]:
                     del params[k]
-            if params \
-               and not compare_args_ipa(ansible_module, params, result):
+            if params and not compare_args_ipa(ansible_module, params, result):
                 changed = True
                 if not ansible_module.check_mode:
                     try:
-                        ansible_module.ipa_command_no_name("config_mod",
-                                                           params)
+                        ansible_module.ipa_command_no_name("config_mod", params)
                     except ipalib_errors.EmptyModlist:
                         changed = False
         else:
-            del result['dn']
+            del result["dn"]
             type_map = {"str": str, "int": int, "list": list, "bool": bool}
             for key, value in result.items():
                 k = reverse_field_map.get(key, key)
                 if ansible_module.argument_spec.get(k):
-                    arg_type = ansible_module.argument_spec[k]['type']
-                    if k in (
-                        'ipaselinuxusermaporder', 'domain_resolution_order'
-                    ):
-                        exit_args[k] = result.get(key)[0].split('$')
-                    elif k in (
-                        'usersearch', 'groupsearch'
-                    ):
-                        exit_args[k] = result.get(key)[0].split(',')
+                    arg_type = ansible_module.argument_spec[k]["type"]
+                    if k in ("ipaselinuxusermaporder", "domain_resolution_order"):
+                        exit_args[k] = result.get(key)[0].split("$")
+                    elif k in ("usersearch", "groupsearch"):
+                        exit_args[k] = result.get(key)[0].split(",")
                     elif isinstance(value, str) and arg_type == "list":
                         exit_args[k] = [value]
-                    elif (
-                        isinstance(value, (tuple, list))
-                        and arg_type in ("str", "int")
+                    elif isinstance(value, (tuple, list)) and arg_type in (
+                        "str",
+                        "int",
                     ):
                         exit_args[k] = type_map[arg_type](value[0])
-                    elif (
-                        isinstance(value, (tuple, list)) and arg_type == "bool"
-                    ):
+                    elif isinstance(value, (tuple, list)) and arg_type == "bool":
                         # FreeIPA 4.9.10+ and 4.10 use proper mapping for
                         # boolean values, so we need to convert it to str
                         # for comparison.
@@ -602,8 +663,7 @@ def main():
                         exit_args[k] = str(value[0]).upper() == "TRUE"
                     else:
                         if arg_type not in type_map:
-                            raise ValueError(
-                                "Unexpected attribute type: %s" % arg_type)
+                            raise ValueError(f"Unexpected attribute type: {arg_type}")
                         exit_args[k] = type_map[arg_type](value)
             # Add empty pac_type and user_auth_type if they are not set
             for key in ["pac_type", "user_auth_type"]:

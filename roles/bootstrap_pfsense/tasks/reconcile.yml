@@ -1,0 +1,312 @@
+---
+
+- name: Validate HAProxy desired state
+  ansible.builtin.assert:
+    that:
+      - bootstrap_pfsense__haproxy_settings.enable | bool
+      - bootstrap_pfsense__haproxy_frontends | length > 0
+      - bootstrap_pfsense__haproxy_backends | length > 0
+    fail_msg: >-
+      The edge_services feature requires HAProxy to be enabled and at least one
+      frontend and backend to be declared in inventory.
+
+- name: Initialize HAProxy change tracking
+  ansible.builtin.set_fact:
+    bootstrap_pfsense__haproxy_config_changed: false
+
+- name: Read current HAProxy frontends
+  pfrest.pfsense.services_haproxy_frontends_info:
+    api_host: "{{ bootstrap_pfsense__api.host }}"
+    api_port: "{{ bootstrap_pfsense__api.port }}"
+    api_protocol: "{{ bootstrap_pfsense__api.protocol }}"
+    api_username: "{{ bootstrap_pfsense__api.username }}"
+    api_password: "{{ bootstrap_pfsense__api.password }}"
+    api_key: "{{ bootstrap_pfsense__api.key }}"
+    validate_certs: "{{ bootstrap_pfsense__api.validate_certs }}"
+  register: bootstrap_pfsense__current_frontends
+  no_log: true
+
+- name: Read current HAProxy backends
+  pfrest.pfsense.services_haproxy_backends_info:
+    api_host: "{{ bootstrap_pfsense__api.host }}"
+    api_port: "{{ bootstrap_pfsense__api.port }}"
+    api_protocol: "{{ bootstrap_pfsense__api.protocol }}"
+    api_username: "{{ bootstrap_pfsense__api.username }}"
+    api_password: "{{ bootstrap_pfsense__api.password }}"
+    api_key: "{{ bootstrap_pfsense__api.key }}"
+    validate_certs: "{{ bootstrap_pfsense__api.validate_certs }}"
+  register: bootstrap_pfsense__current_backends
+  no_log: true
+
+- name: Confirm HAProxy inventory reads succeeded
+  ansible.builtin.assert:
+    that:
+      - bootstrap_pfsense__current_frontends.data is defined
+      - bootstrap_pfsense__current_frontends.data is sequence
+      - bootstrap_pfsense__current_frontends.data is not string
+      - bootstrap_pfsense__current_backends.data is defined
+      - bootstrap_pfsense__current_backends.data is sequence
+      - bootstrap_pfsense__current_backends.data is not string
+    fail_msg: The pfSense API did not return HAProxy frontend and backend lists.
+
+- name: Ensure declared virtual IPs
+  pfrest.pfsense.firewall_virtual_ip:
+    api_host: "{{ bootstrap_pfsense__api.host }}"
+    api_port: "{{ bootstrap_pfsense__api.port }}"
+    api_protocol: "{{ bootstrap_pfsense__api.protocol }}"
+    api_username: "{{ bootstrap_pfsense__api.username }}"
+    api_password: "{{ bootstrap_pfsense__api.password }}"
+    api_key: "{{ bootstrap_pfsense__api.key }}"
+    validate_certs: "{{ bootstrap_pfsense__api.validate_certs }}"
+    mode: "{{ item.mode }}"
+    type: "{{ item.type | default('single') }}"
+    interface: "{{ item.interface }}"
+    subnet: "{{ item.subnet }}"
+    subnet_bits: "{{ item.subnet_bits }}"
+    descr: "{{ item.descr | default('') }}"
+    lookup_fields:
+      - interface
+      - subnet
+    state: present
+  loop: "{{ bootstrap_pfsense__virtual_ips }}"
+  loop_control:
+    label: "{{ item.interface }} {{ item.subnet }}"
+  register: bootstrap_pfsense__virtual_ip_results
+  no_log: true
+
+- name: Apply virtual IP configuration when changed
+  pfrest.pfsense.firewall_virtual_ip_apply:
+    api_host: "{{ bootstrap_pfsense__api.host }}"
+    api_port: "{{ bootstrap_pfsense__api.port }}"
+    api_protocol: "{{ bootstrap_pfsense__api.protocol }}"
+    api_username: "{{ bootstrap_pfsense__api.username }}"
+    api_password: "{{ bootstrap_pfsense__api.password }}"
+    api_key: "{{ bootstrap_pfsense__api.key }}"
+    validate_certs: "{{ bootstrap_pfsense__api.validate_certs }}"
+  when:
+    - not ansible_check_mode
+    - >-
+      bootstrap_pfsense__virtual_ip_results.results | default([])
+      | selectattr('changed') | list | length > 0
+  no_log: true
+
+- name: Ensure declared WAN port forwards
+  pfrest.pfsense.firewall_nat_port_forward:
+    api_host: "{{ bootstrap_pfsense__api.host }}"
+    api_port: "{{ bootstrap_pfsense__api.port }}"
+    api_protocol: "{{ bootstrap_pfsense__api.protocol }}"
+    api_username: "{{ bootstrap_pfsense__api.username }}"
+    api_password: "{{ bootstrap_pfsense__api.password }}"
+    api_key: "{{ bootstrap_pfsense__api.key }}"
+    validate_certs: "{{ bootstrap_pfsense__api.validate_certs }}"
+    interface: "{{ item.interface }}"
+    protocol: "{{ item.protocol }}"
+    ipprotocol: "{{ item.ipprotocol | default('inet') }}"
+    source: "{{ item.source }}"
+    destination: "{{ item.destination }}"
+    destination_port: "{{ item.destination_port }}"
+    target: "{{ item.target }}"
+    associated_rule_id: "{{ item.associated_rule_id | default('new') }}"
+    descr: "{{ item.descr | default('') }}"
+    lookup_fields:
+      - interface
+      - protocol
+      - ipprotocol
+      - source
+      - destination
+      - destination_port
+    state: present
+  loop: "{{ bootstrap_pfsense__nat_port_forwards }}"
+  loop_control:
+    label: "{{ item.interface }} TCP/{{ item.destination_port }}"
+  register: bootstrap_pfsense__nat_results
+  no_log: true
+
+- name: Ensure declared Unbound host overrides
+  pfrest.pfsense.services_dns_resolver_host_override:
+    api_host: "{{ bootstrap_pfsense__api.host }}"
+    api_port: "{{ bootstrap_pfsense__api.port }}"
+    api_protocol: "{{ bootstrap_pfsense__api.protocol }}"
+    api_username: "{{ bootstrap_pfsense__api.username }}"
+    api_password: "{{ bootstrap_pfsense__api.password }}"
+    api_key: "{{ bootstrap_pfsense__api.key }}"
+    validate_certs: "{{ bootstrap_pfsense__api.validate_certs }}"
+    domain: "{{ item.domain }}"
+    host: "{{ item.host }}"
+    ip: "{{ item.ip }}"
+    descr: "{{ item.descr | default('') }}"
+    lookup_fields:
+      - host
+      - domain
+    state: present
+  loop: "{{ bootstrap_pfsense__unbound_host_overrides }}"
+  loop_control:
+    label: "{{ item.host }}.{{ item.domain }}"
+  register: bootstrap_pfsense__unbound_results
+  no_log: true
+
+- name: Remove undeclared routes from existing frontends
+  ansible.builtin.include_tasks: cleanup_frontend_routes.yml
+  loop: "{{ bootstrap_pfsense__current_frontends.data | default([]) }}"
+  loop_control:
+    loop_var: bootstrap_pfsense__current_frontend
+    label: "{{ bootstrap_pfsense__current_frontend.name }}"
+
+- name: Ensure declared HAProxy backends
+  pfrest.pfsense.services_haproxy_backend:
+    api_host: "{{ bootstrap_pfsense__api.host }}"
+    api_port: "{{ bootstrap_pfsense__api.port }}"
+    api_protocol: "{{ bootstrap_pfsense__api.protocol }}"
+    api_username: "{{ bootstrap_pfsense__api.username }}"
+    api_password: "{{ bootstrap_pfsense__api.password }}"
+    api_key: "{{ bootstrap_pfsense__api.key }}"
+    validate_certs: "{{ bootstrap_pfsense__api.validate_certs }}"
+    name: "{{ item.name }}"
+    agent_port: "{{ item.agent_port | default('') }}"
+    persist_cookie_name: "{{ item.persist_cookie_name | default('') }}"
+    balance: roundrobin
+    advanced_backend: >-
+      {{
+        [
+          'mode ' ~ item.mode,
+          'option forwardfor',
+          'http-request set-header Host ' ~ item.server.host_header,
+          'http-request set-header X-Forwarded-Proto ' ~ item.server.forwarded_proto,
+          'timeout tunnel ' ~ item.server.tunnel_timeout
+        ] | join('\n')
+      }}
+    servers:
+      - name: "{{ item.server.name }}"
+        address: "{{ item.server.address }}"
+        port: "{{ item.server.port }}"
+        ssl: "{{ item.server.ssl }}"
+        sslserververify: "{{ item.server.verify_certificate }}"
+        advanced: "sni str({{ item.server.sni }}) verifyhost {{ item.server.sni }}"
+        status: active
+    acls: []
+    actions: []
+    lookup_fields:
+      - name
+    state: present
+  loop: "{{ bootstrap_pfsense__haproxy_backends }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: bootstrap_pfsense__backend_results
+  no_log: true
+
+- name: Ensure declared HAProxy frontends
+  pfrest.pfsense.services_haproxy_frontend:
+    api_host: "{{ bootstrap_pfsense__api.host }}"
+    api_port: "{{ bootstrap_pfsense__api.port }}"
+    api_protocol: "{{ bootstrap_pfsense__api.protocol }}"
+    api_username: "{{ bootstrap_pfsense__api.username }}"
+    api_password: "{{ bootstrap_pfsense__api.password }}"
+    api_key: "{{ bootstrap_pfsense__api.key }}"
+    validate_certs: "{{ bootstrap_pfsense__api.validate_certs }}"
+    name: "{{ item.name }}"
+    type: "{{ item.type }}"
+    a_actionitems: "{{ item.a_actionitems | default([], true) }}"
+    a_errorfiles: "{{ bootstrap_pfsense__existing_frontend.a_errorfiles | default([], true) }}"
+    a_extaddr: "{{ item.a_extaddr | default([], true) }}"
+    advanced: "{{ bootstrap_pfsense__existing_frontend.advanced | default('', true) }}"
+    advanced_bind: "{{ bootstrap_pfsense__existing_frontend.advanced_bind | default('', true) }}"
+    backend_serverpool: "{{ item.backend_serverpool | default('', true) }}"
+    client_timeout: "{{ bootstrap_pfsense__existing_frontend.client_timeout | default(30000, true) }}"
+    descr: "{{ bootstrap_pfsense__existing_frontend.descr | default(item.descr | default('', true), true) }}"
+    dontlog_normal: "{{ bootstrap_pfsense__existing_frontend.dontlog_normal | default(false, true) }}"
+    dontlognull: "{{ bootstrap_pfsense__existing_frontend.dontlognull | default(false, true) }}"
+    forwardfor: "{{ bootstrap_pfsense__existing_frontend.forwardfor | default(false, true) }}"
+    ha_acls: "{{ item.ha_acls | default([], true) }}"
+    ha_certificates: "{{ bootstrap_pfsense__existing_frontend.ha_certificates | default([], true) }}"
+    httpclose: "{{ bootstrap_pfsense__existing_frontend.httpclose | default('http-keep-alive', true) }}"
+    log_detailed: "{{ bootstrap_pfsense__existing_frontend.log_detailed | default(false, true) }}"
+    log_separate_errors: "{{ bootstrap_pfsense__existing_frontend.log_separate_errors | default(false, true) }}"
+    max_connections: >-
+      {{
+        bootstrap_pfsense__existing_frontend.max_connections
+        if bootstrap_pfsense__existing_frontend.max_connections is defined
+        and bootstrap_pfsense__existing_frontend.max_connections is not none
+        else omit
+      }}
+    socket_stats: "{{ bootstrap_pfsense__existing_frontend.socket_stats | default(false, true) }}"
+    ssloffloadcert: "{{ item.certificate_refid }}"
+    status: "{{ bootstrap_pfsense__existing_frontend.status | default('active', true) }}"
+    lookup_fields:
+      - name
+    state: present
+  vars:
+    bootstrap_pfsense__existing_frontend: >-
+      {{
+        bootstrap_pfsense__current_frontends.data
+        | selectattr('name', 'equalto', item.name)
+        | list
+        | first
+        | default({})
+      }}
+  loop: "{{ bootstrap_pfsense__haproxy_frontends }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: bootstrap_pfsense__frontend_results
+  no_log: true
+
+- name: Remove undeclared HAProxy backends
+  pfrest.pfsense.services_haproxy_backend:
+    api_host: "{{ bootstrap_pfsense__api.host }}"
+    api_port: "{{ bootstrap_pfsense__api.port }}"
+    api_protocol: "{{ bootstrap_pfsense__api.protocol }}"
+    api_username: "{{ bootstrap_pfsense__api.username }}"
+    api_password: "{{ bootstrap_pfsense__api.password }}"
+    api_key: "{{ bootstrap_pfsense__api.key }}"
+    validate_certs: "{{ bootstrap_pfsense__api.validate_certs }}"
+    name: "{{ item.name }}"
+    lookup_fields:
+      - name
+    state: absent
+  loop: >-
+    {{
+      bootstrap_pfsense__current_backends.data | default([])
+      | rejectattr('name', 'in', bootstrap_pfsense__haproxy_backends | map(attribute='name') | list)
+      | list
+    }}
+  loop_control:
+    label: "{{ item.name }}"
+  register: bootstrap_pfsense__stale_backend_results
+  no_log: true
+
+- name: Ensure HAProxy is enabled
+  pfrest.pfsense.services_haproxy_settings:
+    api_host: "{{ bootstrap_pfsense__api.host }}"
+    api_port: "{{ bootstrap_pfsense__api.port }}"
+    api_protocol: "{{ bootstrap_pfsense__api.protocol }}"
+    api_username: "{{ bootstrap_pfsense__api.username }}"
+    api_password: "{{ bootstrap_pfsense__api.password }}"
+    api_key: "{{ bootstrap_pfsense__api.key }}"
+    validate_certs: "{{ bootstrap_pfsense__api.validate_certs }}"
+    enable: "{{ bootstrap_pfsense__haproxy_settings.enable }}"
+  register: bootstrap_pfsense__haproxy_settings_result
+  no_log: true
+
+- name: Determine whether HAProxy needs an apply
+  ansible.builtin.set_fact:
+    bootstrap_pfsense__haproxy_config_changed: >-
+      {{
+        bootstrap_pfsense__haproxy_config_changed | bool
+        or (bootstrap_pfsense__backend_results.results | default([]) | selectattr('changed') | list | length > 0)
+        or (bootstrap_pfsense__frontend_results.results | default([]) | selectattr('changed') | list | length > 0)
+        or (bootstrap_pfsense__stale_backend_results.results | default([]) | selectattr('changed') | list | length > 0)
+        or (bootstrap_pfsense__haproxy_settings_result.changed | default(false))
+      }}
+
+- name: Apply HAProxy configuration when changed
+  pfrest.pfsense.services_haproxy_apply:
+    api_host: "{{ bootstrap_pfsense__api.host }}"
+    api_port: "{{ bootstrap_pfsense__api.port }}"
+    api_protocol: "{{ bootstrap_pfsense__api.protocol }}"
+    api_username: "{{ bootstrap_pfsense__api.username }}"
+    api_password: "{{ bootstrap_pfsense__api.password }}"
+    api_key: "{{ bootstrap_pfsense__api.key }}"
+    validate_certs: "{{ bootstrap_pfsense__api.validate_certs }}"
+  when:
+    - not ansible_check_mode
+    - bootstrap_pfsense__haproxy_config_changed | bool
+  no_log: true

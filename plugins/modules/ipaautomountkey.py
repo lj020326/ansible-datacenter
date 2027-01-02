@@ -2,9 +2,6 @@
 
 ## source: https://github.com/freeipa/ansible-freeipa
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
     "metadata_version": "1.0",
@@ -13,7 +10,7 @@ ANSIBLE_METADATA = {
 }
 
 
-DOCUMENTATION = '''
+DOCUMENTATION = """
 ---
 module: ipaautomountkey
 author:
@@ -56,9 +53,9 @@ options:
     required: False
     default: present
     choices: ["present", "absent", "renamed"]
-'''
+"""
 
-EXAMPLES = '''
+EXAMPLES = """
 - name: create key TestKey
   ipaautomountkey:
     ipaadmin_password: SomeADMINpassword
@@ -75,21 +72,18 @@ EXAMPLES = '''
     mapname: TestMap
     key: TestKey
     state: absent
-'''
+"""
 
-RETURN = '''
-'''
+RETURN = """
+"""
 
-from ansible.module_utils.ansible_freeipa_module import (
-    IPAAnsibleModule, ipalib_errors
-)
+from ansible.module_utils.ansible_freeipa_module import IPAAnsibleModule, ipalib_errors
 
 
 class AutomountKey(IPAAnsibleModule):
-
     def __init__(self, *args, **kwargs):
         # pylint: disable=super-with-arguments
-        super(AutomountKey, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.commands = []
 
     def get_key(self, location, mapname, key):
@@ -160,54 +154,51 @@ class AutomountKey(IPAAnsibleModule):
             if res_find is None:
                 self.fail_json(
                     msg=(
-                        "Cannot rename inexistent key: '%s', '%s', '%s'"
-                        % (location, mapname, key)
+                        f"Cannot rename inexistent key: '{location}', '{mapname}', '{key}'"
                     )
                 )
             self.commands.append([location, "automountkey_mod", args])
 
-        if state == "absent":
-            # if key exists and self.ipa_params.state == "absent":
-            if res_find is not None:
-                self.commands.append([location, "automountkey_del", args])
+        if state == "absent" and res_find is not None:
+            self.commands.append([location, "automountkey_del", args])
 
 
 def main():
     ipa_module = AutomountKey(
-        argument_spec=dict(
-            state=dict(
-                type='str',
-                choices=['present', 'absent', 'renamed'],
-                required=False,
-                default='present',
-            ),
-            location=dict(
-                type="str",
-                aliases=["automountlocationcn", "automountlocation"],
-                required=True,
-            ),
-            rename=dict(
-                type="str",
-                aliases=["new_name", "newautomountkey"],
-                required=False,
-            ),
-            mapname=dict(
-                type="str",
-                aliases=["map", "automountmapname", "automountmap"],
-                required=True,
-            ),
-            key=dict(
-                type="str",
-                aliases=["name", "automountkey"],
-                required=True,
-                no_log=False,
-            ),
-            info=dict(
-                type="str",
-                aliases=["information", "automountinformation"],
-                required=False,
-            ),
-        ),
+        argument_spec={
+            "state": {
+                "type": "str",
+                "choices": ["present", "absent", "renamed"],
+                "required": False,
+                "default": "present",
+            },
+            "location": {
+                "type": "str",
+                "aliases": ["automountlocationcn", "automountlocation"],
+                "required": True,
+            },
+            "rename": {
+                "type": "str",
+                "aliases": ["new_name", "newautomountkey"],
+                "required": False,
+            },
+            "mapname": {
+                "type": "str",
+                "aliases": ["map", "automountmapname", "automountmap"],
+                "required": True,
+            },
+            "key": {
+                "type": "str",
+                "aliases": ["name", "automountkey"],
+                "required": True,
+                "no_log": False,
+            },
+            "info": {
+                "type": "str",
+                "aliases": ["information", "automountinformation"],
+                "required": False,
+            },
+        },
     )
     ipaapi_context = ipa_module.params_get("ipaapi_context")
     with ipa_module.ipa_connect(context=ipaapi_context):

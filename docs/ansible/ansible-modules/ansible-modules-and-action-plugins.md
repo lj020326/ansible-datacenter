@@ -39,21 +39,21 @@ from ansible.module_utils.basic import *
 # [..] implementation code omitted
 
 # simplified, flat version of the actual code
-if __name__ == '__main__':
+if __name__ == "__main__":
     global module
     module = AnsibleModule(
         argument_spec={
-            'backup_dir': { 'required': True, 'type': 'str' },
-            'path': { 'required': True, 'type': 'str' }
+            "backup_dir": {"required": True, "type": "str"},
+            "path": {"required": True, "type": "str"},
         },
-        supports_check_mode=False
+        supports_check_mode=False,
     )
 
     args = module.params
     # [..] check for early return reasons
 
-    orig_file = _normalize_dirpath(args['path'])        
-    backup_dir = _normalize_dirpath(args['backup_dir'])
+    orig_file = _normalize_dirpath(args["path"])
+    backup_dir = _normalize_dirpath(args["backup_dir"])
     timestamp = create_timestamp()
     backup_file = create_backup_filename(backup_dir, orig_file, timestamp)
 
@@ -79,12 +79,12 @@ But:
 -   One still have to specify the backup directory for each execution of the module.
 -   We would like to share the same timestamp for all executions of the module within the same playbook run.
 
-A solution would be to define the backup directory as a variable, and to have the module read this variable. Similarly, the module could write the generated timestamp into a variable that it would read upon further executions.  
+A solution would be to define the backup directory as a variable, and to have the module read this variable. Similarly, the module could write the generated timestamp into a variable that it would read upon further executions.
 Unfortunately, modules can’t read or write variables. All they can access is the facts of the target machine they are executed on. That led us to action plugins.
 
 ## Action Plugins
 
-As explained on [Ansible’s Google Group](https://groups.google.com/forum/#!searchin/ansible-project/action$20plugin$20vs$20module/ansible-project/wNSJ4g-f4F8/xlpijLcRNSUJ): “action\_plugins are a special type of module, or a compliment to existing modules. action\_plugins get run on the ‘master’ instead of on the target, for modules like file/copy/template, some of the work needs to be done on the master before it executes things on the target. The action plugin executes first and can then execute (or not) the normal module”.  
+As explained on [Ansible’s Google Group](https://groups.google.com/forum/#!searchin/ansible-project/action$20plugin$20vs$20module/ansible-project/wNSJ4g-f4F8/xlpijLcRNSUJ): “action\_plugins are a special type of module, or a compliment to existing modules. action\_plugins get run on the ‘master’ instead of on the target, for modules like file/copy/template, some of the work needs to be done on the master before it executes things on the target. The action plugin executes first and can then execute (or not) the normal module”.
 For instance, the [copy action plugin](https://github.com/ansible/ansible/blob/stable-1.9/lib/ansible/runner/action_plugins/copy.py) calls (`_execute_module`) the [copy module](https://github.com/ansible/ansible-modules-core/blob/stable-1.9/files/copy.py).
 
 Custom action plugins must be placed under the [configured `action_plugins` path](http://docs.ansible.com/intro_configuration.html#action-plugins), or alongside playbooks under `./action_plugins`.
@@ -112,20 +112,18 @@ from ansible.runner.return_data import ReturnData
 
 # must be named ActionModule or it won't be seen by Ansible
 class ActionModule(object):
-
     TRANSFERS_FILES = False
 
     def __init__(self, runner):
         self.runner = runner
         self.basedir = runner.basedir
 
-    def run(self, conn, tmp, module_name, module_args, inject, complex_args=None, **kwargs):
-        value = template.template(self.basedir, '{{ some_var }}', inject)
+    def run(
+        self, conn, tmp, module_name, module_args, inject, complex_args=None, **kwargs
+    ):
+        value = template.template(self.basedir, "{{ some_var }}", inject)
 
-        return ReturnData(conn=conn, result=dict(
-            changed=True,
-            some_new_var=value
-        ))
+        return ReturnData(conn=conn, result=dict(changed=True, some_new_var=value))
 ```
 
 So now we have a way to work on the target machine but without seeing variables, and a way to see variables but on the orchestration machine only. To solve our problem, we will have to combine those two.
@@ -143,11 +141,11 @@ In the module (`./library/backup`), all parameters are required:
 
 module = AnsibleModule(
     argument_spec={
-        'backup_dir': { 'required': True, 'type': 'str' },
-        'path': { 'required': True, 'type': 'str' },
-        'timestamp': { 'required': True, 'type': 'str' }
+        "backup_dir": {"required": True, "type": "str"},
+        "path": {"required": True, "type": "str"},
+        "timestamp": {"required": True, "type": "str"},
     },
-    supports_check_mode=False
+    supports_check_mode=False,
 )
 
 # ... same as previous version
@@ -165,7 +163,6 @@ from ansible.runner.return_data import ReturnData
 
 # must be named ActionModule or it won't be seen by Ansible
 class ActionModule(object):
-
     # [..] some code skipped
 
     def _arg_or_fact(self, arg_name, fact_name, args, inject):
@@ -173,40 +170,61 @@ class ActionModule(object):
         if res is not None:
             return res
 
-        template_string = '{{ %s }}' % fact_name
+        template_string = "{{ %s }}" % fact_name
         res = template.template(self.basedir, template_string, inject)
         return None if res == template_string else res
 
     # [..] some code skipped
 
-    def run(self, conn, tmp, module_name, module_args, inject, complex_args=None, **kwargs):
+    def run(
+        self, conn, tmp, module_name, module_args, inject, complex_args=None, **kwargs
+    ):
         args = self._merge_args(module_args, complex_args)
 
-        path = args.get('path')
+        path = args.get("path")
         # retrieve backup_dir from args or variable
-        backup_dir = self._arg_or_fact('backup_dir', 'deployment_backup_dir', args, inject)
+        backup_dir = self._arg_or_fact(
+            "backup_dir", "deployment_backup_dir", args, inject
+        )
         if not backup_dir:
-            return ReturnData(conn=conn, result=dict(
-                failed=True,
-                msg="Please define either backup_dir parameter or deployment_backup_dir variable"
-            ))
+            return ReturnData(
+                conn=conn,
+                result=dict(
+                    failed=True,
+                    msg="Please define either backup_dir parameter or deployment_backup_dir variable",
+                ),
+            )
 
         # retrieve timestamp generated by a previous execution, or generate a new one
-        timestamp_generated, timestamp = False, self._arg_or_fact('timestamp', 'deployment_backup_timestamp', args, inject)
+        timestamp_generated, timestamp = (
+            False,
+            self._arg_or_fact("timestamp", "deployment_backup_timestamp", args, inject),
+        )
         if not timestamp:
             timestamp_generated, timestamp = True, _generate_timestamp()
 
         # now that all parameters are known, we can call the module
-        module_args_tmp = "path=%s backup_dir=%s timestamp=%s" % (args.get('path'), backup_dir, timestamp)
-        module_return = self.runner._execute_module(conn, tmp, 'backup', module_args_tmp, inject=inject,
-                                                complex_args=complex_args, persist_files=True)
+        module_args_tmp = "path=%s backup_dir=%s timestamp=%s" % (
+            args.get("path"),
+            backup_dir,
+            timestamp,
+        )
+        module_return = self.runner._execute_module(
+            conn,
+            tmp,
+            "backup",
+            module_args_tmp,
+            inject=inject,
+            complex_args=complex_args,
+            persist_files=True,
+        )
 
         # register generated timestamp for next executions
         if timestamp_generated:
-            facts = module_return.result.get('ansible_facts', {})
+            facts = module_return.result.get("ansible_facts", {})
             if not facts:
-                module_return.result['ansible_facts'] = facts
-            facts['deployment_backup_timestamp'] = timestamp
+                module_return.result["ansible_facts"] = facts
+            facts["deployment_backup_timestamp"] = timestamp
 
         return module_return
 ```
@@ -234,4 +252,4 @@ The complete implementation can be found on [Github](https://github.com/lj020326
 ## Reference
 
 - [ansible-modules-and-action-plugins](http://ndemengel.github.io/2015/01/20/ansible-modules-and-action-plugins/)
-- 
+-

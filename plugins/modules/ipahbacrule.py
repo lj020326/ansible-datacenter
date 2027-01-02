@@ -1,8 +1,5 @@
 ## source: https://github.com/freeipa/ansible-freeipa
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
     "metadata_version": "1.0",
@@ -150,9 +147,14 @@ EXAMPLES = """
 RETURN = """
 """
 
-from ansible.module_utils.ansible_freeipa_module import \
-    IPAAnsibleModule, compare_args_ipa, gen_add_del_lists, gen_add_list, \
-    gen_intersection_list, ensure_fqdn
+from ansible.module_utils.ansible_freeipa_module import (
+    IPAAnsibleModule,
+    compare_args_ipa,
+    ensure_fqdn,
+    gen_add_del_lists,
+    gen_add_list,
+    gen_intersection_list,
+)
 
 
 def find_hbacrule(module, name):
@@ -164,8 +166,7 @@ def find_hbacrule(module, name):
     _result = module.ipa_command("hbacrule_find", name, _args)
 
     if len(_result["result"]) > 1:
-        module.fail_json(
-            msg="There is more than one hbacrule '%s'" % (name))
+        module.fail_json(msg=f"There is more than one hbacrule '{name}'")
     elif len(_result["result"]) == 1:
         res = _result["result"][0]
         # hbacsvcgroup names are converted to lower case while creation with
@@ -181,8 +182,7 @@ def find_hbacrule(module, name):
     return None
 
 
-def gen_args(description, usercategory, hostcategory, servicecategory,
-             nomembers):
+def gen_args(description, usercategory, hostcategory, servicecategory, nomembers):
     _args = {}
     if description is not None:
         _args["description"] = description
@@ -200,38 +200,83 @@ def gen_args(description, usercategory, hostcategory, servicecategory,
 
 def main():
     ansible_module = IPAAnsibleModule(
-        argument_spec=dict(
+        argument_spec={
             # general
-            name=dict(type="list", elements="str", aliases=["cn"],
-                      required=True),
+            "name": {
+                "type": "list",
+                "elements": "str",
+                "aliases": ["cn"],
+                "required": True,
+            },
             # present
-            description=dict(type="str", default=None),
-            usercategory=dict(type="str", default=None,
-                              aliases=["usercat"], choices=["all", ""]),
-            hostcategory=dict(type="str", default=None,
-                              aliases=["hostcat"], choices=["all", ""]),
-            servicecategory=dict(type="str", default=None,
-                                 aliases=["servicecat"], choices=["all", ""]),
-            nomembers=dict(required=False, type='bool', default=None),
-            host=dict(required=False, type='list', elements="str",
-                      default=None),
-            hostgroup=dict(required=False, type='list', elements="str",
-                           default=None),
-            hbacsvc=dict(required=False, type='list', elements="str",
-                         default=None),
-            hbacsvcgroup=dict(required=False, type='list', elements="str",
-                              default=None),
-            user=dict(required=False, type='list', elements="str",
-                      default=None),
-            group=dict(required=False, type='list', elements="str",
-                       default=None),
-            action=dict(type="str", default="hbacrule",
-                        choices=["member", "hbacrule"]),
+            "description": {"type": "str", "default": None},
+            "usercategory": {
+                "type": "str",
+                "default": None,
+                "aliases": ["usercat"],
+                "choices": ["all", ""],
+            },
+            "hostcategory": {
+                "type": "str",
+                "default": None,
+                "aliases": ["hostcat"],
+                "choices": ["all", ""],
+            },
+            "servicecategory": {
+                "type": "str",
+                "default": None,
+                "aliases": ["servicecat"],
+                "choices": ["all", ""],
+            },
+            "nomembers": {"required": False, "type": "bool", "default": None},
+            "host": {
+                "required": False,
+                "type": "list",
+                "elements": "str",
+                "default": None,
+            },
+            "hostgroup": {
+                "required": False,
+                "type": "list",
+                "elements": "str",
+                "default": None,
+            },
+            "hbacsvc": {
+                "required": False,
+                "type": "list",
+                "elements": "str",
+                "default": None,
+            },
+            "hbacsvcgroup": {
+                "required": False,
+                "type": "list",
+                "elements": "str",
+                "default": None,
+            },
+            "user": {
+                "required": False,
+                "type": "list",
+                "elements": "str",
+                "default": None,
+            },
+            "group": {
+                "required": False,
+                "type": "list",
+                "elements": "str",
+                "default": None,
+            },
+            "action": {
+                "type": "str",
+                "default": "hbacrule",
+                "choices": ["member", "hbacrule"],
+            },
             # state
-            state=dict(type="str", default="present",
-                       choices=["present", "absent",
-                                "enabled", "disabled"]),
-        ),
+            "state": {
+                "type": "str",
+                "default": "present",
+                "choices": ["present", "absent", "enabled", "disabled"],
+            },
+        },
         supports_check_mode=True,
     )
 
@@ -264,43 +309,66 @@ def main():
 
     if state == "present":
         if len(names) != 1:
-            ansible_module.fail_json(
-                msg="Only one hbacrule can be added at a time.")
+            ansible_module.fail_json(msg="Only one hbacrule can be added at a time.")
         if action == "member":
-            invalid = ["description", "usercategory", "hostcategory",
-                       "servicecategory", "nomembers"]
+            invalid = [
+                "description",
+                "usercategory",
+                "hostcategory",
+                "servicecategory",
+                "nomembers",
+            ]
         else:
-            if hostcategory == 'all' and any([host, hostgroup]):
+            if hostcategory == "all" and any([host, hostgroup]):
                 ansible_module.fail_json(
-                    msg="Hosts cannot be added when host category='all'")
-            if usercategory == 'all' and any([user, group]):
+                    msg="Hosts cannot be added when host category='all'"
+                )
+            if usercategory == "all" and any([user, group]):
                 ansible_module.fail_json(
-                    msg="Users cannot be added when user category='all'")
-            if servicecategory == 'all' and any([hbacsvc, hbacsvcgroup]):
+                    msg="Users cannot be added when user category='all'"
+                )
+            if servicecategory == "all" and any([hbacsvc, hbacsvcgroup]):
                 ansible_module.fail_json(
-                    msg="Services cannot be added when service category='all'")
+                    msg="Services cannot be added when service category='all'"
+                )
 
     elif state == "absent":
         if len(names) < 1:
             ansible_module.fail_json(msg="No name given.")
-        invalid = ["description", "usercategory", "hostcategory",
-                   "servicecategory", "nomembers"]
+        invalid = [
+            "description",
+            "usercategory",
+            "hostcategory",
+            "servicecategory",
+            "nomembers",
+        ]
         if action == "hbacrule":
-            invalid.extend(["host", "hostgroup", "hbacsvc", "hbacsvcgroup",
-                            "user", "group"])
+            invalid.extend(
+                ["host", "hostgroup", "hbacsvc", "hbacsvcgroup", "user", "group"]
+            )
 
     elif state in ["enabled", "disabled"]:
         if len(names) < 1:
             ansible_module.fail_json(msg="No name given.")
         if action == "member":
             ansible_module.fail_json(
-                msg="Action member can not be used with states enabled and "
-                "disabled")
-        invalid = ["description", "usercategory", "hostcategory",
-                   "servicecategory", "nomembers", "host", "hostgroup",
-                   "hbacsvc", "hbacsvcgroup", "user", "group"]
+                msg="Action member can not be used with states enabled and disabled"
+            )
+        invalid = [
+            "description",
+            "usercategory",
+            "hostcategory",
+            "servicecategory",
+            "nomembers",
+            "host",
+            "hostgroup",
+            "hbacsvc",
+            "hbacsvcgroup",
+            "user",
+            "group",
+        ]
     else:
-        ansible_module.fail_json(msg="Invalid state '%s'" % state)
+        ansible_module.fail_json(msg=f"Invalid state '{state}'")
 
     ansible_module.params_fail_used_invalid(invalid, state, action)
 
@@ -311,7 +379,6 @@ def main():
 
     # Connect to IPA API
     with ansible_module.ipa_connect():
-
         # Get default domain
         default_domain = ansible_module.ipa_get_domain()
 
@@ -336,8 +403,9 @@ def main():
             # Create command
             if state == "present":
                 # Generate args
-                args = gen_args(description, usercategory, hostcategory,
-                                servicecategory, nomembers)
+                args = gen_args(
+                    description, usercategory, hostcategory, servicecategory, nomembers
+                )
 
                 if action == "hbacrule":
                     # Found the hbacrule
@@ -345,24 +413,29 @@ def main():
                         # Remove usercategory, hostcategory and
                         # servicecategory from args if "" and category
                         # not in res_find (needed for idempotency)
-                        if "usercategory" in args and \
-                           args["usercategory"] == "" and \
-                           "usercategory" not in res_find:
+                        if (
+                            "usercategory" in args
+                            and args["usercategory"] == ""
+                            and "usercategory" not in res_find
+                        ):
                             del args["usercategory"]
-                        if "hostcategory" in args and \
-                           args["hostcategory"] == "" and \
-                           "hostcategory" not in res_find:
+                        if (
+                            "hostcategory" in args
+                            and args["hostcategory"] == ""
+                            and "hostcategory" not in res_find
+                        ):
                             del args["hostcategory"]
-                        if "servicecategory" in args and \
-                           args["servicecategory"] == "" and \
-                           "servicecategory" not in res_find:
+                        if (
+                            "servicecategory" in args
+                            and args["servicecategory"] == ""
+                            and "servicecategory" not in res_find
+                        ):
                             del args["servicecategory"]
 
                         # For all settings is args, check if there are
                         # different settings in the find result.
                         # If yes: modify
-                        if not compare_args_ipa(ansible_module, args,
-                                                res_find):
+                        if not compare_args_ipa(ansible_module, args, res_find):
                             commands.append([name, "hbacrule_mod", args])
                     else:
                         commands.append([name, "hbacrule_add", args])
@@ -372,64 +445,70 @@ def main():
                     # Generate addition and removal lists
                     if host is not None:
                         host_add, host_del = gen_add_del_lists(
-                            host, res_find.get("memberhost_host"))
+                            host, res_find.get("memberhost_host")
+                        )
 
                     if hostgroup is not None:
                         hostgroup_add, hostgroup_del = gen_add_del_lists(
-                            hostgroup, res_find.get("memberhost_hostgroup"))
+                            hostgroup, res_find.get("memberhost_hostgroup")
+                        )
 
                     if hbacsvc is not None:
                         hbacsvc_add, hbacsvc_del = gen_add_del_lists(
-                            hbacsvc, res_find.get("memberservice_hbacsvc"),
+                            hbacsvc,
+                            res_find.get("memberservice_hbacsvc"),
                         )
 
                     if hbacsvcgroup is not None:
                         hbacsvcgroup_add, hbacsvcgroup_del = gen_add_del_lists(
-                            hbacsvcgroup,
-                            res_find.get("memberservice_hbacsvcgroup"))
+                            hbacsvcgroup, res_find.get("memberservice_hbacsvcgroup")
+                        )
 
                     if user is not None:
                         user_add, user_del = gen_add_del_lists(
-                            user, res_find.get("memberuser_user"))
+                            user, res_find.get("memberuser_user")
+                        )
 
                     if group is not None:
                         group_add, group_del = gen_add_del_lists(
-                            group, res_find.get("memberuser_group"))
+                            group, res_find.get("memberuser_group")
+                        )
 
                 elif action == "member":
                     if res_find is None:
-                        ansible_module.fail_json(msg="No hbacrule '%s'" % name)
+                        ansible_module.fail_json(msg=f"No hbacrule '{name}'")
 
                     # Generate add lists for host, hostgroup and
                     # res_find to only try to add hosts and hostgroups
                     # that not in hbacrule already
                     if host:
-                        host_add = gen_add_list(
-                            host, res_find.get("memberhost_host"))
+                        host_add = gen_add_list(host, res_find.get("memberhost_host"))
                     if hostgroup:
                         hostgroup_add = gen_add_list(
-                            hostgroup, res_find.get("memberhost_hostgroup"))
+                            hostgroup, res_find.get("memberhost_hostgroup")
+                        )
 
                     # Generate add lists for hbacsvc, hbacsvcgroup and
                     # res_find to only try to add hbacsvcs and hbacsvcgroups
                     # that not in hbacrule already
                     if hbacsvc:
                         hbacsvc_add = gen_add_list(
-                            hbacsvc, res_find.get("memberservice_hbacsvc"))
+                            hbacsvc, res_find.get("memberservice_hbacsvc")
+                        )
                     if hbacsvcgroup:
                         hbacsvcgroup_add = gen_add_list(
-                            hbacsvcgroup,
-                            res_find.get("memberservice_hbacsvcgroup"))
+                            hbacsvcgroup, res_find.get("memberservice_hbacsvcgroup")
+                        )
 
                     # Generate add lists for user, group and
                     # res_find to only try to add users and groups
                     # that not in hbacrule already
                     if user:
-                        user_add = gen_add_list(
-                            user, res_find.get("memberuser_user"))
+                        user_add = gen_add_list(user, res_find.get("memberuser_user"))
                     if group:
                         group_add = gen_add_list(
-                            group, res_find.get("memberuser_group"))
+                            group, res_find.get("memberuser_group")
+                        )
 
             elif state == "absent":
                 if action == "hbacrule":
@@ -438,48 +517,47 @@ def main():
 
                 elif action == "member":
                     if res_find is None:
-                        ansible_module.fail_json(msg="No hbacrule '%s'" % name)
+                        ansible_module.fail_json(msg=f"No hbacrule '{name}'")
 
                     # Generate intersection lists for host, hostgroup and
                     # res_find to only try to remove hosts and hostgroups
                     # that are in hbacrule
-                    if host:
-                        if "memberhost_host" in res_find:
-                            host_del = gen_intersection_list(
-                                host, res_find["memberhost_host"])
-                    if hostgroup:
-                        if "memberhost_hostgroup" in res_find:
-                            hostgroup_del = gen_intersection_list(
-                                hostgroup, res_find["memberhost_hostgroup"])
+                    if host and "memberhost_host" in res_find:
+                        host_del = gen_intersection_list(
+                            host, res_find["memberhost_host"]
+                        )
+                    if hostgroup and "memberhost_hostgroup" in res_find:
+                        hostgroup_del = gen_intersection_list(
+                            hostgroup, res_find["memberhost_hostgroup"]
+                        )
 
                     # Generate intersection lists for hbacsvc, hbacsvcgroup
                     # and res_find to only try to remove hbacsvcs and
                     # hbacsvcgroups that are in hbacrule
-                    if hbacsvc:
-                        if "memberservice_hbacsvc" in res_find:
-                            hbacsvc_del = gen_intersection_list(
-                                hbacsvc, res_find["memberservice_hbacsvc"])
-                    if hbacsvcgroup:
-                        if "memberservice_hbacsvcgroup" in res_find:
-                            hbacsvcgroup_del = gen_intersection_list(
-                                hbacsvcgroup,
-                                res_find["memberservice_hbacsvcgroup"])
+                    if hbacsvc and "memberservice_hbacsvc" in res_find:
+                        hbacsvc_del = gen_intersection_list(
+                            hbacsvc, res_find["memberservice_hbacsvc"]
+                        )
+                    if hbacsvcgroup and "memberservice_hbacsvcgroup" in res_find:
+                        hbacsvcgroup_del = gen_intersection_list(
+                            hbacsvcgroup, res_find["memberservice_hbacsvcgroup"]
+                        )
 
                     # Generate intersection lists for user, group and
                     # res_find to only try to remove users and groups
                     # that are in hbacrule
-                    if user:
-                        if "memberuser_user" in res_find:
-                            user_del = gen_intersection_list(
-                                user, res_find["memberuser_user"])
-                    if group:
-                        if "memberuser_group" in res_find:
-                            group_del = gen_intersection_list(
-                                group, res_find["memberuser_group"])
+                    if user and "memberuser_user" in res_find:
+                        user_del = gen_intersection_list(
+                            user, res_find["memberuser_user"]
+                        )
+                    if group and "memberuser_group" in res_find:
+                        group_del = gen_intersection_list(
+                            group, res_find["memberuser_group"]
+                        )
 
             elif state == "enabled":
                 if res_find is None:
-                    ansible_module.fail_json(msg="No hbacrule '%s'" % name)
+                    ansible_module.fail_json(msg=f"No hbacrule '{name}'")
                 # hbacrule_enable is not failing on an enabled hbacrule
                 # Therefore it is needed to have a look at the ipaenabledflag
                 # in res_find.
@@ -493,7 +571,7 @@ def main():
 
             elif state == "disabled":
                 if res_find is None:
-                    ansible_module.fail_json(msg="No hbacrule '%s'" % name)
+                    ansible_module.fail_json(msg=f"No hbacrule '{name}'")
                 # hbacrule_disable is not failing on an enabled hbacrule
                 # Therefore it is needed to have a look at the ipaenabledflag
                 # in res_find.
@@ -506,59 +584,90 @@ def main():
                     commands.append([name, "hbacrule_disable", {}])
 
             else:
-                ansible_module.fail_json(msg="Unkown state '%s'" % state)
+                ansible_module.fail_json(msg=f"Unkown state '{state}'")
 
             # Manage HBAC rule members.
 
             # Add hosts and hostgroups
             if len(host_add) > 0 or len(hostgroup_add) > 0:
-                commands.append([name, "hbacrule_add_host",
-                                 {
-                                     "host": host_add,
-                                     "hostgroup": hostgroup_add,
-                                 }])
+                commands.append(
+                    [
+                        name,
+                        "hbacrule_add_host",
+                        {
+                            "host": host_add,
+                            "hostgroup": hostgroup_add,
+                        },
+                    ]
+                )
             # Remove hosts and hostgroups
             if len(host_del) > 0 or len(hostgroup_del) > 0:
-                commands.append([name, "hbacrule_remove_host",
-                                 {
-                                     "host": host_del,
-                                     "hostgroup": hostgroup_del,
-                                 }])
+                commands.append(
+                    [
+                        name,
+                        "hbacrule_remove_host",
+                        {
+                            "host": host_del,
+                            "hostgroup": hostgroup_del,
+                        },
+                    ]
+                )
 
             # Add hbacsvcs and hbacsvcgroups
             if len(hbacsvc_add) > 0 or len(hbacsvcgroup_add) > 0:
-                commands.append([name, "hbacrule_add_service",
-                                 {
-                                     "hbacsvc": hbacsvc_add,
-                                     "hbacsvcgroup": hbacsvcgroup_add,
-                                 }])
+                commands.append(
+                    [
+                        name,
+                        "hbacrule_add_service",
+                        {
+                            "hbacsvc": hbacsvc_add,
+                            "hbacsvcgroup": hbacsvcgroup_add,
+                        },
+                    ]
+                )
             # Remove hbacsvcs and hbacsvcgroups
             if len(hbacsvc_del) > 0 or len(hbacsvcgroup_del) > 0:
-                commands.append([name, "hbacrule_remove_service",
-                                 {
-                                     "hbacsvc": hbacsvc_del,
-                                     "hbacsvcgroup": hbacsvcgroup_del,
-                                 }])
+                commands.append(
+                    [
+                        name,
+                        "hbacrule_remove_service",
+                        {
+                            "hbacsvc": hbacsvc_del,
+                            "hbacsvcgroup": hbacsvcgroup_del,
+                        },
+                    ]
+                )
 
             # Add users and groups
             if len(user_add) > 0 or len(group_add) > 0:
-                commands.append([name, "hbacrule_add_user",
-                                 {
-                                     "user": user_add,
-                                     "group": group_add,
-                                 }])
+                commands.append(
+                    [
+                        name,
+                        "hbacrule_add_user",
+                        {
+                            "user": user_add,
+                            "group": group_add,
+                        },
+                    ]
+                )
             # Remove users and groups
             if len(user_del) > 0 or len(group_del) > 0:
-                commands.append([name, "hbacrule_remove_user",
-                                 {
-                                     "user": user_del,
-                                     "group": group_del,
-                                 }])
+                commands.append(
+                    [
+                        name,
+                        "hbacrule_remove_user",
+                        {
+                            "user": user_del,
+                            "group": group_del,
+                        },
+                    ]
+                )
 
         # Execute commands
 
         changed = ansible_module.execute_ipa_commands(
-            commands, fail_on_member_errors=True)
+            commands, fail_on_member_errors=True
+        )
 
     # Done
 

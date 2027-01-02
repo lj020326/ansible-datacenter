@@ -1,8 +1,5 @@
 ## source: https://github.com/freeipa/ansible-freeipa
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 """DNS Record ansible-freeipa module."""
 
@@ -944,31 +941,66 @@ RETURN = """
 """
 
 
+from ansible.module_utils.ansible_freeipa_module import (
+    IPAAnsibleModule,
+    ipalib_errors,
+    is_ipv4_addr,
+    is_ipv6_addr,
+)
 from ansible.module_utils.common.text.converters import to_text
-from ansible.module_utils.ansible_freeipa_module import \
-    IPAAnsibleModule, is_ipv4_addr, is_ipv6_addr, ipalib_errors
+
 try:
-    import dns.reversename
     import dns.resolver
+    import dns.reversename
 except ImportError as _err:
     MODULE_IMPORT_ERROR = str(_err)
 else:
     MODULE_IMPORT_ERROR = None
 
-from ansible.module_utils import six
-
-if six.PY3:
-    unicode = str
-
 _SUPPORTED_RECORD_TYPES = [
-    "A", "AAAA", "A6", "AFSDB", "CERT", "CNAME", "DLV", "DNAME", "DS", "KX",
-    "LOC", "MX", "NAPTR", "NS", "PTR", "SRV", "SSHFP", "TLSA", "TXT", "URI"]
+    "A",
+    "AAAA",
+    "A6",
+    "AFSDB",
+    "CERT",
+    "CNAME",
+    "DLV",
+    "DNAME",
+    "DS",
+    "KX",
+    "LOC",
+    "MX",
+    "NAPTR",
+    "NS",
+    "PTR",
+    "SRV",
+    "SSHFP",
+    "TLSA",
+    "TXT",
+    "URI",
+]
 
 _RECORD_FIELDS = [
-    "a_rec", "aaaa_rec", "a6_rec", "afsdb_rec", "cert_rec",
-    "cname_rec", "dlv_rec", "dname_rec", "ds_rec", "kx_rec", "loc_rec",
-    "mx_rec", "naptr_rec", "ns_rec", "ptr_rec", "srv_rec", "sshfp_rec",
-    "tlsa_rec", "txt_rec", "uri_rec"
+    "a_rec",
+    "aaaa_rec",
+    "a6_rec",
+    "afsdb_rec",
+    "cert_rec",
+    "cname_rec",
+    "dlv_rec",
+    "dname_rec",
+    "ds_rec",
+    "kx_rec",
+    "loc_rec",
+    "mx_rec",
+    "naptr_rec",
+    "ns_rec",
+    "ptr_rec",
+    "srv_rec",
+    "sshfp_rec",
+    "tlsa_rec",
+    "txt_rec",
+    "uri_rec",
 ]
 
 # The _PART_MAP structure maps ansible-freeipa attributes to their
@@ -976,29 +1008,29 @@ _RECORD_FIELDS = [
 # of all supported DNS record attributes.
 
 _PART_MAP = {
-    'a_ip_address': 'a_part_ip_address',
-    'a_create_reverse': 'a_extra_create_reverse',
-    'aaaa_ip_address': 'aaaa_part_ip_address',
-    'aaaa_create_reverse': 'aaaa_extra_create_reverse',
-    'a6_data': 'a6_part_data',
-    'afsdb_subtype': 'afsdb_part_subtype',
-    'afsdb_hostname': 'afsdb_part_hostname',
-    'cert_type': 'cert_part_type',
-    'cert_key_tag': 'cert_part_key_tag',
-    'cert_algorithm': 'cert_part_algorithm',
-    'cert_certificate_or_crl': 'cert_part_certificate_or_crl',
-    'cname_hostname': 'cname_part_hostname',
-    'dlv_algorithm': 'dlv_part_algorithm',
-    'dlv_digest': 'dlv_part_digest',
-    'dlv_digest_type': 'dlv_part_digest_type',
-    'dlv_key_tag': 'dlv_part_key_tag',
-    'dname_target': 'dname_part_target',
-    'ds_algorithm': 'ds_part_algorithm',
-    'ds_digest': 'ds_part_digest',
-    'ds_digest_type': 'ds_part_digest_type',
-    'ds_key_tag': 'ds_part_key_tag',
-    'kx_preference': 'kx_part_preference',
-    'kx_exchanger': 'kx_part_exchanger',
+    "a_ip_address": "a_part_ip_address",
+    "a_create_reverse": "a_extra_create_reverse",
+    "aaaa_ip_address": "aaaa_part_ip_address",
+    "aaaa_create_reverse": "aaaa_extra_create_reverse",
+    "a6_data": "a6_part_data",
+    "afsdb_subtype": "afsdb_part_subtype",
+    "afsdb_hostname": "afsdb_part_hostname",
+    "cert_type": "cert_part_type",
+    "cert_key_tag": "cert_part_key_tag",
+    "cert_algorithm": "cert_part_algorithm",
+    "cert_certificate_or_crl": "cert_part_certificate_or_crl",
+    "cname_hostname": "cname_part_hostname",
+    "dlv_algorithm": "dlv_part_algorithm",
+    "dlv_digest": "dlv_part_digest",
+    "dlv_digest_type": "dlv_part_digest_type",
+    "dlv_key_tag": "dlv_part_key_tag",
+    "dname_target": "dname_part_target",
+    "ds_algorithm": "ds_part_algorithm",
+    "ds_digest": "ds_part_digest",
+    "ds_digest_type": "ds_part_digest_type",
+    "ds_key_tag": "ds_part_key_tag",
+    "kx_preference": "kx_part_preference",
+    "kx_exchanger": "kx_part_exchanger",
     "loc_lat_deg": "loc_part_lat_deg",
     "loc_lat_min": "loc_part_lat_min",
     "loc_lat_sec": "loc_part_lat_sec",
@@ -1012,30 +1044,30 @@ _PART_MAP = {
     "loc_h_precision": "loc_part_h_precision",
     "loc_v_precision": "loc_part_v_precision",
     "mx_preference": "mx_part_preference",
-    "mx_exchanger": 'mx_part_exchanger',
+    "mx_exchanger": "mx_part_exchanger",
     "naptr_order": "naptr_part_order",
     "naptr_preference": "naptr_part_preference",
     "naptr_flags": "naptr_part_flags",
     "naptr_service": "naptr_part_service",
     "naptr_regexp": "naptr_part_regexp",
     "naptr_replacement": "naptr_part_replacement",
-    'ns_hostname': 'ns_part_hostname',
-    'ptr_hostname': 'ptr_part_hostname',
+    "ns_hostname": "ns_part_hostname",
+    "ptr_hostname": "ptr_part_hostname",
     "srv_priority": "srv_part_priority",
     "srv_weight": "srv_part_weight",
     "srv_port": "srv_part_port",
     "srv_target": "srv_part_target",
-    'sshfp_algorithm': 'sshfp_part_algorithm',
-    'sshfp_fingerprint': 'sshfp_part_fingerprint',
-    'sshfp_fp_type': 'sshfp_part_fp_type',
+    "sshfp_algorithm": "sshfp_part_algorithm",
+    "sshfp_fingerprint": "sshfp_part_fingerprint",
+    "sshfp_fp_type": "sshfp_part_fp_type",
     "tlsa_cert_usage": "tlsa_part_cert_usage",
     "tlsa_cert_association_data": "tlsa_part_cert_association_data",
     "tlsa_matching_type": "tlsa_part_matching_type",
     "tlsa_selector": "tlsa_part_selector",
-    'txt_data': 'txt_part_data',
+    "txt_data": "txt_part_data",
     "uri_priority": "uri_part_priority",
     "uri_target": "uri_part_target",
-    "uri_weight": "uri_part_weight"
+    "uri_weight": "uri_part_weight",
 }
 
 # _RECORD_PARTS is a structure that maps the attributes that store
@@ -1044,48 +1076,71 @@ _PART_MAP = {
 
 _RECORD_PARTS = {
     "arecord": ["a_part_ip_address", "a_extra_create_reverse"],
-    "aaaarecord": [
-        "aaaa_part_ip_address", "aaaa_extra_create_reverse"
-    ],
+    "aaaarecord": ["aaaa_part_ip_address", "aaaa_extra_create_reverse"],
     "a6record": ["a6_part_data"],
-    "afsdbrecord": ['afsdb_part_subtype', 'afsdb_part_hostname'],
+    "afsdbrecord": ["afsdb_part_subtype", "afsdb_part_hostname"],
     "certrecord": [
-        'cert_part_type', 'cert_part_key_tag', 'cert_part_algorithm',
-        'cert_part_certificate_or_crl'
+        "cert_part_type",
+        "cert_part_key_tag",
+        "cert_part_algorithm",
+        "cert_part_certificate_or_crl",
     ],
     "cnamerecord": ["cname_part_hostname"],
     "dlvrecord": [
-        'dlv_part_key_tag', 'dlv_part_algorithm', 'dlv_part_digest_type',
-        'dlv_part_digest'
+        "dlv_part_key_tag",
+        "dlv_part_algorithm",
+        "dlv_part_digest_type",
+        "dlv_part_digest",
     ],
     "dnamerecord": ["dname_part_target"],
-    "dsrecord": ['ds_part_key_tag', 'ds_part_algorithm',
-                 'ds_part_digest_type', 'ds_part_digest'],
-    "kxrecord": ['kx_part_preference', 'kx_part_exchanger'],
-    "locrecord": [
-        "loc_part_lat_deg", "loc_part_lat_min", "loc_part_lat_sec",
-        "loc_part_lat_dir", "loc_part_lon_deg", "loc_part_lon_min",
-        "loc_part_lon_sec", "loc_part_lon_dir", "loc_part_altitude",
-        "loc_part_size", "loc_part_h_precision", "loc_part_v_precision"
+    "dsrecord": [
+        "ds_part_key_tag",
+        "ds_part_algorithm",
+        "ds_part_digest_type",
+        "ds_part_digest",
     ],
-    "mxrecord": ['mx_part_preference', 'mx_part_exchanger'],
+    "kxrecord": ["kx_part_preference", "kx_part_exchanger"],
+    "locrecord": [
+        "loc_part_lat_deg",
+        "loc_part_lat_min",
+        "loc_part_lat_sec",
+        "loc_part_lat_dir",
+        "loc_part_lon_deg",
+        "loc_part_lon_min",
+        "loc_part_lon_sec",
+        "loc_part_lon_dir",
+        "loc_part_altitude",
+        "loc_part_size",
+        "loc_part_h_precision",
+        "loc_part_v_precision",
+    ],
+    "mxrecord": ["mx_part_preference", "mx_part_exchanger"],
     "naptrrecord": [
-        "naptr_part_order", "naptr_part_preference", "naptr_part_flags",
-        "naptr_part_service", "naptr_part_regexp", "naptr_part_replacement"
+        "naptr_part_order",
+        "naptr_part_preference",
+        "naptr_part_flags",
+        "naptr_part_service",
+        "naptr_part_regexp",
+        "naptr_part_replacement",
     ],
     "nsrecord": ["ns_part_hostname"],
     "ptrrecord": ["ptr_part_hostname"],
     "srvrecord": [
-        "srv_part_priority", "srv_part_weight", "srv_part_port",
+        "srv_part_priority",
+        "srv_part_weight",
+        "srv_part_port",
         "srv_part_target",
     ],
     "sshfprecord": [
-        'sshfp_part_algorithm', 'sshfp_part_fingerprint',
-        'sshfp_part_fp_type'
+        "sshfp_part_algorithm",
+        "sshfp_part_fingerprint",
+        "sshfp_part_fp_type",
     ],
     "tlsarecord": [
-        "tlsa_part_cert_usage", "tlsa_part_cert_association_data",
-        "tlsa_part_matching_type", "tlsa_part_selector"
+        "tlsa_part_cert_usage",
+        "tlsa_part_cert_association_data",
+        "tlsa_part_matching_type",
+        "tlsa_part_selector",
     ],
     "txtrecord": ["txt_part_data"],
     "urirecord": ["uri_part_priority", "uri_part_target", "uri_part_weight"],
@@ -1094,147 +1149,254 @@ _RECORD_PARTS = {
 
 def configure_module():
     """Configure ipadnsrecord ansible module variables."""
-    record_spec = dict(
-        zone_name=dict(type='str', required=False, aliases=['dnszone']),
-        record_type=dict(type='str', default="A",
-                         choices=["A", "AAAA", "A6", "AFSDB", "CERT", "CNAME",
-                                  "DLV", "DNAME", "DS", "KX", "LOC", "MX",
-                                  "NAPTR", "NS", "PTR", "SRV", "SSHFP", "TLSA",
-                                  "TXT", "URI"]),
-        record_value=dict(type='list', elements='str', required=False),
-        record_ttl=dict(type='int', required=False),
-        del_all=dict(type='bool', required=False),
-        a_rec=dict(type='list', elements='str', required=False,
-                   aliases=['a_record']),
-        aaaa_rec=dict(type='list', elements='str', required=False,
-                      aliases=['aaaa_record']),
-        a6_rec=dict(type='list', elements='str', required=False,
-                    aliases=['a6_record']),
-        afsdb_rec=dict(type='list', elements='str', required=False,
-                       aliases=['afsdb_record']),
-        cert_rec=dict(type='list', elements='str', required=False,
-                      aliases=['cert_record']),
-        cname_rec=dict(type='list', elements='str', required=False,
-                       aliases=['cname_record']),
-        dlv_rec=dict(type='list', elements='str', required=False,
-                     aliases=['dlv_record']),
-        dname_rec=dict(type='list', elements='str', required=False,
-                       aliases=['dname_record']),
-        ds_rec=dict(type='list', elements='str', required=False,
-                    aliases=['ds_record']),
-        kx_rec=dict(type='list', elements='str', required=False,
-                    aliases=['kx_record']),
-        loc_rec=dict(type='list', elements='str', required=False,
-                     aliases=['loc_record']),
-        mx_rec=dict(type='list', elements='str', required=False,
-                    aliases=['mx_record']),
-        naptr_rec=dict(type='list', elements='str', required=False,
-                       aliases=['naptr_record']),
-        ns_rec=dict(type='list', elements='str', required=False,
-                    aliases=['ns_record']),
-        ptr_rec=dict(type='list', elements='str', required=False,
-                     aliases=['ptr_record']),
-        srv_rec=dict(type='list', elements='str', required=False,
-                     aliases=['srv_record']),
-        sshfp_rec=dict(type='list', elements='str', required=False,
-                       aliases=['sshfp_record']),
-        tlsa_rec=dict(type='list', elements='str', required=False,
-                      aliases=['tlsa_record']),
-        txt_rec=dict(type='list', elements='str', required=False,
-                     aliases=['txt_record']),
-        uri_rec=dict(type='list', elements='str', required=False,
-                     aliases=['uri_record']),
-        ip_address=dict(type='str', required=False),
-        create_reverse=dict(type='bool', required=False, aliases=['reverse']),
-        a_ip_address=dict(type='str', required=False),
-        a_create_reverse=dict(type='bool', required=False),
-        aaaa_ip_address=dict(type='str', required=False),
-        aaaa_create_reverse=dict(type='bool', required=False),
-        a6_data=dict(type='str', required=False),
-        afsdb_subtype=dict(type='int', required=False),
-        afsdb_hostname=dict(type='str', required=False),
-        cert_type=dict(type='int', required=False),
-        cert_key_tag=dict(type='int', required=False, no_log=True),
-        cert_algorithm=dict(type='int', required=False),
-        cert_certificate_or_crl=dict(type='str', required=False),
-        cname_hostname=dict(type='str', required=False),
-        dlv_key_tag=dict(type='int', required=False, no_log=True),
-        dlv_algorithm=dict(type='int', required=False),
-        dlv_digest_type=dict(type='int', required=False),
-        dlv_digest=dict(type='str', required=False),
-        dname_target=dict(type='str', required=False),
-        ds_key_tag=dict(type='int', required=False, no_log=True),
-        ds_algorithm=dict(type='int', required=False),
-        ds_digest_type=dict(type='int', required=False),
-        ds_digest=dict(type='str', required=False),
-        kx_preference=dict(type='int', required=False),
-        kx_exchanger=dict(type='str', required=False),
-        loc_lat_deg=dict(type='int', required=False),
-        loc_lat_min=dict(type='int', required=False),
-        loc_lat_sec=dict(type='float', required=False),
-        loc_lat_dir=dict(type='str', required=False, choices=["N", "S"]),
-        loc_lon_deg=dict(type='int', required=False),
-        loc_lon_min=dict(type='int', required=False),
-        loc_lon_sec=dict(type='float', required=False),
-        loc_lon_dir=dict(type='str', required=False, choices=["E", "W"]),
-        loc_altitude=dict(type='float', required=False),
-        loc_size=dict(type='float', required=False),
-        loc_h_precision=dict(type='float', required=False),
-        loc_v_precision=dict(type='float', required=False),
-        mx_preference=dict(type='int', required=False),
-        mx_exchanger=dict(type='str', required=False),
-        naptr_order=dict(type='int', required=False),
-        naptr_preference=dict(type='int', required=False),
-        naptr_flags=dict(type='str', required=False),
-        naptr_service=dict(type='str', required=False),
-        naptr_regexp=dict(type='str', required=False),
-        naptr_replacement=dict(type='str', required=False),
-        ns_hostname=dict(type='str', required=False),
-        ptr_hostname=dict(type='str', required=False),
-        srv_priority=dict(type='int', required=False),
-        srv_weight=dict(type='int', required=False),
-        srv_port=dict(type='int', required=False),
-        srv_target=dict(type='str', required=False),
-        sshfp_algorithm=dict(type='int', required=False),
-        sshfp_fingerprint=dict(type='str', required=False),
-        sshfp_fp_type=dict(type='int', required=False),
-        tlsa_cert_usage=dict(type='int', required=False),
-        tlsa_cert_association_data=dict(type='str', required=False),
-        tlsa_matching_type=dict(type='int', required=False),
-        tlsa_selector=dict(type='int', required=False),
-        txt_data=dict(type='str', required=False),
-        uri_priority=dict(type='int', required=False),
-        uri_target=dict(type='str', required=False),
-        uri_weight=dict(type='int', required=False),
-    )
+    record_spec = {
+        "zone_name": {"type": "str", "required": False, "aliases": ["dnszone"]},
+        "record_type": {
+            "type": "str",
+            "default": "A",
+            "choices": [
+                "A",
+                "AAAA",
+                "A6",
+                "AFSDB",
+                "CERT",
+                "CNAME",
+                "DLV",
+                "DNAME",
+                "DS",
+                "KX",
+                "LOC",
+                "MX",
+                "NAPTR",
+                "NS",
+                "PTR",
+                "SRV",
+                "SSHFP",
+                "TLSA",
+                "TXT",
+                "URI",
+            ],
+        },
+        "record_value": {"type": "list", "elements": "str", "required": False},
+        "record_ttl": {"type": "int", "required": False},
+        "del_all": {"type": "bool", "required": False},
+        "a_rec": {
+            "type": "list",
+            "elements": "str",
+            "required": False,
+            "aliases": ["a_record"],
+        },
+        "aaaa_rec": {
+            "type": "list",
+            "elements": "str",
+            "required": False,
+            "aliases": ["aaaa_record"],
+        },
+        "a6_rec": {
+            "type": "list",
+            "elements": "str",
+            "required": False,
+            "aliases": ["a6_record"],
+        },
+        "afsdb_rec": {
+            "type": "list",
+            "elements": "str",
+            "required": False,
+            "aliases": ["afsdb_record"],
+        },
+        "cert_rec": {
+            "type": "list",
+            "elements": "str",
+            "required": False,
+            "aliases": ["cert_record"],
+        },
+        "cname_rec": {
+            "type": "list",
+            "elements": "str",
+            "required": False,
+            "aliases": ["cname_record"],
+        },
+        "dlv_rec": {
+            "type": "list",
+            "elements": "str",
+            "required": False,
+            "aliases": ["dlv_record"],
+        },
+        "dname_rec": {
+            "type": "list",
+            "elements": "str",
+            "required": False,
+            "aliases": ["dname_record"],
+        },
+        "ds_rec": {
+            "type": "list",
+            "elements": "str",
+            "required": False,
+            "aliases": ["ds_record"],
+        },
+        "kx_rec": {
+            "type": "list",
+            "elements": "str",
+            "required": False,
+            "aliases": ["kx_record"],
+        },
+        "loc_rec": {
+            "type": "list",
+            "elements": "str",
+            "required": False,
+            "aliases": ["loc_record"],
+        },
+        "mx_rec": {
+            "type": "list",
+            "elements": "str",
+            "required": False,
+            "aliases": ["mx_record"],
+        },
+        "naptr_rec": {
+            "type": "list",
+            "elements": "str",
+            "required": False,
+            "aliases": ["naptr_record"],
+        },
+        "ns_rec": {
+            "type": "list",
+            "elements": "str",
+            "required": False,
+            "aliases": ["ns_record"],
+        },
+        "ptr_rec": {
+            "type": "list",
+            "elements": "str",
+            "required": False,
+            "aliases": ["ptr_record"],
+        },
+        "srv_rec": {
+            "type": "list",
+            "elements": "str",
+            "required": False,
+            "aliases": ["srv_record"],
+        },
+        "sshfp_rec": {
+            "type": "list",
+            "elements": "str",
+            "required": False,
+            "aliases": ["sshfp_record"],
+        },
+        "tlsa_rec": {
+            "type": "list",
+            "elements": "str",
+            "required": False,
+            "aliases": ["tlsa_record"],
+        },
+        "txt_rec": {
+            "type": "list",
+            "elements": "str",
+            "required": False,
+            "aliases": ["txt_record"],
+        },
+        "uri_rec": {
+            "type": "list",
+            "elements": "str",
+            "required": False,
+            "aliases": ["uri_record"],
+        },
+        "ip_address": {"type": "str", "required": False},
+        "create_reverse": {"type": "bool", "required": False, "aliases": ["reverse"]},
+        "a_ip_address": {"type": "str", "required": False},
+        "a_create_reverse": {"type": "bool", "required": False},
+        "aaaa_ip_address": {"type": "str", "required": False},
+        "aaaa_create_reverse": {"type": "bool", "required": False},
+        "a6_data": {"type": "str", "required": False},
+        "afsdb_subtype": {"type": "int", "required": False},
+        "afsdb_hostname": {"type": "str", "required": False},
+        "cert_type": {"type": "int", "required": False},
+        "cert_key_tag": {"type": "int", "required": False, "no_log": True},
+        "cert_algorithm": {"type": "int", "required": False},
+        "cert_certificate_or_crl": {"type": "str", "required": False},
+        "cname_hostname": {"type": "str", "required": False},
+        "dlv_key_tag": {"type": "int", "required": False, "no_log": True},
+        "dlv_algorithm": {"type": "int", "required": False},
+        "dlv_digest_type": {"type": "int", "required": False},
+        "dlv_digest": {"type": "str", "required": False},
+        "dname_target": {"type": "str", "required": False},
+        "ds_key_tag": {"type": "int", "required": False, "no_log": True},
+        "ds_algorithm": {"type": "int", "required": False},
+        "ds_digest_type": {"type": "int", "required": False},
+        "ds_digest": {"type": "str", "required": False},
+        "kx_preference": {"type": "int", "required": False},
+        "kx_exchanger": {"type": "str", "required": False},
+        "loc_lat_deg": {"type": "int", "required": False},
+        "loc_lat_min": {"type": "int", "required": False},
+        "loc_lat_sec": {"type": "float", "required": False},
+        "loc_lat_dir": {"type": "str", "required": False, "choices": ["N", "S"]},
+        "loc_lon_deg": {"type": "int", "required": False},
+        "loc_lon_min": {"type": "int", "required": False},
+        "loc_lon_sec": {"type": "float", "required": False},
+        "loc_lon_dir": {"type": "str", "required": False, "choices": ["E", "W"]},
+        "loc_altitude": {"type": "float", "required": False},
+        "loc_size": {"type": "float", "required": False},
+        "loc_h_precision": {"type": "float", "required": False},
+        "loc_v_precision": {"type": "float", "required": False},
+        "mx_preference": {"type": "int", "required": False},
+        "mx_exchanger": {"type": "str", "required": False},
+        "naptr_order": {"type": "int", "required": False},
+        "naptr_preference": {"type": "int", "required": False},
+        "naptr_flags": {"type": "str", "required": False},
+        "naptr_service": {"type": "str", "required": False},
+        "naptr_regexp": {"type": "str", "required": False},
+        "naptr_replacement": {"type": "str", "required": False},
+        "ns_hostname": {"type": "str", "required": False},
+        "ptr_hostname": {"type": "str", "required": False},
+        "srv_priority": {"type": "int", "required": False},
+        "srv_weight": {"type": "int", "required": False},
+        "srv_port": {"type": "int", "required": False},
+        "srv_target": {"type": "str", "required": False},
+        "sshfp_algorithm": {"type": "int", "required": False},
+        "sshfp_fingerprint": {"type": "str", "required": False},
+        "sshfp_fp_type": {"type": "int", "required": False},
+        "tlsa_cert_usage": {"type": "int", "required": False},
+        "tlsa_cert_association_data": {"type": "str", "required": False},
+        "tlsa_matching_type": {"type": "int", "required": False},
+        "tlsa_selector": {"type": "int", "required": False},
+        "txt_data": {"type": "str", "required": False},
+        "uri_priority": {"type": "int", "required": False},
+        "uri_target": {"type": "str", "required": False},
+        "uri_weight": {"type": "int", "required": False},
+    }
 
     ansible_module = IPAAnsibleModule(
         argument_spec=dict(
             # general
-            name=dict(type="list", elements="str", aliases=["record_name"],
-                      default=None, required=False),
-
+            name={
+                "type": "list",
+                "elements": "str",
+                "aliases": ["record_name"],
+                "default": None,
+                "required": False,
+            },
             # Use elements="str" and not elements="dict" for records:
             # elements="dict" will create dicts with all unused parameters
             # set to None. This breaks the module logic.
-            records=dict(type="list",
-                         elements="dict",
-                         default=None,
-                         options=dict(
-                             # Here name is a simple string
-                             name=dict(type='str', required=True,
-                                       aliases=['record_name']),
-                             **record_spec),
-                         ),
-
+            records={
+                "type": "list",
+                "elements": "dict",
+                "default": None,
+                "options": dict(
+                    # Here name is a simple string
+                    name={"type": "str", "required": True, "aliases": ["record_name"]},
+                    **record_spec,
+                ),
+            },
             # general
-            state=dict(type="str", default="present",
-                       choices=["present", "absent", "disabled"]),
-
+            state={
+                "type": "str",
+                "default": "present",
+                "choices": ["present", "absent", "disabled"],
+            },
             # Add record specific parameters for simple use case
-            **record_spec
+            **record_spec,
         ),
-        mutually_exclusive=[["name", "records"], ['record_value', 'del_all']],
+        mutually_exclusive=[["name", "records"], ["record_value", "del_all"]],
         required_one_of=[["name", "records"]],
         supports_check_mode=True,
     )
@@ -1255,8 +1417,7 @@ def find_dnsrecord(module, dnszone, name):
     }
 
     try:
-        _result = module.ipa_command(
-            "dnsrecord_show", to_text(dnszone), _args)
+        _result = module.ipa_command("dnsrecord_show", to_text(dnszone), _args)
     except ipalib_errors.NotFound:
         return None
 
@@ -1268,18 +1429,15 @@ def check_parameters(module, state, zone_name, record):
     if zone_name is None:
         module.fail_json(msg="Msssing required argument: zone_name")
 
-    record_type = record.get('record_type', None)
-    record_value = record.get('record_value', None)
-    if record_type is not None:
-        if record_type not in _SUPPORTED_RECORD_TYPES:
-            module.fail_json(
-                msg="Record Type '%s' is not supported." % record_type)
+    record_type = record.get("record_type", None)
+    record_value = record.get("record_value", None)
+    if record_type is not None and record_type not in _SUPPORTED_RECORD_TYPES:
+        module.fail_json(msg=f"Record Type '{record_type}' is not supported.")
 
     # has_record is "True" if the playbook has set any of the full record
     # attributes (*record or *_rec).
     has_record = any(
-        (rec in record) or (("%sord" % rec) in record)
-        for rec in _RECORD_FIELDS
+        (rec in record) or ((f"{rec}ord") in record) for rec in _RECORD_FIELDS
     )
 
     # has_part_record is "True" if the playbook has set any of the
@@ -1290,32 +1448,31 @@ def check_parameters(module, state, zone_name, record):
     # like "ip_address", which is used for either arecord or aaaarecord,
     # and has_special is true if any of these attributes is set on
     # on the playbook.
-    special_list = ['ip_address']
+    special_list = ["ip_address"]
     has_special = any(record.get(rec, None) for rec in special_list)
 
     invalid = []
 
-    if state == 'present':
+    if state == "present":
         if has_record or has_part_record or has_special:
             if record_value:
-                module.fail_json(
-                    msg="Cannot use record data with `record_value`.")
+                module.fail_json(msg="Cannot use record data with `record_value`.")
         elif not record_value:
             module.fail_json(msg="No record data provided.")
 
-        invalid = ['del_all']
+        invalid = ["del_all"]
 
-    if state == 'absent':
-        del_all = record.get('del_all', None)
+    if state == "absent":
+        del_all = record.get("del_all", None)
         if record_value:
             if has_record or has_part_record or del_all:
-                module.fail_json(
-                    msg="Cannot use record data with `record_value`.")
+                module.fail_json(msg="Cannot use record data with `record_value`.")
         elif not (has_record or has_part_record or del_all):
             module.fail_json(
-                msg="Either a record description or `del_all` is required.")
+                msg="Either a record description or `del_all` is required."
+            )
         invalid = list(_PART_MAP.keys())
-        invalid.extend(['create_reverse', 'dns_ttl'])
+        invalid.extend(["create_reverse", "dns_ttl"])
 
     module.params_fail_used_invalid(invalid, state)
 
@@ -1323,18 +1480,25 @@ def check_parameters(module, state, zone_name, record):
 def get_entry_from_module(module, name):
     """Create an entry dict from attributes in module."""
     attrs = [
-        'del_all', 'zone_name', 'record_type', 'record_value', 'record_ttl',
-        "ip_address", "create_reverse"
+        "del_all",
+        "zone_name",
+        "record_type",
+        "record_value",
+        "record_ttl",
+        "ip_address",
+        "create_reverse",
     ]
 
-    entry = {'name': name}
+    entry = {"name": name}
 
     for key_set in [_RECORD_FIELDS, _PART_MAP, attrs]:
-        entry.update({
-            key: module.params_get(key)
-            for key in key_set
-            if module.params_get(key) is not None
-        })
+        entry.update(
+            {
+                key: module.params_get(key)
+                for key in key_set
+                if module.params_get(key) is not None
+            }
+        )
 
     return entry
 
@@ -1345,15 +1509,15 @@ def create_reverse_ip_record(module, zone_name, name, ips):
     for address in ips:
         reverse_ip = dns.reversename.from_address(address)
         reverse_zone = dns.resolver.zone_for_name(reverse_ip)
-        reverse_host = to_text(reverse_ip).replace(".%s" % reverse_zone, '')
+        reverse_host = to_text(reverse_ip).replace(f".{reverse_zone}", "")
 
         rev_find = find_dnsrecord(module, reverse_zone, reverse_host)
         if rev_find is None:
             rev_args = {
-                'idnsname': to_text(reverse_host),
-                "ptrrecord": "%s.%s" % (name, zone_name)
+                "idnsname": to_text(reverse_host),
+                "ptrrecord": f"{name}.{zone_name}",
             }
-            _cmds.append([to_text(reverse_zone), 'dnsrecord_add', rev_args])
+            _cmds.append([to_text(reverse_zone), "dnsrecord_add", rev_args])
 
     return _cmds
 
@@ -1365,48 +1529,46 @@ def ensure_data_is_list(data):
 
 def gen_args(entry):
     """Generate IPA API arguments for a given `entry`."""
-    args = {'idnsname': to_text(entry['name'])}
+    args = {"idnsname": to_text(entry["name"])}
 
-    if 'del_all' in entry:
-        args['del_all'] = entry['del_all']
+    if "del_all" in entry:
+        args["del_all"] = entry["del_all"]
 
-    record_value = entry.get('record_value', None)
+    record_value = entry.get("record_value", None)
 
     if record_value is not None:
-        record_type = entry['record_type']
-        rec = "{0}record".format(record_type.lower())
+        record_type = entry["record_type"]
+        rec = f"{record_type.lower()}record"
         args[rec] = ensure_data_is_list(record_value)
 
     else:
         for field in _RECORD_FIELDS:
-            record_value = entry.get(field) or entry.get("%sord" % field)
+            record_value = entry.get(field) or entry.get(f"{field}ord")
             if record_value is not None:
                 # pylint: disable=use-maxsplit-arg
-                record_type = field.split('_')[0]
-                rec = "{0}record".format(record_type.lower())
+                record_type = field.split("_")[0]
+                rec = f"{record_type.lower()}record"
                 args[rec] = ensure_data_is_list(record_value)
 
-        records = {
-            key: rec for key, rec in _PART_MAP.items() if key in entry
-        }
+        records = {key: rec for key, rec in _PART_MAP.items() if key in entry}
         for key, rec in records.items():
             args[rec] = entry[key]
 
-    if 'ip_address' in entry:
-        ip_address = entry['ip_address']
+    if "ip_address" in entry:
+        ip_address = entry["ip_address"]
         if is_ipv4_addr(ip_address):
-            args['a_part_ip_address'] = ip_address
+            args["a_part_ip_address"] = ip_address
         if is_ipv6_addr(ip_address):
-            args['aaaa_part_ip_address'] = ip_address
+            args["aaaa_part_ip_address"] = ip_address
 
-    if entry.get('create_reverse', False):
-        if 'a_part_ip_address' in args or 'arecord' in args:
-            args['a_extra_create_reverse'] = True
-        if 'aaaa_part_ip_address' in args or 'aaaarecord' in args:
-            args['aaaa_extra_create_reverse'] = True
+    if entry.get("create_reverse", False):
+        if "a_part_ip_address" in args or "arecord" in args:
+            args["a_extra_create_reverse"] = True
+        if "aaaa_part_ip_address" in args or "aaaarecord" in args:
+            args["aaaa_extra_create_reverse"] = True
 
-    if 'record_ttl' in entry:
-        args['dnsttl'] = entry['record_ttl']
+    if "record_ttl" in entry:
+        args["dnsttl"] = entry["record_ttl"]
 
     return args
 
@@ -1415,7 +1577,7 @@ def define_commands_for_present_state(module, zone_name, entry, res_find):
     """Define commnads for `state: present`."""
     _commands = []
 
-    name = to_text(entry['name'])
+    name = to_text(entry["name"])
     args = gen_args(entry)
 
     existing = find_dnsrecord(module, zone_name, name)
@@ -1429,44 +1591,45 @@ def define_commands_for_present_state(module, zone_name, entry, res_find):
         record_change_request = False
 
     if res_find is None and not record_change_request:
-        _commands.append([zone_name, 'dnsrecord_add', args])
+        _commands.append([zone_name, "dnsrecord_add", args])
     else:
         # Create reverse records for existing records
-        for ipv in ['a', 'aaaa']:
-            record = '%srecord' % ipv
-            if record in args and ('%s_extra_create_reverse' % ipv) in args:
-                cmds = create_reverse_ip_record(
-                    module, zone_name, name, args[record])
+        for ipv in ["a", "aaaa"]:
+            record = f"{ipv}record"
+            if record in args and (f"{ipv}_extra_create_reverse") in args:
+                cmds = create_reverse_ip_record(module, zone_name, name, args[record])
                 _commands.extend(cmds)
-                del args['%s_extra_create_reverse' % ipv]
+                del args[f"{ipv}_extra_create_reverse"]
         for record, fields in _RECORD_PARTS.items():
             part_fields = [f for f in fields if f in args]
             if part_fields:
                 if record in args:
                     # user wants to update record.
                     if len(args[record]) > 1:
-                        module.fail_json(msg="Cannot modify multiple records "
-                                             "of the same type at once.")
+                        module.fail_json(
+                            msg="Cannot modify multiple records "
+                            "of the same type at once."
+                        )
 
                     mod_record = args[record][0]
                     if existing is None:
-                        module.fail_json(msg="`%s` not found." % record)
+                        module.fail_json(msg=f"`{record}` not found.")
                     else:
                         # update DNS record
                         _args = {k: args[k] for k in part_fields if k in args}
                         _args["idnsname"] = to_text(args["idnsname"])
                         _args[record] = mod_record
-                        if 'dns_ttl' in args:
-                            _args['dns_ttl'] = args['dns_ttl']
-                        _commands.append([zone_name, 'dnsrecord_mod', _args])
+                        if "dns_ttl" in args:
+                            _args["dns_ttl"] = args["dns_ttl"]
+                        _commands.append([zone_name, "dnsrecord_mod", _args])
                     # remove record from args, as it will not be used again.
                     del args[record]
                 else:
                     _args = {k: args[k] for k in part_fields if k in args}
-                    _args['idnsname'] = name
-                    _commands.append([zone_name, 'dnsrecord_add', _args])
+                    _args["idnsname"] = name
+                    _commands.append([zone_name, "dnsrecord_add", _args])
                 # clean used fields from args
-                for f in part_fields:   # pylint: disable=invalid-name
+                for f in part_fields:  # pylint: disable=invalid-name
                     if f in args:
                         del args[f]
             else:
@@ -1481,7 +1644,7 @@ def define_commands_for_present_state(module, zone_name, entry, res_find):
                             add_list.append(value)
                     if add_list:
                         args[record] = add_list
-                        _commands.append([zone_name, 'dnsrecord_add', args])
+                        _commands.append([zone_name, "dnsrecord_add", args])
 
     return _commands
 
@@ -1494,9 +1657,9 @@ def define_commands_for_absent_state(module, zone_name, entry, res_find):
 
     args = gen_args(entry)
 
-    del_all = args.get('del_all', False)
+    del_all = args.get("del_all", False)
 
-    records_to_delete = {k: v for k, v in args.items() if k.endswith('record')}
+    records_to_delete = {k: v for k, v in args.items() if k.endswith("record")}
 
     if del_all and records_to_delete:
         module.fail_json(msg="Cannot use del_all and record together.")
@@ -1514,19 +1677,18 @@ def define_commands_for_absent_state(module, zone_name, entry, res_find):
                 args[record] = del_list
                 delete_records = True
         if delete_records:
-            _commands.append([zone_name, 'dnsrecord_del', args])
+            _commands.append([zone_name, "dnsrecord_del", args])
     else:
-        _commands.append([zone_name, 'dnsrecord_del', args])
+        _commands.append([zone_name, "dnsrecord_del", args])
 
     return _commands
 
 
 # pylint: disable=unused-argument
 def exception_handler(module, ex):
-    if isinstance(ex, (ipalib_errors.EmptyModlist,
-                       ipalib_errors.DuplicateEntry)):
-        return True
-    return False
+    return bool(
+        isinstance(ex, (ipalib_errors.EmptyModlist, ipalib_errors.DuplicateEntry))
+    )
 
 
 def main():
@@ -1540,14 +1702,11 @@ def main():
 
     # Check parameters
 
-    if (names is None or len(names) < 1) and \
-       (records is None or len(records) < 1):
+    if (names is None or len(names) < 1) and (records is None or len(records) < 1):
         ansible_module.fail_json(msg="One of name and records is required")
 
-    if state == "present":
-        if names is not None and len(names) != 1:
-            ansible_module.fail_json(
-                msg="Only one record can be added at a time.")
+    if state == "present" and names is not None and len(names) != 1:
+        ansible_module.fail_json(msg="Only one record can be added at a time.")
 
     if records is not None:
         # Remove all keys that have a None value from the dicts in records
@@ -1567,14 +1726,13 @@ def main():
 
     # Connect to IPA API
     with ansible_module.ipa_connect():
-
         commands = []
 
         for record in names:
             if isinstance(record, dict):
                 # ensure name is a string
                 zone_name = record.get("zone_name", global_zone_name)
-                name = record['name'] = str(record['name'])
+                name = record["name"] = str(record["name"])
                 entry = record
             else:
                 zone_name = global_zone_name
@@ -1587,14 +1745,16 @@ def main():
 
             cmds = []
 
-            if state == 'present':
+            if state == "present":
                 cmds = define_commands_for_present_state(
-                    ansible_module, zone_name, entry, res_find)
-            elif state == 'absent':
+                    ansible_module, zone_name, entry, res_find
+                )
+            elif state == "absent":
                 cmds = define_commands_for_absent_state(
-                    ansible_module, zone_name, entry, res_find)
+                    ansible_module, zone_name, entry, res_find
+                )
             else:
-                ansible_module.fail_json(msg="Unkown state '%s'" % state)
+                ansible_module.fail_json(msg=f"Unkown state '{state}'")
 
             if cmds:
                 commands.extend(cmds)
@@ -1602,7 +1762,8 @@ def main():
         # Execute commands
 
         changed = ansible_module.execute_ipa_commands(
-            commands, exception_handler=exception_handler)
+            commands, exception_handler=exception_handler
+        )
 
     # Done
     ansible_module.exit_json(changed=changed, host=exit_args)

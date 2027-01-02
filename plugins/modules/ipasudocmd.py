@@ -1,8 +1,5 @@
 ## source: https://github.com/freeipa/ansible-freeipa
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
     "metadata_version": "1.0",
@@ -56,8 +53,10 @@ EXAMPLES = """
 RETURN = """
 """
 
-from ansible.module_utils.ansible_freeipa_module import \
-    IPAAnsibleModule, compare_args_ipa
+from ansible.module_utils.ansible_freeipa_module import (
+    IPAAnsibleModule,
+    compare_args_ipa,
+)
 
 
 def find_sudocmd(module, name):
@@ -69,8 +68,7 @@ def find_sudocmd(module, name):
     _result = module.ipa_command("sudocmd_find", name, _args)
 
     if len(_result["result"]) > 1:
-        module.fail_json(
-            msg="There is more than one sudocmd '%s'" % (name))
+        module.fail_json(msg=f"There is more than one sudocmd '{name}'")
     elif len(_result["result"]) == 1:
         return _result["result"][0]
 
@@ -87,16 +85,23 @@ def gen_args(description):
 
 def main():
     ansible_module = IPAAnsibleModule(
-        argument_spec=dict(
+        argument_spec={
             # general
-            name=dict(type="list", elements="str", aliases=["sudocmd"],
-                      required=True),
+            "name": {
+                "type": "list",
+                "elements": "str",
+                "aliases": ["sudocmd"],
+                "required": True,
+            },
             # present
-            description=dict(type="str", default=None),
+            "description": {"type": "str", "default": None},
             # state
-            state=dict(type="str", default="present",
-                       choices=["present", "absent"]),
-        ),
+            "state": {
+                "type": "str",
+                "default": "present",
+                "choices": ["present", "absent"],
+            },
+        },
         supports_check_mode=True,
     )
 
@@ -126,7 +131,6 @@ def main():
 
     # Connect to IPA API
     with ansible_module.ipa_connect():
-
         commands = []
 
         for name in names:
@@ -141,8 +145,7 @@ def main():
                     # For all settings in args, check if there are
                     # different settings in the find result.
                     # If yes: modify
-                    if not compare_args_ipa(ansible_module, args,
-                                            res_find):
+                    if not compare_args_ipa(ansible_module, args, res_find):
                         commands.append([name, "sudocmd_mod", args])
                 else:
                     commands.append([name, "sudocmd_add", args])
@@ -152,7 +155,7 @@ def main():
                 if res_find is not None:
                     commands.append([name, "sudocmd_del", {}])
             else:
-                ansible_module.fail_json(msg="Unkown state '%s'" % state)
+                ansible_module.fail_json(msg=f"Unkown state '{state}'")
 
         changed = ansible_module.execute_ipa_commands(commands)
 

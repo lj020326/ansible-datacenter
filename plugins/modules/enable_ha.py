@@ -1,21 +1,22 @@
 #!/usr/bin/env python
 
 import atexit
-import requests
 import ssl
+
+import requests
+import urllib3
+from ansible.module_utils.basic import AnsibleModule
 from pyVim import connect
-from pyVim.connect import SmartConnect, Disconnect
 from pyVmomi import vim, vmodl
 
 
 def wait_for_tasks(tasks):
     property_collector = SI.content.propertyCollector
     task_list = [str(task) for task in tasks]
-    obj_specs = [vmodl.query.PropertyCollector.ObjectSpec(obj=task)
-                 for task in tasks]
-    property_spec = vmodl.query.PropertyCollector.PropertySpec(type=vim.Task,
-                                                               pathSet=[],
-                                                               all=True)
+    obj_specs = [vmodl.query.PropertyCollector.ObjectSpec(obj=task) for task in tasks]
+    property_spec = vmodl.query.PropertyCollector.PropertySpec(
+        type=vim.Task, pathSet=[], all=True
+    )
     filter_spec = vmodl.query.PropertyCollector.FilterSpec()
     filter_spec.objectSet = obj_specs
     filter_spec.propSet = [property_spec]
@@ -28,9 +29,9 @@ def wait_for_tasks(tasks):
                 for obj_set in filter_set.objectSet:
                     task = obj_set.obj
                     for change in obj_set.changeSet:
-                        if change.name == 'info':
+                        if change.name == "info":
                             state = change.val.state
-                        elif change.name == 'info.state':
+                        elif change.name == "info.state":
                             state = change.val
                         else:
                             continue
@@ -50,7 +51,9 @@ def wait_for_tasks(tasks):
 
 def get_obj(content, vimtype, name):
     obj = None
-    container = content.viewManager.CreateContainerView(content.rootFolder, vimtype, True)
+    container = content.viewManager.CreateContainerView(
+        content.rootFolder, vimtype, True
+    )
     for c in container.view:
         if name:
             if c.name == name:
@@ -65,57 +68,64 @@ def get_obj(content, vimtype, name):
 def configure_ha():
     das_config = vim.cluster.DasConfigInfo()
     das_config.enabled = True
-    das_config.admissionControlPolicy = vim.cluster.FailoverLevelAdmissionControlPolicy()
+    das_config.admissionControlPolicy = (
+        vim.cluster.FailoverLevelAdmissionControlPolicy()
+    )
     das_config.admissionControlPolicy.failoverLevel = 2
     return das_config
 
 
 def main():
     module = AnsibleModule(
-        argument_spec=dict(
-            vcenter=dict(required=True, type='str'),
-            user=dict(required=True, type='str'),
-            passwd=dict(required=True, type='str', no_log=True),
-            cluster=dict(required=True, type='str'),
-        ),
+        argument_spec={
+            "vcenter": {"required": True, "type": "str"},
+            "user": {"required": True, "type": "str"},
+            "passwd": {"required": True, "type": "str", "no_log": True},
+            "cluster": {"required": True, "type": "str"},
+        },
         supports_check_mode=False,
     )
 
     global SI
-    requests.packages.urllib3.disable_warnings()
+    urllib3.disable_warnings()
     try:
-        SI = connect.SmartConnect(host=module.params['vcenter'],
-                                  user=module.params['user'],
-                                  pwd=module.params['passwd'])
+        SI = connect.SmartConnect(
+            host=module.params["vcenter"],
+            user=module.params["user"],
+            pwd=module.params["passwd"],
+        )
 
     except (requests.ConnectionError, ssl.SSLError):
-        try:
-            context = ssl.SSLContext(ssl.PROTOCOL_SSLv23)
-            context.verify_mode = ssl.CERT_NONE
-            SI = connect.SmartConnect(host=module.params['vcenter'],
-                                      user=module.params['user'],
-                                      pwd=module.params['passwd'],
-                                      sslContext=context)
-
-        except Exception as e:
-            raise Exception(e)
+        context = ssl.SSLContext(ssl.PROTOCOL_SSLv23)
+        context.verify_mode = ssl.CERT_NONE
+        SI = connect.SmartConnect(
+            host=module.params["vcenter"],
+            user=module.params["user"],
+            pwd=module.params["passwd"],
+            sslContext=context,
+        )
     except vim.fault.InvalidLogin:
-        module.fail_json(msg='exception while connecting to vCenter, login failure, check username and password')
+        module.fail_json(
+            msg="exception while connecting to vCenter, login failure, check username and password"
+        )
 
     if not SI:
-        module.fail_json(msg='exception while connecting to vCenter, no Service Instance')
+        module.fail_json(
+            msg="exception while connecting to vCenter, no Service Instance"
+        )
 
     atexit.register(connect.Disconnect, SI)
     content = SI.RetrieveContent()
-    cluster = get_obj(content, [vim.ClusterComputeResource], module.params['cluster'])
+    cluster = get_obj(content, [vim.ClusterComputeResource], module.params["cluster"])
     cluster_config_spec = vim.cluster.ConfigSpec()
     cluster_config_spec.dasConfig = configure_ha()
     task = cluster.ReconfigureCluster_Task(cluster_config_spec, True)
     wait_for_tasks([task])
-    module.exit_json(changed=True, result="vSphere HA is enabled on cluster " + module.params['cluster'])
+    module.exit_json(
+        changed=True,
+        result="vSphere HA is enabled on cluster " + module.params["cluster"],
+    )
 
-
-from ansible.module_utils.basic import *
 
 # Start program
 if __name__ == "__main__":

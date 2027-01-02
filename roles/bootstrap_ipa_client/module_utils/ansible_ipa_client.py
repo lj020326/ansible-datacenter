@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-
 # Authors:
 #   Thomas Woerner <twoerner@redhat.com>
 #
@@ -21,35 +19,83 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-from __future__ import (absolute_import, division, print_function)
 
-__metaclass__ = type
-
-__all__ = ["gssapi", "version", "ipadiscovery", "api", "errors", "x509",
-           "constants", "sysrestore", "certmonger", "certstore",
-           "delete_persistent_client_session_data", "ScriptError",
-           "CheckedIPAddress", "validate_domain_name", "normalize_hostname",
-           "validate_hostname", "services", "tasks", "CalledProcessError",
-           "write_tmp_file", "ipa_generate_password", "DN", "kinit_keytab",
-           "kinit_password", "GSSError", "CLIENT_INSTALL_ERROR",
-           "is_ipa_client_installed", "CLIENT_ALREADY_CONFIGURED",
-           "nssldap_exists", "remove_file", "check_ip_addresses",
-           "print_port_conf_info", "configure_ipa_conf", "purge_host_keytab",
-           "configure_sssd_conf", "realm_to_suffix", "run", "timeconf",
-           "serialization", "configure_krb5_conf", "get_ca_certs",
-           "SECURE_PATH", "get_server_connection_interface",
-           "disable_ra", "client_dns",
-           "configure_certmonger", "update_ssh_keys",
-           "configure_openldap_conf", "hardcode_ldap_server",
-           "get_certs_from_ldap", "save_state", "create_ipa_nssdb",
-           "configure_nisdomain", "configure_ldap_conf",
-           "configure_nslcd_conf", "configure_ssh_config",
-           "configure_sshd_config", "configure_automount",
-           "configure_firefox", "sync_time", "check_ldap_conf",
-           "sssd_enable_ifp", "configure_selinux_for_client",
-           "getargspec", "paths", "options",
-           "IPA_PYTHON_VERSION", "NUM_VERSION", "certdb", "get_ca_cert",
-           "ipalib", "logger", "ipautil", "installer"]
+__all__ = [
+    "CLIENT_ALREADY_CONFIGURED",
+    "CLIENT_INSTALL_ERROR",
+    "DN",
+    "IPA_PYTHON_VERSION",
+    "NUM_VERSION",
+    "SECURE_PATH",
+    "CalledProcessError",
+    "CheckedIPAddress",
+    "GSSError",
+    "ScriptError",
+    "api",
+    "certdb",
+    "certmonger",
+    "certstore",
+    "check_ip_addresses",
+    "check_ldap_conf",
+    "client_dns",
+    "configure_automount",
+    "configure_certmonger",
+    "configure_firefox",
+    "configure_ipa_conf",
+    "configure_krb5_conf",
+    "configure_ldap_conf",
+    "configure_nisdomain",
+    "configure_nslcd_conf",
+    "configure_openldap_conf",
+    "configure_selinux_for_client",
+    "configure_ssh_config",
+    "configure_sshd_config",
+    "configure_sssd_conf",
+    "constants",
+    "create_ipa_nssdb",
+    "delete_persistent_client_session_data",
+    "disable_ra",
+    "errors",
+    "get_ca_cert",
+    "get_ca_certs",
+    "get_certs_from_ldap",
+    "get_server_connection_interface",
+    "getargspec",
+    "gssapi",
+    "hardcode_ldap_server",
+    "installer",
+    "ipa_generate_password",
+    "ipadiscovery",
+    "ipalib",
+    "ipautil",
+    "is_ipa_client_installed",
+    "kinit_keytab",
+    "kinit_password",
+    "logger",
+    "normalize_hostname",
+    "nssldap_exists",
+    "options",
+    "paths",
+    "print_port_conf_info",
+    "purge_host_keytab",
+    "realm_to_suffix",
+    "remove_file",
+    "run",
+    "save_state",
+    "serialization",
+    "services",
+    "sssd_enable_ifp",
+    "sync_time",
+    "sysrestore",
+    "tasks",
+    "timeconf",
+    "update_ssh_keys",
+    "validate_domain_name",
+    "validate_hostname",
+    "version",
+    "write_tmp_file",
+    "x509",
+]
 
 import sys
 
@@ -64,15 +110,17 @@ except ImportError:
     # The code is copied from Python 3.10 inspect.py
     # Authors: Ka-Ping Yee <ping@lfw.org>
     #          Yury Selivanov <yselivanov@sprymix.com>
-    ArgSpec = namedtuple('ArgSpec', 'args varargs keywords defaults')
+    ArgSpec = namedtuple("ArgSpec", "args varargs keywords defaults")
 
     def getargspec(func):
-        args, varargs, varkw, defaults, kwonlyargs, _kwonlydefaults, \
-            ann = getfullargspec(func)
+        args, varargs, varkw, defaults, kwonlyargs, _kwonlydefaults, ann = (
+            getfullargspec(func)
+        )
         if kwonlyargs or ann:
             raise ValueError(
                 "Function has keyword-only parameters or annotations"
-                ", use inspect.signature() API which can support them")
+                ", use inspect.signature() API which can support them"
+            )
         return ArgSpec(args, varargs, varkw, defaults)
 
 
@@ -81,14 +129,13 @@ try:
 
     if NUM_VERSION < 30201:
         # See ipapython/version.py
-        IPA_MAJOR, IPA_MINOR, IPA_RELEASE = [int(x) for x in
-                                             VERSION.split(".", 2)]
+        IPA_MAJOR, IPA_MINOR, IPA_RELEASE = [int(x) for x in VERSION.split(".", 2)]
         IPA_PYTHON_VERSION = IPA_MAJOR * 10000 + IPA_MINOR * 100 + IPA_RELEASE
     else:
         IPA_PYTHON_VERSION = NUM_VERSION
 
     # pylint: disable=invalid-name,useless-object-inheritance
-    class installer_obj(object):
+    class installer_obj:
         def __init__(self):
             pass
 
@@ -130,17 +177,18 @@ try:
         # IPA version >= 4.4
 
         # import sys
-        import gssapi
         import logging
 
+        import gssapi
         from ipapython import version
+
         try:
             from ipaclient.install import ipadiscovery
         except ImportError:
             from ipaclient import ipadiscovery
         import ipalib
-        from ipalib import api, errors, x509
-        from ipalib import constants
+        from ipalib import api, constants, errors, x509
+
         try:
             from ipalib import sysrestore
         except ImportError:
@@ -157,46 +205,74 @@ try:
         except ImportError:
             from ipalib import certstore
         from ipalib.rpc import delete_persistent_client_session_data
-        from ipapython import certdb, ipautil
-        from ipapython.admintool import ScriptError
-        from ipapython.ipautil import CheckedIPAddress
-        from ipalib.util import validate_domain_name, normalize_hostname, \
-            validate_hostname
+        from ipalib.util import (
+            normalize_hostname,
+            validate_domain_name,
+            validate_hostname,
+        )
         from ipaplatform import services
         from ipaplatform.paths import paths
         from ipaplatform.tasks import tasks
+        from ipapython import certdb, ipautil
+        from ipapython.admintool import ScriptError
+        from ipapython.ipautil import CheckedIPAddress
+
         try:
             from cryptography.hazmat.primitives import serialization
         except ImportError:
             serialization = None
-        from ipapython.ipautil import CalledProcessError, write_tmp_file, \
-            ipa_generate_password
         from ipapython.dn import DN
+        from ipapython.ipautil import (
+            CalledProcessError,
+            ipa_generate_password,
+            write_tmp_file,
+        )
+
         try:
-            from ipalib.kinit import kinit_password, kinit_keytab
+            from ipalib.kinit import kinit_keytab, kinit_password
         except ImportError:
             try:
                 from ipalib.install.kinit import kinit_keytab, kinit_password
             except ImportError:
                 # pre 4.5.0
                 from ipapython.ipautil import kinit_keytab, kinit_password
-        from ipapython.ipa_log_manager import standard_logging_setup
         from gssapi.exceptions import GSSError
+        from ipapython.ipa_log_manager import standard_logging_setup
+
         try:
-            from ipaclient.install.client import configure_krb5_conf, \
-                get_ca_certs, SECURE_PATH, get_server_connection_interface, \
-                disable_ra, client_dns, \
-                configure_certmonger, update_ssh_keys, \
-                configure_openldap_conf, \
-                hardcode_ldap_server, get_certs_from_ldap, save_state, \
-                create_ipa_nssdb, configure_ssh_config, \
-                configure_sshd_config, \
-                configure_automount, configure_firefox, configure_nisdomain, \
-                CLIENT_INSTALL_ERROR, is_ipa_client_installed, \
-                CLIENT_ALREADY_CONFIGURED, nssldap_exists, remove_file, \
-                check_ip_addresses, print_port_conf_info, configure_ipa_conf, \
-                purge_host_keytab, configure_sssd_conf, configure_ldap_conf, \
-                configure_nslcd_conf
+            from ipaclient.install.client import (
+                CLIENT_ALREADY_CONFIGURED,
+                CLIENT_INSTALL_ERROR,
+                SECURE_PATH,
+                check_ip_addresses,
+                client_dns,
+                configure_automount,
+                configure_certmonger,
+                configure_firefox,
+                configure_ipa_conf,
+                configure_krb5_conf,
+                configure_ldap_conf,
+                configure_nisdomain,
+                configure_nslcd_conf,
+                configure_openldap_conf,
+                configure_ssh_config,
+                configure_sshd_config,
+                configure_sssd_conf,
+                create_ipa_nssdb,
+                disable_ra,
+                get_ca_certs,
+                get_certs_from_ldap,
+                get_server_connection_interface,
+                hardcode_ldap_server,
+                is_ipa_client_installed,
+                nssldap_exists,
+                print_port_conf_info,
+                purge_host_keytab,
+                remove_file,
+                save_state,
+                update_ssh_keys,
+            )
+
             get_ca_cert = None
         except ImportError:
             # Create temporary copy of ipa-client-install script (as
@@ -208,36 +284,53 @@ try:
             # after ipa_client_install has been imported.
             import shutil
             import tempfile
+
             temp_dir = tempfile.mkdtemp(dir="/tmp")
             sys.path.append(temp_dir)
-            temp_file = "%s/ipa_client_install.py" % temp_dir
+            temp_file = f"{temp_dir}/ipa_client_install.py"
 
-            with open("/usr/sbin/ipa-client-install", "r") as f_in:
-                with open(temp_file, "w") as f_out:
-                    for line in f_in:
-                        if line.startswith("finally:"):
-                            break
-                        f_out.write(line)
+            with (
+                open("/usr/sbin/ipa-client-install", "r") as f_in,
+                open(temp_file, "w") as f_out,
+            ):
+                for line in f_in:
+                    if line.startswith("finally:"):
+                        break
+                    f_out.write(line)
             import ipa_client_install
 
             shutil.rmtree(temp_dir, ignore_errors=True)
             sys.path.remove(temp_dir)
 
             # pylint: disable=deprecated-method
-            argspec = getargspec(
-                ipa_client_install.configure_krb5_conf)
+            argspec = getargspec(ipa_client_install.configure_krb5_conf)
             if argspec.keywords is None:
+
                 def configure_krb5_conf(
-                        cli_realm, cli_domain, cli_server, cli_kdc, dnsok,
-                        filename, client_domain, client_hostname, force=False,
-                        configure_sssd=True):
-                    # pylint: disable=global-variable-not-assigned
-                    global options
+                    cli_realm,
+                    cli_domain,
+                    cli_server,
+                    cli_kdc,
+                    dnsok,
+                    filename,
+                    client_domain,
+                    client_hostname,
+                    force=False,
+                    configure_sssd=True,
+                ):
                     options.force = force
                     options.sssd = configure_sssd
                     return ipa_client_install.configure_krb5_conf(
-                        cli_realm, cli_domain, cli_server, cli_kdc, dnsok,
-                        options, filename, client_domain, client_hostname)
+                        cli_realm,
+                        cli_domain,
+                        cli_server,
+                        cli_kdc,
+                        dnsok,
+                        options,
+                        filename,
+                        client_domain,
+                        client_hostname,
+                    )
             else:
                 configure_krb5_conf = ipa_client_install.configure_krb5_conf
             if NUM_VERSION < 40100:
@@ -246,31 +339,31 @@ try:
             else:
                 get_ca_cert = None
                 get_ca_certs = ipa_client_install.get_ca_certs
-            SECURE_PATH = ("/bin:/sbin:/usr/kerberos/bin:/usr/kerberos/sbin:"
-                           "/usr/bin:/usr/sbin")
+            SECURE_PATH = (
+                "/bin:/sbin:/usr/kerberos/bin:/usr/kerberos/sbin:/usr/bin:/usr/sbin"
+            )
 
-            get_server_connection_interface = \
+            get_server_connection_interface = (
                 ipa_client_install.get_server_connection_interface
+            )
             disable_ra = ipa_client_install.disable_ra
             client_dns = ipa_client_install.client_dns
             configure_certmonger = ipa_client_install.configure_certmonger
             update_ssh_keys = ipa_client_install.update_ssh_keys
-            configure_openldap_conf = \
-                ipa_client_install.configure_openldap_conf
+            configure_openldap_conf = ipa_client_install.configure_openldap_conf
             hardcode_ldap_server = ipa_client_install.hardcode_ldap_server
             get_certs_from_ldap = ipa_client_install.get_certs_from_ldap
             save_state = ipa_client_install.save_state
 
             create_ipa_nssdb = certdb.create_ipa_nssdb
 
-            argspec = \
-                getargspec(ipa_client_install.configure_nisdomain)
+            argspec = getargspec(ipa_client_install.configure_nisdomain)
             if len(argspec.args) == 3:
                 configure_nisdomain = ipa_client_install.configure_nisdomain
             else:
+
                 def configure_nisdomain(_options, domain, _statestore=None):
-                    return ipa_client_install.configure_nisdomain(_options,
-                                                                  domain)
+                    return ipa_client_install.configure_nisdomain(_options, domain)
 
             configure_ldap_conf = ipa_client_install.configure_ldap_conf
             configure_nslcd_conf = ipa_client_install.configure_nslcd_conf
@@ -284,6 +377,7 @@ try:
 
         try:
             from ipaclient.install import timeconf
+
             time_service = "chronyd"
         except ImportError:
             try:
@@ -317,7 +411,7 @@ try:
 
     else:
         # IPA version < 4.4
-        raise RuntimeError("freeipa version '%s' is too old" % VERSION)
+        raise RuntimeError(f"freeipa version '{VERSION}' is too old")
 
 except ImportError as _err:
     ANSIBLE_IPA_CLIENT_MODULE_IMPORT_ERROR = str(_err)
@@ -331,12 +425,15 @@ else:
 
 def setup_logging():
     standard_logging_setup(
-        paths.IPACLIENT_INSTALL_LOG, verbose=False, debug=False,
-        filemode='a', console_format='%(message)s')
+        paths.IPACLIENT_INSTALL_LOG,
+        verbose=False,
+        debug=False,
+        filemode="a",
+        console_format="%(message)s",
+    )
 
 
-def ansible_module_get_parsed_ip_addresses(ansible_module,
-                                           param='ip_addresses'):
+def ansible_module_get_parsed_ip_addresses(ansible_module, param="ip_addresses"):
     ip_addresses = ansible_module.params.get(param)
     if ip_addresses is None:
         return None
@@ -345,8 +442,8 @@ def ansible_module_get_parsed_ip_addresses(ansible_module,
     for ip in ip_addresses:
         try:
             ip_parsed = ipautil.CheckedIPAddress(ip)
-        except Exception as e:
-            ansible_module.fail_json(msg="Invalid IP Address %s: %s" % (ip, e))
+        except (TypeError, ValueError) as e:
+            ansible_module.fail_json(msg=f"Invalid IP Address {ip}: {e}")
         ip_addrs.append(ip_parsed)
     return ip_addrs
 

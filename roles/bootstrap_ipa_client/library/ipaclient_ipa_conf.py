@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-
 # Authors:
 #   Thomas Woerner <twoerner@redhat.com>
 #
@@ -21,17 +19,14 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
-    'metadata_version': '1.0',
-    'supported_by': 'community',
-    'status': ['preview'],
+    "metadata_version": "1.0",
+    "supported_by": "community",
+    "status": ["preview"],
 }
 
-DOCUMENTATION = '''
+DOCUMENTATION = """
 ---
 module: ipaclient_ipa_conf
 short_description: Configure ipa.conf
@@ -61,9 +56,9 @@ options:
     required: yes
 author:
     - Thomas Woerner (@t-woerner)
-'''
+"""
 
-EXAMPLES = '''
+EXAMPLES = """
 # Backup and set hostname
 - name: Backup and set hostname
   ipaclient_ipa_conf:
@@ -72,26 +67,30 @@ EXAMPLES = '''
     realm: EXAMPLE.COM
     hostname: client1.example.com
     basedn: dc=example,dc=com
-'''
+"""
 
-RETURN = '''
-'''
+RETURN = """
+"""
 
-from ansible.module_utils.basic import AnsibleModule
 from ansible.module_utils.ansible_ipa_client import (
-    setup_logging, check_imports, paths, sysrestore, configure_ipa_conf
+    check_imports,
+    configure_ipa_conf,
+    paths,
+    setup_logging,
+    sysrestore,
 )
+from ansible.module_utils.basic import AnsibleModule
 
 
 def main():
     module = AnsibleModule(
-        argument_spec=dict(
-            domain=dict(required=True, type='str'),
-            servers=dict(required=True, type='list', elements='str'),
-            realm=dict(required=True, type='str'),
-            hostname=dict(required=True, type='str'),
-            basedn=dict(required=True, type='str'),
-        ),
+        argument_spec={
+            "domain": {"required": True, "type": "str"},
+            "servers": {"required": True, "type": "list", "elements": "str"},
+            "realm": {"required": True, "type": "str"},
+            "hostname": {"required": True, "type": "str"},
+            "basedn": {"required": True, "type": "str"},
+        },
         supports_check_mode=False,
     )
 
@@ -99,11 +98,11 @@ def main():
     check_imports(module)
     setup_logging()
 
-    servers = module.params.get('servers')
-    domain = module.params.get('domain')
-    realm = module.params.get('realm')
-    hostname = module.params.get('hostname')
-    basedn = module.params.get('basedn')
+    servers = module.params.get("servers")
+    domain = module.params.get("domain")
+    realm = module.params.get("realm")
+    hostname = module.params.get("hostname")
+    basedn = module.params.get("basedn")
 
     fstore = sysrestore.FileStore(paths.IPA_CLIENT_SYSRESTORE)
 
@@ -112,5 +111,5 @@ def main():
     module.exit_json(changed=True)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

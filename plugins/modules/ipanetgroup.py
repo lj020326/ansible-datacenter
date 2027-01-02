@@ -1,8 +1,5 @@
 ## source: https://github.com/freeipa/ansible-freeipa
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
     "metadata_version": "1.0",
@@ -138,9 +135,14 @@ RETURN = """
 """
 
 
-from ansible.module_utils.ansible_freeipa_module import \
-    IPAAnsibleModule, compare_args_ipa, gen_add_del_lists, \
-    gen_add_list, gen_intersection_list, ensure_fqdn
+from ansible.module_utils.ansible_freeipa_module import (
+    IPAAnsibleModule,
+    compare_args_ipa,
+    ensure_fqdn,
+    gen_add_del_lists,
+    gen_add_list,
+    gen_intersection_list,
+)
 
 
 def find_netgroup(module, name):
@@ -157,8 +159,7 @@ def find_netgroup(module, name):
     _result = module.ipa_command("netgroup_find", name, _args)
 
     if len(_result["result"]) > 1:
-        module.fail_json(
-            msg="There is more than one netgroup '%s'" % name)
+        module.fail_json(msg=f"There is more than one netgroup '{name}'")
     elif len(_result["result"]) == 1:
         return _result["result"][0]
 
@@ -195,32 +196,76 @@ def gen_member_args(user, group, host, hostgroup, netgroup):
 
 def main():
     ansible_module = IPAAnsibleModule(
-        argument_spec=dict(
+        argument_spec={
             # general
-            name=dict(type="list", elements="str", aliases=["cn"],
-                      required=True),
+            "name": {
+                "type": "list",
+                "elements": "str",
+                "aliases": ["cn"],
+                "required": True,
+            },
             # present
-            description=dict(required=False, type='str',
-                             aliases=["desc"], default=None),
-            nisdomain=dict(required=False, type='str',
-                           aliases=["nisdomainname"], default=None),
-            nomembers=dict(required=False, type='bool', default=None),
-            user=dict(required=False, type='list', elements="str",
-                      aliases=["users"], default=None),
-            group=dict(required=False, type='list', elements="str",
-                       aliases=["groups"], default=None),
-            host=dict(required=False, type='list', elements="str",
-                      aliases=["hosts"], default=None),
-            hostgroup=dict(required=False, type='list', elements="str",
-                           aliases=["hostgroups"], default=None),
-            netgroup=dict(required=False, type='list', elements="str",
-                          aliases=["netgroups"], default=None),
-            action=dict(required=False, type="str", default="netgroup",
-                        choices=["member", "netgroup"]),
+            "description": {
+                "required": False,
+                "type": "str",
+                "aliases": ["desc"],
+                "default": None,
+            },
+            "nisdomain": {
+                "required": False,
+                "type": "str",
+                "aliases": ["nisdomainname"],
+                "default": None,
+            },
+            "nomembers": {"required": False, "type": "bool", "default": None},
+            "user": {
+                "required": False,
+                "type": "list",
+                "elements": "str",
+                "aliases": ["users"],
+                "default": None,
+            },
+            "group": {
+                "required": False,
+                "type": "list",
+                "elements": "str",
+                "aliases": ["groups"],
+                "default": None,
+            },
+            "host": {
+                "required": False,
+                "type": "list",
+                "elements": "str",
+                "aliases": ["hosts"],
+                "default": None,
+            },
+            "hostgroup": {
+                "required": False,
+                "type": "list",
+                "elements": "str",
+                "aliases": ["hostgroups"],
+                "default": None,
+            },
+            "netgroup": {
+                "required": False,
+                "type": "list",
+                "elements": "str",
+                "aliases": ["netgroups"],
+                "default": None,
+            },
+            "action": {
+                "required": False,
+                "type": "str",
+                "default": "netgroup",
+                "choices": ["member", "netgroup"],
+            },
             # state
-            state=dict(type="str", default="present",
-                       choices=["present", "absent"]),
-        ),
+            "state": {
+                "type": "str",
+                "default": "present",
+                "choices": ["present", "absent"],
+            },
+        },
         supports_check_mode=True,
         ipa_module_options=["delete_continue"],
     )
@@ -252,8 +297,7 @@ def main():
 
     if state == "present":
         if len(names) != 1:
-            ansible_module.fail_json(
-                msg="Only one netgroup can be added at a time.")
+            ansible_module.fail_json(msg="Only one netgroup can be added at a time.")
         if action == "member":
             invalid = ["description", "nisdomain", "nomembers"]
 
@@ -261,8 +305,9 @@ def main():
         if len(names) < 1:
             ansible_module.fail_json(msg="No name given.")
         if len(names) != 1 and action == "member":
-            ansible_module.fail_json(msg="Members can be removed only from one"
-                                         " netgroup at a time.")
+            ansible_module.fail_json(
+                msg="Members can be removed only from one netgroup at a time."
+            )
         invalid = ["description", "nisdomain", "nomembers"]
         if action == "netgroup":
             invalid.extend(["user", "group", "host", "hostgroup", "netgroup"])
@@ -278,8 +323,7 @@ def main():
         # Ensure fqdn host names, use default domain for simple names
         if host is not None:
             default_domain = ansible_module.ipa_get_domain()
-            host = [ensure_fqdn(_host, default_domain).lower()
-                    for _host in host]
+            host = [ensure_fqdn(_host, default_domain).lower() for _host in host]
 
         commands = []
         for name in names:
@@ -303,8 +347,7 @@ def main():
                         # For all settings is args, check if there are
                         # different settings in the find result.
                         # If yes: modify
-                        if not compare_args_ipa(ansible_module, args,
-                                                res_find):
+                        if not compare_args_ipa(ansible_module, args, res_find):
                             commands.append([name, "netgroup_mod", args])
                     else:
                         commands.append([name, "netgroup_add", args])
@@ -313,41 +356,44 @@ def main():
                     member_args = gen_member_args(
                         user, group, host, hostgroup, netgroup
                     )
-                    if not compare_args_ipa(ansible_module, member_args,
-                                            res_find):
+                    if not compare_args_ipa(ansible_module, member_args, res_find):
                         # Generate addition and removal lists
                         user_add, user_del = gen_add_del_lists(
-                            user, res_find.get("memberuser_user"))
+                            user, res_find.get("memberuser_user")
+                        )
 
                         group_add, group_del = gen_add_del_lists(
-                            group, res_find.get("memberuser_group"))
+                            group, res_find.get("memberuser_group")
+                        )
 
                         host_add, host_del = gen_add_del_lists(
-                            host, res_find.get("memberhost_host"))
+                            host, res_find.get("memberhost_host")
+                        )
 
                         hostgroup_add, hostgroup_del = gen_add_del_lists(
-                            hostgroup, res_find.get("memberhost_hostgroup"))
+                            hostgroup, res_find.get("memberhost_hostgroup")
+                        )
 
                         netgroup_add, netgroup_del = gen_add_del_lists(
-                            netgroup, res_find.get("member_netgroup"))
+                            netgroup, res_find.get("member_netgroup")
+                        )
 
                 elif action == "member":
                     if res_find is None:
-                        ansible_module.fail_json(msg="No netgroup '%s'" % name)
+                        ansible_module.fail_json(msg=f"No netgroup '{name}'")
 
                     # Reduce add lists for memberuser_user, memberuser_group,
                     # member_service and member_external to new entries
                     # only that are not in res_find.
-                    user_add = gen_add_list(
-                        user, res_find.get("memberuser_user"))
-                    group_add = gen_add_list(
-                        group, res_find.get("memberuser_group"))
-                    host_add = gen_add_list(
-                        host, res_find.get("memberhost_host"))
+                    user_add = gen_add_list(user, res_find.get("memberuser_user"))
+                    group_add = gen_add_list(group, res_find.get("memberuser_group"))
+                    host_add = gen_add_list(host, res_find.get("memberhost_host"))
                     hostgroup_add = gen_add_list(
-                        hostgroup, res_find.get("memberhost_hostgroup"))
+                        hostgroup, res_find.get("memberhost_hostgroup")
+                    )
                     netgroup_add = gen_add_list(
-                        netgroup, res_find.get("member_netgroup"))
+                        netgroup, res_find.get("member_netgroup")
+                    )
 
             elif state == "absent":
                 if action == "netgroup":
@@ -356,20 +402,25 @@ def main():
 
                 elif action == "member":
                     if res_find is None:
-                        ansible_module.fail_json(msg="No netgroup '%s'" % name)
+                        ansible_module.fail_json(msg=f"No netgroup '{name}'")
                     user_del = gen_intersection_list(
-                        user, res_find.get("memberuser_user"))
+                        user, res_find.get("memberuser_user")
+                    )
                     group_del = gen_intersection_list(
-                        group, res_find.get("memberuser_group"))
+                        group, res_find.get("memberuser_group")
+                    )
                     host_del = gen_intersection_list(
-                        host, res_find.get("memberhost_host"))
+                        host, res_find.get("memberhost_host")
+                    )
                     hostgroup_del = gen_intersection_list(
-                        hostgroup, res_find.get("memberhost_hostgroup"))
+                        hostgroup, res_find.get("memberhost_hostgroup")
+                    )
                     netgroup_del = gen_intersection_list(
-                        netgroup, res_find.get("member_netgroup"))
+                        netgroup, res_find.get("member_netgroup")
+                    )
 
             else:
-                ansible_module.fail_json(msg="Unknown state '%s'" % state)
+                ansible_module.fail_json(msg=f"Unknown state '{state}'")
 
             # manage members
             # setup member args for add/remove members.
@@ -378,7 +429,7 @@ def main():
                 "group": group_add,
                 "host": host_add,
                 "hostgroup": hostgroup_add,
-                "netgroup": netgroup_add
+                "netgroup": netgroup_add,
             }
 
             del_member_args = {
@@ -386,27 +437,26 @@ def main():
                 "group": group_del,
                 "host": host_del,
                 "hostgroup": hostgroup_del,
-                "netgroup": netgroup_del
+                "netgroup": netgroup_del,
             }
 
             # Add members
-            add_members = any([user_add, group_add, host_add,
-                               hostgroup_add, netgroup_add])
+            add_members = any(
+                [user_add, group_add, host_add, hostgroup_add, netgroup_add]
+            )
             if add_members:
-                commands.append(
-                    [name, "netgroup_add_member", add_member_args]
-                )
+                commands.append([name, "netgroup_add_member", add_member_args])
             # Remove members
-            remove_members = any([user_del, group_del, host_del,
-                                  hostgroup_del, netgroup_del])
+            remove_members = any(
+                [user_del, group_del, host_del, hostgroup_del, netgroup_del]
+            )
             if remove_members:
-                commands.append(
-                    [name, "netgroup_remove_member", del_member_args]
-                )
+                commands.append([name, "netgroup_remove_member", del_member_args])
         # Execute commands
 
         changed = ansible_module.execute_ipa_commands(
-            commands, fail_on_member_errors=True)
+            commands, fail_on_member_errors=True
+        )
 
     # Done
 

@@ -1,8 +1,5 @@
 ## source: https://github.com/freeipa/ansible-freeipa
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
     "metadata_version": "1.0",
@@ -309,9 +306,15 @@ vault:
 
 import os
 from base64 import b64decode
+
+from ansible.module_utils.ansible_freeipa_module import (
+    IPAAnsibleModule,
+    compare_args_ipa,
+    exit_raw_json,
+    gen_add_del_lists,
+    ipalib_errors,
+)
 from ansible.module_utils.common.text.converters import to_text
-from ansible.module_utils.ansible_freeipa_module import IPAAnsibleModule, \
-    gen_add_del_lists, compare_args_ipa, exit_raw_json, ipalib_errors
 
 
 def find_vault(module, name, username, service, shared):
@@ -321,17 +324,16 @@ def find_vault(module, name, username, service, shared):
     }
 
     if username is not None:
-        _args['username'] = username
+        _args["username"] = username
     elif service is not None:
-        _args['service'] = service
+        _args["service"] = service
     else:
-        _args['shared'] = shared
+        _args["shared"] = shared
 
     _result = module.ipa_command("vault_find", name, _args)
 
     if len(_result["result"]) > 1:
-        module.fail_json(
-            msg="There is more than one vault '%s'" % (name))
+        module.fail_json(msg=f"There is more than one vault '{name}'")
     if len(_result["result"]) == 1:
         return _result["result"][0]
 
@@ -339,153 +341,232 @@ def find_vault(module, name, username, service, shared):
 
 
 def gen_args(
-        description, username, service, shared, vault_type, salt,
-        public_key, public_key_file):
+    description,
+    username,
+    service,
+    shared,
+    vault_type,
+    salt,
+    public_key,
+    public_key_file,
+):
     _args = {}
     vault_type = vault_type or to_text("symmetric")
 
-    _args['ipavaulttype'] = vault_type
+    _args["ipavaulttype"] = vault_type
     if description is not None:
-        _args['description'] = description
+        _args["description"] = description
     if username is not None:
-        _args['username'] = username
+        _args["username"] = username
     if service is not None:
-        _args['service'] = service
+        _args["service"] = service
     if shared is not None:
-        _args['shared'] = shared
+        _args["shared"] = shared
 
     if vault_type == "symmetric":
         if salt is not None:
-            _args['ipavaultsalt'] = salt
-        _args['ipavaultpublickey'] = None
+            _args["ipavaultsalt"] = salt
+        _args["ipavaultpublickey"] = None
 
     elif vault_type == "asymmetric":
         if public_key is not None:
-            _args['ipavaultpublickey'] = b64decode(public_key.encode('utf-8'))
+            _args["ipavaultpublickey"] = b64decode(public_key.encode("utf-8"))
         if public_key_file is not None:
-            with open(public_key_file, 'r') as keyfile:
+            with open(public_key_file, "r") as keyfile:
                 keydata = keyfile.read()
-                _args['ipavaultpublickey'] = keydata.strip().encode('utf-8')
-        _args['ipavaultsalt'] = None
+                _args["ipavaultpublickey"] = keydata.strip().encode("utf-8")
+        _args["ipavaultsalt"] = None
 
     elif vault_type == "standard":
-        _args['ipavaultsalt'] = None
-        _args['ipavaultpublickey'] = None
+        _args["ipavaultsalt"] = None
+        _args["ipavaultpublickey"] = None
 
     return _args
 
 
 def gen_member_args(args, users, groups, services):
-    remove = ['ipavaulttype', 'description', 'ipavaultpublickey',
-              'ipavaultsalt']
+    remove = ["ipavaulttype", "description", "ipavaultpublickey", "ipavaultsalt"]
     _args = {k: v for k, v in args.items() if k not in remove}
 
     if any([users, groups, services]):
         if users is not None:
-            _args['user'] = users
+            _args["user"] = users
         if groups is not None:
-            _args['group'] = groups
+            _args["group"] = groups
         if services is not None:
-            _args['services'] = services
+            _args["services"] = services
 
         return _args
 
     return None
 
 
-def data_storage_args(vault_type, args, data, password, password_file,
-                      private_key, private_key_file, datafile_in,
-                      datafile_out):
-    remove = ['ipavaulttype', 'description', 'ipavaultpublickey',
-              'ipavaultsalt']
+def data_storage_args(
+    vault_type,
+    args,
+    data,
+    password,
+    password_file,
+    private_key,
+    private_key_file,
+    datafile_in,
+    datafile_out,
+):
+    remove = ["ipavaulttype", "description", "ipavaultpublickey", "ipavaultsalt"]
     _args = {k: v for k, v in args.items() if k not in remove}
 
-    if 'username' in args:
-        _args['username'] = args['username']
-    if 'service' in args:
-        _args['service'] = args['service']
-    if 'shared' in args:
-        _args['shared'] = args['shared']
+    if "username" in args:
+        _args["username"] = args["username"]
+    if "service" in args:
+        _args["service"] = args["service"]
+    if "shared" in args:
+        _args["shared"] = args["shared"]
 
     if vault_type is None or vault_type == "symmetric":
         if password is not None:
-            _args['password'] = password
+            _args["password"] = password
         if password_file is not None:
-            _args['password_file'] = password_file
+            _args["password_file"] = password_file
 
     if vault_type == "asymmetric":
         if private_key is not None:
-            _args['private_key'] = private_key
+            _args["private_key"] = private_key
         if private_key_file is not None:
-            _args['private_key_file'] = private_key_file
+            _args["private_key_file"] = private_key_file
 
     if datafile_in is not None:
-        _args['in'] = datafile_in
+        _args["in"] = datafile_in
     else:
         if data is None:
-            _args['data'] = b''
+            _args["data"] = b""
         else:
-            _args['data'] = data.encode('utf-8')
+            _args["data"] = data.encode("utf-8")
 
     if datafile_out is not None:
-        _args['out'] = datafile_out
+        _args["out"] = datafile_out
 
     return _args
 
 
 def check_parameters(  # pylint: disable=unused-argument
-        module, state, action, description, username, service, shared, users,
-        groups, services, owners, ownergroups, ownerservices, vault_type, salt,
-        password, password_file, public_key, public_key_file, private_key,
-        private_key_file, vault_data, datafile_in, datafile_out, new_password,
-        new_password_file):
+    module,
+    state,
+    action,
+    description,
+    username,
+    service,
+    shared,
+    users,
+    groups,
+    services,
+    owners,
+    ownergroups,
+    ownerservices,
+    vault_type,
+    salt,
+    password,
+    password_file,
+    public_key,
+    public_key_file,
+    private_key,
+    private_key_file,
+    vault_data,
+    datafile_in,
+    datafile_out,
+    new_password,
+    new_password_file,
+):
     if module.params_get("ipaapi_context") == "server":
-        module.fail_json(
-            msg="Context 'server' for ipavault not yet supported."
-        )
+        module.fail_json(msg="Context 'server' for ipavault not yet supported.")
 
     invalid = []
     if state == "present":
-        invalid = ['datafile_out']
+        invalid = ["datafile_out"]
 
-        if all([password, password_file]) \
-           or all([new_password, new_password_file]):
+        if all([password, password_file]) or all([new_password, new_password_file]):
             module.fail_json(msg="Password specified multiple times.")
 
-        if any([new_password, new_password_file]) \
-           and not any([password, password_file]):
+        if any([new_password, new_password_file]) and not any(
+            [password, password_file]
+        ):
             module.fail_json(
                 msg="Either `password` or `password_file` must be provided to "
-                    "change symmetric vault password.")
+                "change symmetric vault password."
+            )
 
         if action == "member":
-            invalid.extend(['description', 'vault_type'])
+            invalid.extend(["description", "vault_type"])
 
     elif state == "absent":
-        invalid = ['description', 'salt', 'vault_type', 'private_key',
-                   'private_key_file', 'datafile_in', 'datafile_out',
-                   'vault_data', 'new_password', 'new_password_file']
+        invalid = [
+            "description",
+            "salt",
+            "vault_type",
+            "private_key",
+            "private_key_file",
+            "datafile_in",
+            "datafile_out",
+            "vault_data",
+            "new_password",
+            "new_password_file",
+        ]
 
         if action == "vault":
-            invalid.extend(['users', 'groups', 'services', 'owners',
-                            'ownergroups', 'ownerservices', 'password',
-                            'password_file', 'public_key', 'public_key_file'])
+            invalid.extend(
+                [
+                    "users",
+                    "groups",
+                    "services",
+                    "owners",
+                    "ownergroups",
+                    "ownerservices",
+                    "password",
+                    "password_file",
+                    "public_key",
+                    "public_key_file",
+                ]
+            )
 
     elif state == "retrieved":
-        invalid = ['description', 'salt', 'datafile_in', 'users', 'groups',
-                   'owners', 'ownergroups', 'public_key', 'public_key_file',
-                   'vault_data', 'new_password', 'new_password_file']
-        if action == 'member':
-            module.fail_json(
-                msg="State `retrieved` do not support action `member`.")
+        invalid = [
+            "description",
+            "salt",
+            "datafile_in",
+            "users",
+            "groups",
+            "owners",
+            "ownergroups",
+            "public_key",
+            "public_key_file",
+            "vault_data",
+            "new_password",
+            "new_password_file",
+        ]
+        if action == "member":
+            module.fail_json(msg="State `retrieved` do not support action `member`.")
 
     module.params_fail_used_invalid(invalid, state, action)
 
 
 def check_encryption_params(  # pylint: disable=unused-argument
-        module, state, action, vault_type, salt, password, password_file,
-        public_key, public_key_file, private_key, private_key_file, vault_data,
-        datafile_in, datafile_out, new_password, new_password_file, res_find):
+    module,
+    state,
+    action,
+    vault_type,
+    salt,
+    password,
+    password_file,
+    public_key,
+    public_key_file,
+    private_key,
+    private_key_file,
+    vault_data,
+    datafile_in,
+    datafile_out,
+    new_password,
+    new_password_file,
+    res_find,
+):
     """Check parameters used for (de)vault data encryption."""
     vault_type_invalid = []
 
@@ -494,56 +575,73 @@ def check_encryption_params(  # pylint: disable=unused-argument
         existing_type = res_find["ipavaulttype"][0]
 
     if vault_type is None and res_find is not None:
-        vault_type = res_find['ipavaulttype']
+        vault_type = res_find["ipavaulttype"]
         if isinstance(vault_type, (tuple, list)):
             vault_type = vault_type[0]
 
     if vault_type == "standard":
-        vault_type_invalid = ['public_key', 'public_key_file', 'password',
-                              'password_file', 'salt', 'new_password',
-                              'new_password_file']
+        vault_type_invalid = [
+            "public_key",
+            "public_key_file",
+            "password",
+            "password_file",
+            "salt",
+            "new_password",
+            "new_password_file",
+        ]
 
     if vault_type is None or vault_type == "symmetric":
-        vault_type_invalid = ['public_key', 'public_key_file',
-                              'private_key', 'private_key_file']
+        vault_type_invalid = [
+            "public_key",
+            "public_key_file",
+            "private_key",
+            "private_key_file",
+        ]
 
-        if password is None and password_file is None and action != 'member':
+        if password is None and password_file is None and action != "member":
             module.fail_json(
                 msg="Symmetric vault requires password or password_file "
-                    "to store data or change `salt`.")
+                "to store data or change `salt`."
+            )
 
         if any([new_password, new_password_file]) and res_find is None:
-            module.fail_json(
-                msg="Cannot modify password of inexistent vault.")
+            module.fail_json(msg="Cannot modify password of inexistent vault.")
 
-        if (
-            salt is not None
-            and not (
-                any([password, password_file])
-                and any([new_password, new_password_file])
-            )
+        if salt is not None and not (
+            any([password, password_file]) and any([new_password, new_password_file])
         ):
             module.fail_json(
-                msg="Vault `salt` can only change when changing the password.")
+                msg="Vault `salt` can only change when changing the password."
+            )
 
     if vault_type == "asymmetric":
         vault_type_invalid = [
-            'password', 'password_file', 'new_password', 'new_password_file'
+            "password",
+            "password_file",
+            "new_password",
+            "new_password_file",
         ]
         if not any([public_key, public_key_file]) and res_find is None:
             module.fail_json(
                 msg="Assymmetric vault requires public_key "
-                    "or public_key_file to store data.")
+                "or public_key_file to store data."
+            )
 
     valid_fields = []
     if existing_type == "symmetric":
         valid_fields = [
-            'password', 'password_file', 'new_password', 'new_password_file',
-            'salt'
+            "password",
+            "password_file",
+            "new_password",
+            "new_password_file",
+            "salt",
         ]
     if existing_type == "asymmetric":
         valid_fields = [
-            'public_key', 'public_key_file', 'private_key', 'private_key_file'
+            "public_key",
+            "public_key_file",
+            "private_key",
+            "private_key_file",
         ]
 
     check_fields = [f for f in vault_type_invalid if f not in valid_fields]
@@ -551,8 +649,10 @@ def check_encryption_params(  # pylint: disable=unused-argument
     for param in check_fields:
         if vars()[param] is not None:
             module.fail_json(
-                msg="Argument '%s' cannot be used with vault type '%s'" %
-                (param, vault_type or 'symmetric'))
+                msg="Argument '{}' cannot be used with vault type '{}'".format(
+                    param, vault_type or "symmetric"
+                )
+            )
 
 
 def get_stored_data(module, res_find, args):
@@ -560,97 +660,181 @@ def get_stored_data(module, res_find, args):
     # prepare arguments to retrieve data.
     name = res_find["cn"][0]
     copy_args = []
-    if res_find['ipavaulttype'][0] == "symmetric":
+    if res_find["ipavaulttype"][0] == "symmetric":
         copy_args = ["password", "password_file"]
-    if res_find['ipavaulttype'][0] == "asymmetric":
+    if res_find["ipavaulttype"][0] == "asymmetric":
         copy_args = ["private_key", "private_key_file"]
 
     pwdargs = {arg: args[arg] for arg in copy_args if arg in args}
 
     # retrieve vault stored data
     try:
-        result = module.ipa_command('vault_retrieve', name, pwdargs)
+        result = module.ipa_command("vault_retrieve", name, pwdargs)
     except ipalib_errors.NotFound:
         return None
 
-    return result['result'].get('data')
+    return result["result"].get("data")
 
 
 def main():
     ansible_module = IPAAnsibleModule(
-        argument_spec=dict(
+        argument_spec={
             # generalgroups
-            name=dict(type="list", elements="str", aliases=["cn"],
-                      required=True),
-
-            description=dict(required=False, type="str", default=None),
-            vault_type=dict(type="str", aliases=["ipavaulttype"],
-                            default=None, required=False,
-                            choices=["standard", "symmetric", "asymmetric"]),
-            vault_public_key=dict(type="str", required=False, default=None,
-                                  aliases=['ipavaultpublickey', 'public_key',
-                                           'new_public_key']),
-            vault_public_key_file=dict(type="str", required=False,
-                                       default=None,
-                                       aliases=['public_key_file',
-                                                'new_public_key_file']),
-            vault_private_key=dict(
-                type="str", required=False, default=None, no_log=True,
-                aliases=['ipavaultprivatekey', 'private_key']),
-            vault_private_key_file=dict(type="str", required=False,
-                                        default=None,
-                                        aliases=['private_key_file']),
-            vault_salt=dict(type="str", required=False, default=None,
-                            aliases=['ipavaultsalt', 'salt']),
-            username=dict(type="str", required=False, default=None,
-                          aliases=['user']),
-            service=dict(type="str", required=False, default=None),
-            shared=dict(type="bool", required=False, default=None),
-
-            users=dict(required=False, type="list", elements="str",
-                       default=None),
-            groups=dict(required=False, type="list", elements="str",
-                        default=None),
-            services=dict(required=False, type="list", elements="str",
-                          default=None),
-            owners=dict(required=False, type="list", elements="str",
-                        default=None,
-                        aliases=['ownerusers']),
-            ownergroups=dict(required=False, type="list", elements="str",
-                             default=None),
-            ownerservices=dict(required=False, type="list", elements="str",
-                               default=None),
-            vault_data=dict(type="str", required=False, default=None,
-                            no_log=True, aliases=['ipavaultdata', 'data']),
-            datafile_in=dict(type="str", required=False, default=None,
-                             aliases=['in']),
-            datafile_out=dict(type="str", required=False, default=None,
-                              aliases=['out']),
-            vault_password=dict(type="str", required=False, default=None,
-                                no_log=True,
-                                aliases=['ipavaultpassword', 'password',
-                                         "old_password"]),
-            vault_password_file=dict(type="str", required=False, default=None,
-                                     no_log=False,
-                                     aliases=[
-                                         'password_file', "old_password_file"
-                                     ]),
-            new_password=dict(type="str", required=False, default=None,
-                              no_log=True),
-            new_password_file=dict(type="str", required=False, default=None,
-                                   no_log=False),
+            "name": {
+                "type": "list",
+                "elements": "str",
+                "aliases": ["cn"],
+                "required": True,
+            },
+            "description": {"required": False, "type": "str", "default": None},
+            "vault_type": {
+                "type": "str",
+                "aliases": ["ipavaulttype"],
+                "default": None,
+                "required": False,
+                "choices": ["standard", "symmetric", "asymmetric"],
+            },
+            "vault_public_key": {
+                "type": "str",
+                "required": False,
+                "default": None,
+                "aliases": ["ipavaultpublickey", "public_key", "new_public_key"],
+            },
+            "vault_public_key_file": {
+                "type": "str",
+                "required": False,
+                "default": None,
+                "aliases": ["public_key_file", "new_public_key_file"],
+            },
+            "vault_private_key": {
+                "type": "str",
+                "required": False,
+                "default": None,
+                "no_log": True,
+                "aliases": ["ipavaultprivatekey", "private_key"],
+            },
+            "vault_private_key_file": {
+                "type": "str",
+                "required": False,
+                "default": None,
+                "aliases": ["private_key_file"],
+            },
+            "vault_salt": {
+                "type": "str",
+                "required": False,
+                "default": None,
+                "aliases": ["ipavaultsalt", "salt"],
+            },
+            "username": {
+                "type": "str",
+                "required": False,
+                "default": None,
+                "aliases": ["user"],
+            },
+            "service": {"type": "str", "required": False, "default": None},
+            "shared": {"type": "bool", "required": False, "default": None},
+            "users": {
+                "required": False,
+                "type": "list",
+                "elements": "str",
+                "default": None,
+            },
+            "groups": {
+                "required": False,
+                "type": "list",
+                "elements": "str",
+                "default": None,
+            },
+            "services": {
+                "required": False,
+                "type": "list",
+                "elements": "str",
+                "default": None,
+            },
+            "owners": {
+                "required": False,
+                "type": "list",
+                "elements": "str",
+                "default": None,
+                "aliases": ["ownerusers"],
+            },
+            "ownergroups": {
+                "required": False,
+                "type": "list",
+                "elements": "str",
+                "default": None,
+            },
+            "ownerservices": {
+                "required": False,
+                "type": "list",
+                "elements": "str",
+                "default": None,
+            },
+            "vault_data": {
+                "type": "str",
+                "required": False,
+                "default": None,
+                "no_log": True,
+                "aliases": ["ipavaultdata", "data"],
+            },
+            "datafile_in": {
+                "type": "str",
+                "required": False,
+                "default": None,
+                "aliases": ["in"],
+            },
+            "datafile_out": {
+                "type": "str",
+                "required": False,
+                "default": None,
+                "aliases": ["out"],
+            },
+            "vault_password": {
+                "type": "str",
+                "required": False,
+                "default": None,
+                "no_log": True,
+                "aliases": ["ipavaultpassword", "password", "old_password"],
+            },
+            "vault_password_file": {
+                "type": "str",
+                "required": False,
+                "default": None,
+                "no_log": False,
+                "aliases": ["password_file", "old_password_file"],
+            },
+            "new_password": {
+                "type": "str",
+                "required": False,
+                "default": None,
+                "no_log": True,
+            },
+            "new_password_file": {
+                "type": "str",
+                "required": False,
+                "default": None,
+                "no_log": False,
+            },
             # state
-            action=dict(type="str", default="vault",
-                        choices=["vault", "data", "member"]),
-            state=dict(type="str", default="present",
-                       choices=["present", "absent", "retrieved"]),
-        ),
+            "action": {
+                "type": "str",
+                "default": "vault",
+                "choices": ["vault", "data", "member"],
+            },
+            "state": {
+                "type": "str",
+                "default": "present",
+                "choices": ["present", "absent", "retrieved"],
+            },
+        },
         supports_check_mode=True,
-        mutually_exclusive=[['username', 'service', 'shared'],
-                            ['datafile_in', 'vault_data'],
-                            ['new_password', 'new_password_file'],
-                            ['vault_password', 'vault_password_file'],
-                            ['vault_public_key', 'vault_public_key_file']],
+        mutually_exclusive=[
+            ["username", "service", "shared"],
+            ["datafile_in", "vault_data"],
+            ["new_password", "new_password_file"],
+            ["vault_password", "vault_password_file"],
+            ["vault_public_key", "vault_public_key_file"],
+        ],
     )
 
     ansible_module._ansible_debug = True
@@ -695,8 +879,7 @@ def main():
 
     if state == "present":
         if len(names) != 1:
-            ansible_module.fail_json(
-                msg="Only one vault can be added at a time.")
+            ansible_module.fail_json(msg="Only one vault can be added at a time.")
 
     elif state == "absent":
         if len(names) < 1:
@@ -704,18 +887,39 @@ def main():
 
     elif state == "retrieved":
         if len(names) != 1:
-            ansible_module.fail_json(
-                msg="Only one vault can be retrieved at a time.")
+            ansible_module.fail_json(msg="Only one vault can be retrieved at a time.")
 
     else:
-        ansible_module.fail_json(msg="Invalid state '%s'" % state)
+        ansible_module.fail_json(msg=f"Invalid state '{state}'")
 
-    check_parameters(ansible_module, state, action, description, username,
-                     service, shared, users, groups, services, owners,
-                     ownergroups, ownerservices, vault_type, salt, password,
-                     password_file, public_key, public_key_file, private_key,
-                     private_key_file, vault_data, datafile_in, datafile_out,
-                     new_password, new_password_file)
+    check_parameters(
+        ansible_module,
+        state,
+        action,
+        description,
+        username,
+        service,
+        shared,
+        users,
+        groups,
+        services,
+        owners,
+        ownergroups,
+        ownerservices,
+        vault_type,
+        salt,
+        password,
+        password_file,
+        public_key,
+        public_key_file,
+        private_key,
+        private_key_file,
+        vault_data,
+        datafile_in,
+        datafile_out,
+        new_password,
+        new_password_file,
+    )
     # Init
 
     changed = False
@@ -729,162 +933,203 @@ def main():
 
         for name in names:
             # Make sure vault exists
-            res_find = find_vault(
-                ansible_module, name, username, service, shared)
+            res_find = find_vault(ansible_module, name, username, service, shared)
 
             # Set default vault_type if needed.
-            res_type = res_find.get('ipavaulttype')[0] if res_find else None
+            res_type = res_find.get("ipavaulttype")[0] if res_find else None
             if vault_type is None:
-                vault_type = res_type if res_find is not None else u"symmetric"
+                vault_type = res_type if res_find is not None else "symmetric"
 
             # Generate args
-            args = gen_args(description, username, service, shared, vault_type,
-                            salt, public_key, public_key_file)
+            args = gen_args(
+                description,
+                username,
+                service,
+                shared,
+                vault_type,
+                salt,
+                public_key,
+                public_key_file,
+            )
             pwdargs = None
 
             # Create command
             if state == "present":
                 # verify data encription args
                 check_encryption_params(
-                    ansible_module, state, action, vault_type, salt, password,
-                    password_file, public_key, public_key_file, private_key,
-                    private_key_file, vault_data, datafile_in, datafile_out,
-                    new_password, new_password_file, res_find)
+                    ansible_module,
+                    state,
+                    action,
+                    vault_type,
+                    salt,
+                    password,
+                    password_file,
+                    public_key,
+                    public_key_file,
+                    private_key,
+                    private_key_file,
+                    vault_data,
+                    datafile_in,
+                    datafile_out,
+                    new_password,
+                    new_password_file,
+                    res_find,
+                )
 
-                change_passwd = any([
-                    new_password, new_password_file,
-                    (private_key or private_key_file) and
-                    (public_key or public_key_file)
-                ])
+                change_passwd = any(
+                    [
+                        new_password,
+                        new_password_file,
+                        (private_key or private_key_file)
+                        and (public_key or public_key_file),
+                    ]
+                )
                 if action == "vault":
                     # Found the vault
                     if res_find is not None:
                         arg_type = args.get("ipavaulttype")
 
-                        modified = not compare_args_ipa(ansible_module,
-                                                        args, res_find)
+                        modified = not compare_args_ipa(ansible_module, args, res_find)
 
                         if arg_type != res_type or change_passwd:
                             stargs = data_storage_args(
-                                res_type, args, vault_data, password,
-                                password_file, private_key,
-                                private_key_file, datafile_in,
-                                datafile_out)
-                            stored = get_stored_data(
-                                ansible_module, res_find, stargs
+                                res_type,
+                                args,
+                                vault_data,
+                                password,
+                                password_file,
+                                private_key,
+                                private_key_file,
+                                datafile_in,
+                                datafile_out,
                             )
+                            stored = get_stored_data(ansible_module, res_find, stargs)
                             if stored:
-                                vault_data = \
-                                    (stored or b"").decode("utf-8")
+                                vault_data = (stored or b"").decode("utf-8")
 
                             remove_attrs = {
                                 "symmetric": ["private_key", "public_key"],
                                 "asymmetric": ["password", "ipavaultsalt"],
                                 "standard": [
-                                    "private_key", "public_key",
-                                    "password", "ipavaultsalt"
+                                    "private_key",
+                                    "public_key",
+                                    "password",
+                                    "ipavaultsalt",
                                 ],
                             }
                             for attr in remove_attrs.get(arg_type, []):
                                 if attr in args:
                                     del args[attr]
 
-                            if vault_type == 'symmetric':
-                                if 'ipavaultsalt' not in args:
-                                    args['ipavaultsalt'] = os.urandom(32)
+                            if vault_type == "symmetric":
+                                if "ipavaultsalt" not in args:
+                                    args["ipavaultsalt"] = os.urandom(32)
                             else:
-                                args['ipavaultsalt'] = b''
+                                args["ipavaultsalt"] = b""
 
                         if modified:
                             commands.append([name, "vault_mod_internal", args])
                     else:
-                        if vault_type == 'symmetric' \
-                           and 'ipavaultsalt' not in args:
-                            args['ipavaultsalt'] = os.urandom(32)
+                        if vault_type == "symmetric" and "ipavaultsalt" not in args:
+                            args["ipavaultsalt"] = os.urandom(32)
 
                         commands.append([name, "vault_add_internal", args])
 
-                        if vault_type != 'standard' and vault_data is None:
-                            vault_data = ''
+                        if vault_type != "standard" and vault_data is None:
+                            vault_data = ""
 
                         # Set res_find to empty dict for next steps
                         res_find = {}
 
                     # Generate adittion and removal lists
-                    user_add, user_del = \
-                        gen_add_del_lists(users,
-                                          res_find.get('member_user', []))
-                    group_add, group_del = \
-                        gen_add_del_lists(groups,
-                                          res_find.get('member_group', []))
-                    service_add, service_del = \
-                        gen_add_del_lists(services,
-                                          res_find.get('member_service', []))
+                    user_add, user_del = gen_add_del_lists(
+                        users, res_find.get("member_user", [])
+                    )
+                    group_add, group_del = gen_add_del_lists(
+                        groups, res_find.get("member_group", [])
+                    )
+                    service_add, service_del = gen_add_del_lists(
+                        services, res_find.get("member_service", [])
+                    )
 
-                    owner_add, owner_del = \
-                        gen_add_del_lists(owners,
-                                          res_find.get('owner_user', []))
+                    owner_add, owner_del = gen_add_del_lists(
+                        owners, res_find.get("owner_user", [])
+                    )
 
-                    ownergroups_add, ownergroups_del = \
-                        gen_add_del_lists(ownergroups,
-                                          res_find.get('owner_group', []))
+                    ownergroups_add, ownergroups_del = gen_add_del_lists(
+                        ownergroups, res_find.get("owner_group", [])
+                    )
 
-                    ownerservice_add, ownerservice_del = \
-                        gen_add_del_lists(ownerservices,
-                                          res_find.get('owner_service', []))
+                    ownerservice_add, ownerservice_del = gen_add_del_lists(
+                        ownerservices, res_find.get("owner_service", [])
+                    )
 
                     # Add users and groups
-                    user_add_args = gen_member_args(args, user_add,
-                                                    group_add, service_add)
+                    user_add_args = gen_member_args(
+                        args, user_add, group_add, service_add
+                    )
                     if user_add_args is not None:
-                        commands.append(
-                            [name, 'vault_add_member', user_add_args])
+                        commands.append([name, "vault_add_member", user_add_args])
 
                     # Remove users and groups
-                    user_del_args = gen_member_args(args, user_del,
-                                                    group_del, service_del)
+                    user_del_args = gen_member_args(
+                        args, user_del, group_del, service_del
+                    )
                     if user_del_args is not None:
-                        commands.append(
-                            [name, 'vault_remove_member', user_del_args])
+                        commands.append([name, "vault_remove_member", user_del_args])
 
                     # Add owner users and groups
                     owner_add_args = gen_member_args(
-                        args, owner_add, ownergroups_add, ownerservice_add)
+                        args, owner_add, ownergroups_add, ownerservice_add
+                    )
                     if owner_add_args is not None:
-                        commands.append(
-                            [name, 'vault_add_owner', owner_add_args])
+                        commands.append([name, "vault_add_owner", owner_add_args])
 
                     # Remove owner users and groups
                     owner_del_args = gen_member_args(
-                        args, owner_del, ownergroups_del, ownerservice_del)
+                        args, owner_del, ownergroups_del, ownerservice_del
+                    )
                     if owner_del_args is not None:
-                        commands.append(
-                            [name, 'vault_remove_owner', owner_del_args])
+                        commands.append([name, "vault_remove_owner", owner_del_args])
 
                 elif action in "member":
                     # Add users and groups
                     if any([users, groups, services]):
-                        user_args = gen_member_args(args, users, groups,
-                                                    services)
-                        commands.append([name, 'vault_add_member', user_args])
+                        user_args = gen_member_args(args, users, groups, services)
+                        commands.append([name, "vault_add_member", user_args])
                     if any([owners, ownergroups, ownerservices]):
-                        owner_args = gen_member_args(args, owners, ownergroups,
-                                                     ownerservices)
-                        commands.append([name, 'vault_add_owner', owner_args])
+                        owner_args = gen_member_args(
+                            args, owners, ownergroups, ownerservices
+                        )
+                        commands.append([name, "vault_add_owner", owner_args])
 
                 if any([vault_data, datafile_in]):
                     if change_passwd:
                         pwdargs = data_storage_args(
-                            vault_type, args, vault_data, new_password,
-                            new_password_file, private_key, private_key_file,
-                            datafile_in, datafile_out)
+                            vault_type,
+                            args,
+                            vault_data,
+                            new_password,
+                            new_password_file,
+                            private_key,
+                            private_key_file,
+                            datafile_in,
+                            datafile_out,
+                        )
                     else:
                         pwdargs = data_storage_args(
-                            vault_type, args, vault_data, password,
-                            password_file, private_key, private_key_file,
-                            datafile_in, datafile_out)
+                            vault_type,
+                            args,
+                            vault_data,
+                            password,
+                            password_file,
+                            private_key,
+                            private_key_file,
+                            datafile_in,
+                            datafile_out,
+                        )
 
-                    pwdargs['override_password'] = True
+                    pwdargs["override_password"] = True
                     pwdargs.pop("private_key", None)
                     pwdargs.pop("private_key_file", None)
                     commands.append([name, "vault_archive", pwdargs])
@@ -892,55 +1137,73 @@ def main():
             elif state == "retrieved":
                 if res_find is None:
                     ansible_module.fail_json(
-                        msg="Vault `%s` not found to retrieve data." % name)
+                        msg=f"Vault `{name}` not found to retrieve data."
+                    )
 
                 # verify data encription args
                 check_encryption_params(
-                    ansible_module, state, action, vault_type, salt, password,
-                    password_file, public_key, public_key_file, private_key,
-                    private_key_file, vault_data, datafile_in, datafile_out,
-                    new_password, new_password_file, res_find)
+                    ansible_module,
+                    state,
+                    action,
+                    vault_type,
+                    salt,
+                    password,
+                    password_file,
+                    public_key,
+                    public_key_file,
+                    private_key,
+                    private_key_file,
+                    vault_data,
+                    datafile_in,
+                    datafile_out,
+                    new_password,
+                    new_password_file,
+                    res_find,
+                )
 
                 pwdargs = data_storage_args(
-                    res_find["ipavaulttype"][0], args, vault_data, password,
-                    password_file, private_key, private_key_file, datafile_in,
-                    datafile_out)
-                if 'data' in pwdargs:
-                    del pwdargs['data']
+                    res_find["ipavaulttype"][0],
+                    args,
+                    vault_data,
+                    password,
+                    password_file,
+                    private_key,
+                    private_key_file,
+                    datafile_in,
+                    datafile_out,
+                )
+                if "data" in pwdargs:
+                    del pwdargs["data"]
 
                 commands.append([name, "vault_retrieve", pwdargs])
 
             elif state == "absent":
-                if 'ipavaulttype' in args:
-                    del args['ipavaulttype']
+                if "ipavaulttype" in args:
+                    del args["ipavaulttype"]
 
                 if action == "vault":
                     if res_find is not None:
-                        remove = ['ipavaultsalt', 'ipavaultpublickey']
-                        args = {
-                            k: v for k, v in args.items() if k not in remove
-                        }
+                        remove = ["ipavaultsalt", "ipavaultpublickey"]
+                        args = {k: v for k, v in args.items() if k not in remove}
                         commands.append([name, "vault_del", args])
 
                 elif action == "member":
                     # remove users and groups
                     if any([users, groups, services]):
-                        user_args = gen_member_args(
-                            args, users, groups, services)
-                        commands.append(
-                            [name, 'vault_remove_member', user_args])
+                        user_args = gen_member_args(args, users, groups, services)
+                        commands.append([name, "vault_remove_member", user_args])
 
                     if any([owners, ownergroups, ownerservices]):
                         owner_args = gen_member_args(
-                            args, owners, ownergroups, ownerservices)
-                        commands.append(
-                            [name, 'vault_remove_owner', owner_args])
+                            args, owners, ownergroups, ownerservices
+                        )
+                        commands.append([name, "vault_remove_owner", owner_args])
                 else:
                     ansible_module.fail_json(
-                        msg="Invalid action '%s' for state '%s'" %
-                        (action, state))
+                        msg=f"Invalid action '{action}' for state '{state}'"
+                    )
             else:
-                ansible_module.fail_json(msg="Unknown state '%s'" % state)
+                ansible_module.fail_json(msg=f"Unknown state '{state}'")
 
         # Check mode exit
         if ansible_module.check_mode:
@@ -953,19 +1216,17 @@ def main():
             try:
                 result = ansible_module.ipa_command(command, name, args)
 
-                if command == 'vault_archive':
-                    changed = 'Archived data into' in result['summary']
-                elif command == 'vault_retrieve':
-                    if 'result' not in result:
-                        # pylint: disable=W0012,broad-exception-raised
-                        raise Exception("No result obtained.")
+                if command == "vault_archive":
+                    changed = "Archived data into" in result["summary"]
+                elif command == "vault_retrieve":
+                    if "result" not in result:
+                        raise RuntimeError("No result obtained.")
                     if "data" in result["result"]:
                         data_return = exit_args.setdefault("vault", {})
                         data_return["data"] = result["result"]["data"]
                     else:
                         if not datafile_out:
-                            # pylint: disable=W0012,broad-exception-raised
-                            raise Exception("No data retrieved.")
+                            raise RuntimeError("No data retrieved.")
                     changed = False
                 else:
                     if "completed" in result:
@@ -975,9 +1236,8 @@ def main():
                         changed = True
             except ipalib_errors.EmptyModlist:
                 result = {}
-            except Exception as exception:  # pylint: disable=broad-except
-                ansible_module.fail_json(
-                    msg="%s: %s: %s" % (command, name, str(exception)))
+            except (ipalib_errors.PublicError, RuntimeError) as exception:
+                ansible_module.fail_json(msg=f"{command}: {name}: {exception!s}")
 
             # Get all errors
             # All "already a member" and "not a member" failures in the
@@ -987,11 +1247,14 @@ def main():
                     failed_item = result["failed"][item]
                     for member_type in failed_item:
                         for member, failure in failed_item[member_type]:
-                            if "already a member" in failure \
-                               or "not a member" in failure:
+                            if (
+                                "already a member" in failure
+                                or "not a member" in failure
+                            ):
                                 continue
-                            errors.append("%s: %s %s: %s" % (
-                                command, member_type, member, failure))
+                            errors.append(
+                                f"{command}: {member_type} {member}: {failure}"
+                            )
         if len(errors) > 0:
             ansible_module.fail_json(msg=", ".join(errors))
 

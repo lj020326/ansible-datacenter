@@ -173,7 +173,7 @@ docker_stack__openldap__domain_user_map_public:
       - shadowAccount
   llm_supervisor_agent:
     username: llm_supervisor_agent
-    uid_number: 65535
+    uid_number: 11001
     gid_number: "{{ docker_stack__openldap__domain_llm_admin_agents_gid_number }}"
     object_class_list:
       - top
@@ -186,7 +186,7 @@ docker_stack__openldap__domain_user_map_public:
     login_shell: /bin/false
   llm_agent:
     username: llm_agent
-    uid_number: 65536
+    uid_number: 11002
     gid_number: "{{ docker_stack__openldap__domain_llm_agents_gid_number }}"
     object_class_list:
       - top
@@ -351,14 +351,15 @@ docker_stack__openldap__domain_user_map_public:
 
 
 docker_stack__openldap__domain_user_map: "{{ docker_stack__openldap__domain_user_map_public
-  | combine(vault__ldap_domain_user_map | d({}), recursive=True) }}"
+  | combine(vault__ldap_domain_user_map | d({}, true), recursive=True) }}"
 
 docker_stack__openldap__domain_group_map_public:
   admins:
     gid_number: "{{ docker_stack__openldap__admins_gid_number }}"
-#    object_class_list:
-#      - top
-#      - posixGroup
+    object_class_list:
+      - top
+      - posixGroup
+      - organizationalRole
     memberUidList:
       - netadmin
       - admin
@@ -931,11 +932,13 @@ docker_stack__openldap__domain_group_map_public:
         - testuser_infra_dev02
 
 docker_stack__openldap__domain_group_map: "{{ docker_stack__openldap__domain_group_map_public
-  | combine(vault__ldap_domain_group_map | d({}), recursive=True) }}"
+  | combine(vault__ldap_domain_group_map | d({}, true), recursive=True) }}"
 
 ##########
 ## ldap domain hosts
 ##########
-# docker_stack__openldap__domain_host_list: "{{ groups['ldap_managed_host'] | d([]) }}"
-# docker_stack__openldap__domain_host_list: "{{ groups['ca_domain_int_dettonville'] | d([]) }}"
-docker_stack__openldap__domain_host_list: "{{ groups['ca_domain_int_johnson'] | d([]) }}"
+# docker_stack__openldap__domain_host_list: "{{ groups['ldap_managed_host'] | d([], true) }}"
+# docker_stack__openldap__domain_host_list: "{{ groups['ca_domain_int_dettonville'] | d([], true) }}"
+docker_stack__openldap__domain_host_list: "{{ groups['ca_domain_int_johnson'] | d([], true) }}"
+
+docker_stack__openldap__phpldapadmin_pla_app_key: "{{ vault__phpldapadmin_pla_app_key }}"

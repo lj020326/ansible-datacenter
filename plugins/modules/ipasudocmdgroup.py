@@ -1,8 +1,5 @@
 ## source: https://github.com/freeipa/ansible-freeipa
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
     "metadata_version": "1.0",
@@ -90,9 +87,14 @@ EXAMPLES = """
 RETURN = """
 """
 
-from ansible.module_utils.ansible_freeipa_module import \
-    IPAAnsibleModule, compare_args_ipa, gen_add_del_lists, \
-    gen_add_list, gen_intersection_list, ipalib_errors
+from ansible.module_utils.ansible_freeipa_module import (
+    IPAAnsibleModule,
+    compare_args_ipa,
+    gen_add_del_lists,
+    gen_add_list,
+    gen_intersection_list,
+    ipalib_errors,
+)
 
 
 def find_sudocmdgroup(module, name):
@@ -125,21 +127,35 @@ def gen_member_args(sudocmd):
 
 def main():
     ansible_module = IPAAnsibleModule(
-        argument_spec=dict(
+        argument_spec={
             # general
-            name=dict(type="list", elements="str", aliases=["cn"],
-                      required=True),
+            "name": {
+                "type": "list",
+                "elements": "str",
+                "aliases": ["cn"],
+                "required": True,
+            },
             # present
-            description=dict(type="str", default=None),
-            nomembers=dict(required=False, type='bool', default=None),
-            sudocmd=dict(required=False, type='list', elements="str",
-                         default=None),
-            action=dict(type="str", default="sudocmdgroup",
-                        choices=["member", "sudocmdgroup"]),
+            "description": {"type": "str", "default": None},
+            "nomembers": {"required": False, "type": "bool", "default": None},
+            "sudocmd": {
+                "required": False,
+                "type": "list",
+                "elements": "str",
+                "default": None,
+            },
+            "action": {
+                "type": "str",
+                "default": "sudocmdgroup",
+                "choices": ["member", "sudocmdgroup"],
+            },
             # state
-            state=dict(type="str", default="present",
-                       choices=["present", "absent"]),
-        ),
+            "state": {
+                "type": "str",
+                "default": "present",
+                "choices": ["present", "absent"],
+            },
+        },
         supports_check_mode=True,
     )
 
@@ -164,14 +180,14 @@ def main():
     if state == "present":
         if len(names) != 1:
             ansible_module.fail_json(
-                msg="Only one sudocmdgroup can be added at a time.")
+                msg="Only one sudocmdgroup can be added at a time."
+            )
         if action == "member":
             invalid = ["description", "nomembers"]
 
     if state == "absent":
         if len(names) < 1:
-            ansible_module.fail_json(
-                msg="No name given.")
+            ansible_module.fail_json(msg="No name given.")
         invalid = ["description", "nomembers"]
         if action == "sudocmdgroup":
             invalid.extend(["sudocmd"])
@@ -185,7 +201,6 @@ def main():
 
     # Connect to IPA API
     with ansible_module.ipa_connect():
-
         commands = []
 
         for name in names:
@@ -203,8 +218,7 @@ def main():
                         # For all settings is args, check if there are
                         # different settings in the find result.
                         # If yes: modify
-                        if not compare_args_ipa(ansible_module, args,
-                                                res_find):
+                        if not compare_args_ipa(ansible_module, args, res_find):
                             commands.append([name, "sudocmdgroup_mod", args])
                     else:
                         commands.append([name, "sudocmdgroup_add", args])
@@ -212,41 +226,42 @@ def main():
                         res_find = {}
 
                     member_args = gen_member_args(sudocmd)
-                    if not compare_args_ipa(ansible_module, member_args,
-                                            res_find):
+                    if not compare_args_ipa(ansible_module, member_args, res_find):
                         # Generate addition and removal lists
-                        sudocmd_add, sudocmd_del = \
-                            gen_add_del_lists(
-                                sudocmd,
-                                res_find.get("member_sudocmd"))
+                        sudocmd_add, sudocmd_del = gen_add_del_lists(
+                            sudocmd, res_find.get("member_sudocmd")
+                        )
 
                         # Add members
                         if len(sudocmd_add) > 0:
-                            commands.append([name, "sudocmdgroup_add_member",
-                                             {
-                                                 "sudocmd": sudocmd_add
-                                             }
-                                             ])
+                            commands.append(
+                                [
+                                    name,
+                                    "sudocmdgroup_add_member",
+                                    {"sudocmd": sudocmd_add},
+                                ]
+                            )
                         # Remove members
                         if len(sudocmd_del) > 0:
-                            commands.append([name,
-                                             "sudocmdgroup_remove_member",
-                                             {
-                                                 "sudocmd": sudocmd_del
-                                             }
-                                             ])
+                            commands.append(
+                                [
+                                    name,
+                                    "sudocmdgroup_remove_member",
+                                    {"sudocmd": sudocmd_del},
+                                ]
+                            )
                 elif action == "member":
                     if res_find is None:
-                        ansible_module.fail_json(
-                            msg="No sudocmdgroup '%s'" % name)
+                        ansible_module.fail_json(msg=f"No sudocmdgroup '{name}'")
 
                     # Ensure members are present
                     sudocmd = gen_add_list(
-                        sudocmd, res_find.get("member_sudocmd") or [])
+                        sudocmd, res_find.get("member_sudocmd") or []
+                    )
                     if sudocmd:
-                        commands.append([name, "sudocmdgroup_add_member",
-                                         {"sudocmd": sudocmd}
-                                         ])
+                        commands.append(
+                            [name, "sudocmdgroup_add_member", {"sudocmd": sudocmd}]
+                        )
             elif state == "absent":
                 if action == "sudocmdgroup":
                     if res_find is not None:
@@ -254,20 +269,21 @@ def main():
 
                 elif action == "member":
                     if res_find is None:
-                        ansible_module.fail_json(
-                            msg="No sudocmdgroup '%s'" % name)
+                        ansible_module.fail_json(msg=f"No sudocmdgroup '{name}'")
 
                     sudocmd = gen_intersection_list(
-                        sudocmd, res_find.get("member_sudocmd") or [])
+                        sudocmd, res_find.get("member_sudocmd") or []
+                    )
                     if sudocmd:
-                        commands.append([name, "sudocmdgroup_remove_member",
-                                         {"sudocmd": sudocmd}
-                                         ])
+                        commands.append(
+                            [name, "sudocmdgroup_remove_member", {"sudocmd": sudocmd}]
+                        )
             else:
-                ansible_module.fail_json(msg="Unkown state '%s'" % state)
+                ansible_module.fail_json(msg=f"Unkown state '{state}'")
 
         changed = ansible_module.execute_ipa_commands(
-            commands, fail_on_member_errors=True)
+            commands, fail_on_member_errors=True
+        )
 
     # Done
 

@@ -1,11 +1,7 @@
 ## source: https://github.com/freeipa/ansible-freeipa
 
-from __future__ import (absolute_import, division, print_function)
 
-__metaclass__ = type
-
-
-class ModuleDocFragment(object):  # pylint: disable=R0205,R0903
+class ModuleDocFragment:  # pylint: disable=R0205,R0903
     DOCUMENTATION = r"""
 options:
   ipaadmin_principal:

@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-
 # Authors:
 #   Thomas Woerner <twoerner@redhat.com>
 #
@@ -21,17 +19,14 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
-    'metadata_version': '1.0',
-    'supported_by': 'community',
-    'status': ['preview'],
+    "metadata_version": "1.0",
+    "supported_by": "community",
+    "status": ["preview"],
 }
 
-DOCUMENTATION = '''
+DOCUMENTATION = """
 ---
 module: ipareplica_setup_kra
 short_description: Setup KRA
@@ -161,67 +156,90 @@ options:
     required: yes
 author:
     - Thomas Woerner (@t-woerner)
-'''
+"""
 
-EXAMPLES = '''
-'''
+EXAMPLES = """
+"""
 
-RETURN = '''
-'''
+RETURN = """
+"""
 
 import os
 
-from ansible.module_utils.basic import AnsibleModule
 from ansible.module_utils.ansible_ipa_replica import (
-    check_imports, AnsibleModuleLog, setup_logging, installer, DN, paths,
+    DN,
+    AnsibleModuleLog,
     ansible_module_get_parsed_ip_addresses,
-    gen_env_boostrap_finalize_core, constants, api_bootstrap_finalize,
-    gen_ReplicaConfig, gen_remote_api, api, redirect_stdout, custodiainstance,
-    kra
+    api,
+    api_bootstrap_finalize,
+    check_imports,
+    constants,
+    custodiainstance,
+    gen_env_boostrap_finalize_core,
+    gen_remote_api,
+    gen_ReplicaConfig,
+    installer,
+    kra,
+    paths,
+    redirect_stdout,
+    setup_logging,
 )
+from ansible.module_utils.basic import AnsibleModule
 
 
 def main():
     ansible_module = AnsibleModule(
-        argument_spec=dict(
+        argument_spec={
             # basic
-            dm_password=dict(required=False, type='str', no_log=True),
-            password=dict(required=False, type='str', no_log=True),
-            ip_addresses=dict(required=False, type='list', elements='str',
-                              default=[]),
-            domain=dict(required=False, type='str'),
-            realm=dict(required=False, type='str'),
-            hostname=dict(required=False, type='str'),
-            ca_cert_files=dict(required=False, type='list', elements='str',
-                               default=[]),
-            no_host_dns=dict(required=False, type='bool', default=False),
-            pki_config_override=dict(required=False, type='str'),
+            "dm_password": {"required": False, "type": "str", "no_log": True},
+            "password": {"required": False, "type": "str", "no_log": True},
+            "ip_addresses": {
+                "required": False,
+                "type": "list",
+                "elements": "str",
+                "default": [],
+            },
+            "domain": {"required": False, "type": "str"},
+            "realm": {"required": False, "type": "str"},
+            "hostname": {"required": False, "type": "str"},
+            "ca_cert_files": {
+                "required": False,
+                "type": "list",
+                "elements": "str",
+                "default": [],
+            },
+            "no_host_dns": {"required": False, "type": "bool", "default": False},
+            "pki_config_override": {"required": False, "type": "str"},
             # server
-            setup_adtrust=dict(required=False, type='bool'),
-            setup_ca=dict(required=False, type='bool'),
-            setup_kra=dict(required=False, type='bool'),
-            setup_dns=dict(required=False, type='bool'),
+            "setup_adtrust": {"required": False, "type": "bool"},
+            "setup_ca": {"required": False, "type": "bool"},
+            "setup_kra": {"required": False, "type": "bool"},
+            "setup_dns": {"required": False, "type": "bool"},
             # ssl certificate
-            dirsrv_cert_files=dict(required=False, type='list', elements='str',
-                                   default=[]),
+            "dirsrv_cert_files": {
+                "required": False,
+                "type": "list",
+                "elements": "str",
+                "default": [],
+            },
             # client
-            force_join=dict(required=False, type='bool'),
+            "force_join": {"required": False, "type": "bool"},
             # certificate system
-            subject_base=dict(required=True, type='str'),
+            "subject_base": {"required": True, "type": "str"},
             # additional
-            server=dict(required=True, type='str'),
-            config_master_host_name=dict(required=True, type='str'),
-            installer_ccache=dict(required=True, type='str'),
-            _ca_enabled=dict(required=False, type='bool'),
-            _kra_enabled=dict(required=False, type='bool'),
-            _kra_host_name=dict(required=False, type='str'),
-            _ca_host_name=dict(required=False, type='str'),
-            _top_dir=dict(required=True, type='str'),
-            _add_to_ipaservers=dict(required=True, type='bool'),
-            _ca_subject=dict(required=True, type='str'),
-            _subject_base=dict(required=True, type='str'),
-            dirman_password=dict(required=True, type='str', no_log=True),
-        ),
+            "server": {"required": True, "type": "str"},
+            "config_master_host_name": {"required": True, "type": "str"},
+            "installer_ccache": {"required": True, "type": "str"},
+            "_ca_enabled": {"required": False, "type": "bool"},
+            "_kra_enabled": {"required": False, "type": "bool"},
+            "_kra_host_name": {"required": False, "type": "str"},
+            "_ca_host_name": {"required": False, "type": "str"},
+            "_top_dir": {"required": True, "type": "str"},
+            "_add_to_ipaservers": {"required": True, "type": "bool"},
+            "_ca_subject": {"required": True, "type": "str"},
+            "_subject_base": {"required": True, "type": "str"},
+            "dirman_password": {"required": True, "type": "str", "no_log": True},
+        },
         supports_check_mode=False,
     )
 
@@ -233,63 +251,59 @@ def main():
     # get parameters #
 
     options = installer
-    options.dm_password = ansible_module.params.get('dm_password')
+    options.dm_password = ansible_module.params.get("dm_password")
     options.password = options.dm_password
-    options.admin_password = ansible_module.params.get('password')
-    options.ip_addresses = ansible_module_get_parsed_ip_addresses(
-        ansible_module)
-    options.domain_name = ansible_module.params.get('domain')
-    options.realm_name = ansible_module.params.get('realm')
-    options.host_name = ansible_module.params.get('hostname')
-    options.ca_cert_files = ansible_module.params.get('ca_cert_files')
-    options.no_host_dns = ansible_module.params.get('no_host_dns')
-    options.pki_config_override = ansible_module.params.get(
-        'pki_config_override')
+    options.admin_password = ansible_module.params.get("password")
+    options.ip_addresses = ansible_module_get_parsed_ip_addresses(ansible_module)
+    options.domain_name = ansible_module.params.get("domain")
+    options.realm_name = ansible_module.params.get("realm")
+    options.host_name = ansible_module.params.get("hostname")
+    options.ca_cert_files = ansible_module.params.get("ca_cert_files")
+    options.no_host_dns = ansible_module.params.get("no_host_dns")
+    options.pki_config_override = ansible_module.params.get("pki_config_override")
     # server
-    options.setup_adtrust = ansible_module.params.get('setup_adtrust')
-    options.setup_ca = ansible_module.params.get('setup_ca')
-    options.setup_kra = ansible_module.params.get('setup_kra')
-    options.setup_dns = ansible_module.params.get('setup_dns')
+    options.setup_adtrust = ansible_module.params.get("setup_adtrust")
+    options.setup_ca = ansible_module.params.get("setup_ca")
+    options.setup_kra = ansible_module.params.get("setup_kra")
+    options.setup_dns = ansible_module.params.get("setup_dns")
     # ssl certificate
-    options.dirsrv_cert_files = ansible_module.params.get('dirsrv_cert_files')
+    options.dirsrv_cert_files = ansible_module.params.get("dirsrv_cert_files")
     # client
-    options.force_join = ansible_module.params.get('force_join')
+    options.force_join = ansible_module.params.get("force_join")
     # certificate system
-    options.external_ca = ansible_module.params.get('external_ca')
-    options.external_cert_files = ansible_module.params.get(
-        'external_cert_files')
-    options.subject_base = ansible_module.params.get('subject_base')
+    options.external_ca = ansible_module.params.get("external_ca")
+    options.external_cert_files = ansible_module.params.get("external_cert_files")
+    options.subject_base = ansible_module.params.get("subject_base")
     if options.subject_base is not None:
         options.subject_base = DN(options.subject_base)
-    options.ca_subject = ansible_module.params.get('ca_subject')
+    options.ca_subject = ansible_module.params.get("ca_subject")
     # dns
-    options.reverse_zones = ansible_module.params.get('reverse_zones')
-    options.no_reverse = ansible_module.params.get('no_reverse')
-    options.auto_reverse = ansible_module.params.get('auto_reverse')
-    options.forwarders = ansible_module.params.get('forwarders')
-    options.no_forwarders = ansible_module.params.get('no_forwarders')
-    options.auto_forwarders = ansible_module.params.get('auto_forwarders')
-    options.forward_policy = ansible_module.params.get('forward_policy')
+    options.reverse_zones = ansible_module.params.get("reverse_zones")
+    options.no_reverse = ansible_module.params.get("no_reverse")
+    options.auto_reverse = ansible_module.params.get("auto_reverse")
+    options.forwarders = ansible_module.params.get("forwarders")
+    options.no_forwarders = ansible_module.params.get("no_forwarders")
+    options.auto_forwarders = ansible_module.params.get("auto_forwarders")
+    options.forward_policy = ansible_module.params.get("forward_policy")
     # additional
-    options.server = ansible_module.params.get('server')
-    master_host_name = ansible_module.params.get('config_master_host_name')
-    os.environ['KRB5CCNAME'] = ansible_module.params.get('installer_ccache')
-    installer._ccache = ansible_module.params.get('installer_ccache')
-    ca_enabled = ansible_module.params.get('_ca_enabled')
-    kra_enabled = ansible_module.params.get('_kra_enabled')
-    kra_host_name = ansible_module.params.get('_kra_host_name')
-    ca_host_name = ansible_module.params.get('_ca_host_name')
+    options.server = ansible_module.params.get("server")
+    master_host_name = ansible_module.params.get("config_master_host_name")
+    os.environ["KRB5CCNAME"] = ansible_module.params.get("installer_ccache")
+    installer._ccache = ansible_module.params.get("installer_ccache")
+    ca_enabled = ansible_module.params.get("_ca_enabled")
+    kra_enabled = ansible_module.params.get("_kra_enabled")
+    kra_host_name = ansible_module.params.get("_kra_host_name")
+    ca_host_name = ansible_module.params.get("_ca_host_name")
 
-    options.subject_base = ansible_module.params.get('subject_base')
+    options.subject_base = ansible_module.params.get("subject_base")
     if options.subject_base is not None:
         options.subject_base = DN(options.subject_base)
-    options._top_dir = ansible_module.params.get('_top_dir')
-    options._add_to_ipaservers = ansible_module.params.get(
-        '_add_to_ipaservers')
+    options._top_dir = ansible_module.params.get("_top_dir")
+    options._add_to_ipaservers = ansible_module.params.get("_add_to_ipaservers")
 
-    options._ca_subject = ansible_module.params.get('_ca_subject')
-    options._subject_base = ansible_module.params.get('_subject_base')
-    dirman_password = ansible_module.params.get('dirman_password')
+    options._ca_subject = ansible_module.params.get("_ca_subject")
+    options._subject_base = ansible_module.params.get("_subject_base")
+    dirman_password = ansible_module.params.get("dirman_password")
 
     # init #
 
@@ -297,8 +311,7 @@ def main():
 
     options = installer
 
-    env = gen_env_boostrap_finalize_core(paths.ETC_IPA,
-                                         constants.DEFAULT_CONFIG)
+    env = gen_env_boostrap_finalize_core(paths.ETC_IPA, constants.DEFAULT_CONFIG)
     api_bootstrap_finalize(env)
     config = gen_ReplicaConfig()
     config.dirman_password = dirman_password
@@ -313,7 +326,7 @@ def main():
     installer._remote_api = remote_api
 
     conn = remote_api.Backend.ldap2
-    ccache = os.environ['KRB5CCNAME']
+    ccache = os.environ["KRB5CCNAME"]
 
     # There is a api.Backend.ldap2.connect call somewhere in ca, ds, dns or
     # ntpinstance
@@ -339,5 +352,5 @@ def main():
     ansible_module.exit_json(changed=True)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

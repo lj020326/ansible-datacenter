@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-
 # Authors:
 #   Thomas Woerner <twoerner@redhat.com>
 #
@@ -21,17 +19,14 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
-    'metadata_version': '1.0',
-    'supported_by': 'community',
-    'status': ['preview'],
+    "metadata_version": "1.0",
+    "supported_by": "community",
+    "status": ["preview"],
 }
 
-DOCUMENTATION = '''
+DOCUMENTATION = """
 ---
 module: ipaclient_setup_ssh
 short_description: Configure ssh and sshd for IPA client
@@ -65,36 +60,41 @@ options:
     default: no
 author:
     - Thomas Woerner (@t-woerner)
-'''
+"""
 
-EXAMPLES = '''
+EXAMPLES = """
 - name: Configure ssh and sshd for IPA client
   ipaclient_setup_ssh:
     servers: ["server1.example.com","server2.example.com"]
     ssh: yes
     sshd: yes
     sssd: yes
-'''
+"""
 
-RETURN = '''
-'''
+RETURN = """
+"""
 
-from ansible.module_utils.basic import AnsibleModule
 from ansible.module_utils.ansible_ipa_client import (
-    setup_logging, check_imports,
-    options, sysrestore, paths, configure_ssh_config, configure_sshd_config
+    check_imports,
+    configure_ssh_config,
+    configure_sshd_config,
+    options,
+    paths,
+    setup_logging,
+    sysrestore,
 )
+from ansible.module_utils.basic import AnsibleModule
 
 
 def main():
     module = AnsibleModule(
-        argument_spec=dict(
-            servers=dict(required=True, type='list', elements='str'),
-            no_ssh=dict(required=False, type='bool', default='no'),
-            ssh_trust_dns=dict(required=False, type='bool', default='no'),
-            no_sshd=dict(required=False, type='bool', default='no'),
-            sssd=dict(required=False, type='bool', default='no'),
-        ),
+        argument_spec={
+            "servers": {"required": True, "type": "list", "elements": "str"},
+            "no_ssh": {"required": False, "type": "bool", "default": "no"},
+            "ssh_trust_dns": {"required": False, "type": "bool", "default": "no"},
+            "no_sshd": {"required": False, "type": "bool", "default": "no"},
+            "sssd": {"required": False, "type": "bool", "default": "no"},
+        },
         supports_check_mode=False,
     )
 
@@ -102,14 +102,14 @@ def main():
     check_imports(module)
     setup_logging()
 
-    options.servers = module.params.get('servers')
+    options.servers = module.params.get("servers")
     options.server = options.servers
-    options.no_ssh = module.params.get('no_ssh')
+    options.no_ssh = module.params.get("no_ssh")
     options.conf_ssh = not options.no_ssh
-    options.trust_sshfp = module.params.get('ssh_trust_dns')
-    options.no_sshd = module.params.get('no_sshd')
+    options.trust_sshfp = module.params.get("ssh_trust_dns")
+    options.no_sshd = module.params.get("no_sshd")
     options.conf_sshd = not options.no_sshd
-    options.sssd = module.params.get('sssd')
+    options.sssd = module.params.get("sssd")
 
     fstore = sysrestore.FileStore(paths.IPA_CLIENT_SYSRESTORE)
 
@@ -127,5 +127,5 @@ def main():
     module.exit_json(changed=changed)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

@@ -1,8 +1,5 @@
 ## source: https://github.com/freeipa/ansible-freeipa
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
     "metadata_version": "1.0",
@@ -122,27 +119,33 @@ RETURN = """
 """
 
 
-from ansible.module_utils.ansible_freeipa_module import \
-    IPAAnsibleModule, compare_args_ipa, get_trusted_domain_sid_from_name
-from ansible.module_utils import six
-
-if six.PY3:
-    unicode = str
+from ansible.module_utils.ansible_freeipa_module import (
+    IPAAnsibleModule,
+    compare_args_ipa,
+    get_trusted_domain_sid_from_name,
+    ipalib_errors,
+)
 
 
 def find_idrange(module, name):
     """Find if a idrange with the given name already exist."""
     try:
         _result = module.ipa_command("idrange_show", name, {"all": True})
-    except Exception:  # pylint: disable=broad-except
+    except ipalib_errors.NotFound:
         # An exception is raised if idrange name is not found.
         return None
     return _result["result"]
 
 
 def gen_args(
-    base_id, range_size, rid_base, secondary_rid_base, idrange_type, dom_sid,
-    dom_name, auto_private_groups
+    base_id,
+    range_size,
+    rid_base,
+    secondary_rid_base,
+    idrange_type,
+    dom_sid,
+    dom_name,
+    auto_private_groups,
 ):
     _args = {}
     # Integer parameters are stored as strings.
@@ -168,34 +171,72 @@ def gen_args(
 
 def main():
     ansible_module = IPAAnsibleModule(
-        argument_spec=dict(
+        argument_spec={
             # general
-            name=dict(type="list", elements="str", aliases=["cn"],
-                      required=True),
+            "name": {
+                "type": "list",
+                "elements": "str",
+                "aliases": ["cn"],
+                "required": True,
+            },
             # present
-            base_id=dict(required=False, type='int',
-                         aliases=["ipabaseid"], default=None),
-            range_size=dict(required=False, type='int',
-                            aliases=["ipaidrangesize"], default=None),
-            rid_base=dict(required=False, type='int',
-                          aliases=["ipabaserid"], default=None),
-            secondary_rid_base=dict(required=False, type='int', default=None,
-                                    aliases=["ipasecondarybaserid"]),
-            idrange_type=dict(required=False, aliases=["iparangetype"],
-                              type="str", default=None,
-                              choices=["ipa-ad-trust", "ipa-ad-trust-posix",
-                                       "ipa-local"]),
-            dom_sid=dict(required=False, type='str', default=None,
-                         aliases=["ipanttrusteddomainsid"]),
-            dom_name=dict(required=False, type='str', default=None,
-                          aliases=["ipanttrusteddomainname"]),
-            auto_private_groups=dict(required=False, type='str', default=None,
-                                     aliases=["ipaautoprivategroups"],
-                                     choices=['true', 'false', 'hybrid']),
+            "base_id": {
+                "required": False,
+                "type": "int",
+                "aliases": ["ipabaseid"],
+                "default": None,
+            },
+            "range_size": {
+                "required": False,
+                "type": "int",
+                "aliases": ["ipaidrangesize"],
+                "default": None,
+            },
+            "rid_base": {
+                "required": False,
+                "type": "int",
+                "aliases": ["ipabaserid"],
+                "default": None,
+            },
+            "secondary_rid_base": {
+                "required": False,
+                "type": "int",
+                "default": None,
+                "aliases": ["ipasecondarybaserid"],
+            },
+            "idrange_type": {
+                "required": False,
+                "aliases": ["iparangetype"],
+                "type": "str",
+                "default": None,
+                "choices": ["ipa-ad-trust", "ipa-ad-trust-posix", "ipa-local"],
+            },
+            "dom_sid": {
+                "required": False,
+                "type": "str",
+                "default": None,
+                "aliases": ["ipanttrusteddomainsid"],
+            },
+            "dom_name": {
+                "required": False,
+                "type": "str",
+                "default": None,
+                "aliases": ["ipanttrusteddomainname"],
+            },
+            "auto_private_groups": {
+                "required": False,
+                "type": "str",
+                "default": None,
+                "aliases": ["ipaautoprivategroups"],
+                "choices": ["true", "false", "hybrid"],
+            },
             # state
-            state=dict(type="str", default="present",
-                       choices=["present", "absent"]),
-        ),
+            "state": {
+                "type": "str",
+                "default": "present",
+                "choices": ["present", "absent"],
+            },
+        },
         mutually_exclusive=[
             ["dom_sid", "secondary_rid_base"],
             ["dom_name", "secondary_rid_base"],
@@ -221,8 +262,7 @@ def main():
     idrange_type = ansible_module.params_get("idrange_type")
     dom_sid = ansible_module.params_get("dom_sid")
     dom_name = ansible_module.params_get("dom_name")
-    auto_private_groups = \
-        ansible_module.params_get_lowercase("auto_private_groups")
+    auto_private_groups = ansible_module.params_get_lowercase("auto_private_groups")
 
     # state
     state = ansible_module.params_get("state")
@@ -231,17 +271,21 @@ def main():
 
     invalid = []
 
-    if state == "present":
-        if len(names) != 1:
-            ansible_module.fail_json(
-                msg="Only one idrange can be added at a time.")
+    if state == "present" and len(names) != 1:
+        ansible_module.fail_json(msg="Only one idrange can be added at a time.")
 
     if state == "absent":
         if len(names) < 1:
             ansible_module.fail_json(msg="No name given.")
         invalid = [
-            "base_id", "range_size", "idrange_type", "dom_sid", "dom_name",
-            "rid_base", "secondary_rid_base", "auto_private_groups"
+            "base_id",
+            "range_size",
+            "idrange_type",
+            "dom_sid",
+            "dom_name",
+            "rid_base",
+            "secondary_rid_base",
+            "auto_private_groups",
         ]
 
     ansible_module.params_fail_used_invalid(invalid, state)
@@ -253,14 +297,12 @@ def main():
 
     range_types = {
         "Active Directory domain range": "ipa-ad-trust",
-        "Active Directory trust range with POSIX attributes":
-            "ipa-ad-trust-posix",
+        "Active Directory trust range with POSIX attributes": "ipa-ad-trust-posix",
         "local domain range": "ipa-local",
     }
 
     # Connect to IPA API
     with ansible_module.ipa_connect():
-
         commands = []
         for name in names:
             # Make sure idrange exists
@@ -268,11 +310,16 @@ def main():
 
             # Create command
             if state == "present":
-
                 # Generate args
                 args = gen_args(
-                    base_id, range_size, rid_base, secondary_rid_base,
-                    idrange_type, dom_sid, dom_name, auto_private_groups
+                    base_id,
+                    range_size,
+                    rid_base,
+                    secondary_rid_base,
+                    idrange_type,
+                    dom_sid,
+                    dom_name,
+                    auto_private_groups,
                 )
 
                 # Found the idrange
@@ -283,9 +330,7 @@ def main():
                     if not compare_args_ipa(
                         ansible_module, args, res_find, ignore=["iparangetype"]
                     ):
-                        res_type = range_types.get(
-                            res_find.get("iparangetype")[0]
-                        )
+                        res_type = range_types.get(res_find.get("iparangetype")[0])
                         if res_type == "local_id_range":
                             ansible_module.fail_json(
                                 "Cannot modify local IPA domain idrange."
@@ -294,9 +339,7 @@ def main():
                         arg_type = args.get("iparangetype")
                         if arg_type:
                             if arg_type != res_type:
-                                ansible_module.fail_json(
-                                    "Cannot modify idrange type."
-                                )
+                                ansible_module.fail_json("Cannot modify idrange type.")
                             del args["iparangetype"]
                         commands.append([name, "idrange_mod", args])
                 else:
@@ -304,14 +347,12 @@ def main():
 
             elif state == "absent":
                 if res_find is not None:
-                    commands.append([
-                        name,
-                        "idrange_del",
-                        {"continue": delete_continue or False}
-                    ])
+                    commands.append(
+                        [name, "idrange_del", {"continue": delete_continue or False}]
+                    )
 
             else:
-                ansible_module.fail_json(msg="Unkown state '%s'" % state)
+                ansible_module.fail_json(msg=f"Unkown state '{state}'")
 
         # Execute commands
 

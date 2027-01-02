@@ -42,7 +42,7 @@ The `bootstrap_cobbler` Ansible role is designed to automate the installation an
 
 1. **Set OS specific variables**
    - Includes OS-specific variable files based on the distribution or OS family.
-   
+
 2. **Ensure required packages are installed**
    - Installs the main Cobbler packages as specified in `cobbler_packages`.
 
@@ -56,7 +56,7 @@ The `bootstrap_cobbler` Ansible role is designed to automate the installation an
    - Configures and starts necessary services for RedHat-based systems:
      - Enables SELinux boolean `httpd_can_network_connect`.
      - Starts and enables `httpd`, `xinetd`, `named-chroot` (if DNS management is enabled), `dhcpd` (if DHCP management is enabled), and `cobblerd`.
-   
+
 6. **Copy modern Django URLs**
    - Copies updated URL configuration files for the Cobbler web interface.
 
@@ -76,16 +76,16 @@ This file is essentially a duplicate of the relevant tasks from `tasks/main.yml`
 
 1. **Restart Apache**
    - Restarts the Apache service to apply configuration changes.
-   
+
 2. **Restart Cobblerd**
    - Restarts the Cobbler daemon to apply configuration changes.
-   
+
 3. **Cobbler Sync**
    - Executes a Cobbler sync operation, which synchronizes all data with the filesystem.
-   
+
 4. **Reload Firewalld**
    - Reloads the firewalld service to apply any new rules or configurations.
-   
+
 5. **Restart Firewalld**
    - Restarts the firewalld service, tagged for specific use cases.
 

@@ -37,7 +37,7 @@ $ export ANSIBLE_COLLECTIONS_PATH=${PROJECT_DIR}/collections:${WORKDIR}/requirem
 
 ```
 
-As an example: 
+As an example:
 ```shell
 $ cd ~/repos/ansible/
 $ ls -1
@@ -64,7 +64,7 @@ $ create_test_symlinks.sh
 
 ## Check test inventory
 
-### Check correct hosts appear in the test hosts/groups 
+### Check correct hosts appear in the test hosts/groups
 
 ```shell
 ansible-inventory -i inventory/hosts.yml --host vmlnxtestd1s1
@@ -79,7 +79,7 @@ ansible-inventory -i inventory/prod/hosts.yml --graph testgroup_ntp
 ansible-inventory -i inventory/prod/hosts.yml --graph dmz
 ```
 
-### Check the host variable values are correctly set  
+### Check the host variable values are correctly set
 
 Variable value/state query based on group:
 
@@ -121,6 +121,17 @@ $ ansible -i inventory/prod/hosts.yml -m debug -a var=group_names dmz:\&docker_s
 $ ansible -i inventory/prod/hosts.yml -m debug -a var=group_names dmz:\&docker_stack:\&ntp_network
 ```
 
+### Run test playbooks
+
+```shell
+$ ansible-playbook tests/test-debug-sanitized.yml
+$ ansible-playbook tests/test-docker-compose-template.yml
+$ ansible-playbook tests/test-export-dicts.yml
+$ ansible-playbook tests/test-git-acp.yml
+$ ansible-playbook tests/test-ldap-search.yml
+$ ansible-playbook tests/test-sort-list-of-dicts.yml
+$ ansible-playbook tests/test-verify-cert.yml
+```
 
 ### Run `tag-based` `site.yml` plays on hosts
 
@@ -180,8 +191,8 @@ $ runme.sh bootstrap-docker-stack.yml -l docker_stack_openldap
 $ runme.sh bootstrap-docker-stack.yml -l docker_stack_jenkins
 $ runme.sh bootstrap-docker-stack.yml -l docker_stack_jenkins_jcac
 $ runme.sh bootstrap-docker-stack.yml -l docker_stack_media
-$ runme.sh get-latest-compose-version.yml 
-$ 
+$ runme.sh get-latest-compose-version.yml
+$
 ```
 
 ## Test site.yml
@@ -202,7 +213,7 @@ $ runme.sh -t bootstrap-docker -l docker site.yml
 $ runme.sh -t bootstrap-docker-stack site.yml
 ```
 
-## Test Inventory Checks 
+## Test Inventory Checks
 
 Whenever making updates/additions to the inventory
 
@@ -242,7 +253,7 @@ ansible-inventory -i inventory/prod/hosts.yml --graph --yaml testgroup_wnd
   |  |--vmwintestd4s4
 ```
 
-## 2) Check the groups are correctly setup for the test hosts 
+## 2) Check the groups are correctly setup for the test hosts
 
 Var value query based on group:
 ```shell

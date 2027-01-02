@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-
 # Authors:
 #   Thomas Woerner <twoerner@redhat.com>
 #
@@ -21,17 +19,14 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
-    'metadata_version': '1.0',
-    'supported_by': 'community',
-    'status': ['preview'],
+    "metadata_version": "1.0",
+    "supported_by": "community",
+    "status": ["preview"],
 }
 
-DOCUMENTATION = '''
+DOCUMENTATION = """
 ---
 module: ipaserver_setup_kra
 short_description: Setup KRA
@@ -63,32 +58,39 @@ options:
     required: no
 author:
     - Thomas Woerner (@t-woerner)
-'''
+"""
 
-EXAMPLES = '''
-'''
+EXAMPLES = """
+"""
 
-RETURN = '''
-'''
+RETURN = """
+"""
 
-from ansible.module_utils.basic import AnsibleModule
 from ansible.module_utils.ansible_ipa_server import (
-    check_imports, AnsibleModuleLog, setup_logging, options,
-    api_Backend_ldap2, redirect_stdout, api, custodiainstance, kra
+    AnsibleModuleLog,
+    api,
+    api_Backend_ldap2,
+    check_imports,
+    custodiainstance,
+    kra,
+    options,
+    redirect_stdout,
+    setup_logging,
 )
+from ansible.module_utils.basic import AnsibleModule
 
 
 def main():
     ansible_module = AnsibleModule(
-        argument_spec=dict(
+        argument_spec={
             # basic
-            dm_password=dict(required=True, type='str', no_log=True),
-            hostname=dict(required=True, type='str'),
-            setup_ca=dict(required=True, type='bool'),
-            setup_kra=dict(required=True, type='bool'),
-            realm=dict(required=True, type='str'),
-            pki_config_override=dict(required=False, type='str'),
-        ),
+            "dm_password": {"required": True, "type": "str", "no_log": True},
+            "hostname": {"required": True, "type": "str"},
+            "setup_ca": {"required": True, "type": "bool"},
+            "setup_kra": {"required": True, "type": "bool"},
+            "realm": {"required": True, "type": "str"},
+            "pki_config_override": {"required": False, "type": "str"},
+        },
     )
 
     ansible_module._ansible_debug = True
@@ -98,13 +100,12 @@ def main():
 
     # set values ####################################################
 
-    options.dm_password = ansible_module.params.get('dm_password')
-    options.host_name = ansible_module.params.get('hostname')
-    options.setup_ca = ansible_module.params.get('setup_ca')
-    options.setup_kra = ansible_module.params.get('setup_kra')
-    options.realm_name = ansible_module.params.get('realm')
-    options.pki_config_override = ansible_module.params.get(
-        'pki_config_override')
+    options.dm_password = ansible_module.params.get("dm_password")
+    options.host_name = ansible_module.params.get("hostname")
+    options.setup_ca = ansible_module.params.get("setup_ca")
+    options.setup_kra = ansible_module.params.get("setup_kra")
+    options.realm_name = ansible_module.params.get("realm")
+    options.pki_config_override = ansible_module.params.get("pki_config_override")
     options.promote = False  # first master, no promotion
 
     # init ##########################################################
@@ -130,5 +131,5 @@ def main():
     ansible_module.exit_json(changed=True)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

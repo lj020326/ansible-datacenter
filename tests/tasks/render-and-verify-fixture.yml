@@ -1,0 +1,106 @@
+---
+- name: "Load fixture vars ({{ fixture.name }})"
+  ansible.builtin.include_vars:
+    file: "{{ fixture.vars_file }}"
+
+- name: "Render docker-compose.yml ({{ fixture.name }})"
+  ansible.builtin.template:
+    src: "{{ template_path }}"
+    dest: "{{ output_dir }}/docker-compose.{{ fixture.name }}.yml"
+    mode: "0644"
+
+- name: "Validate rendered YAML syntax with Python yaml.safe_load ({{ fixture.name }})"
+  ansible.builtin.shell:
+    executable: /bin/bash
+    cmd: |
+      set -euo pipefail
+      compose_file="{{ output_dir }}/docker-compose.{{ fixture.name }}.yml"
+      python3 - "$compose_file" <<'PY'
+      import sys, yaml
+      with open(sys.argv[1], "r", encoding="utf-8") as f:
+          data = yaml.safe_load(f)
+      assert isinstance(data, dict) and "services" in data, "Missing services mapping"
+      print(f"OK: {len(data['services'])} services parsed")
+      PY
+  changed_when: false
+
+- name: "Validate standalone compose file with docker compose config"
+  ansible.builtin.command:
+    cmd: docker compose -f "{{ output_dir }}/docker-compose.{{ fixture.name }}.yml" config --quiet
+  changed_when: false
+  when:
+    - validate_with_docker_compose | bool
+    - not (docker_stack__swarm_mode | default(false) | bool)
+
+- name: "Check if expected baseline exists ({{ fixture.name }})"
+  ansible.builtin.stat:
+    path: "{{ fixture.expected_file }}"
+  register: expected_stat
+
+- name: "Diff rendered output against expected baseline ({{ fixture.name }})"
+  ansible.builtin.command:
+    cmd: sdiff -s "{{ fixture.expected_file }}" "{{ output_dir }}/docker-compose.{{ fixture.name }}.yml"
+  register: sdiff_result
+  failed_when: false
+  changed_when: false
+  when: expected_stat.stat.exists
+
+- name: "Show sdiff summary ({{ fixture.name }})"
+  ansible.builtin.debug:
+    msg: "{{ sdiff_result.stdout_lines | default(['No expected file; skipped sdiff']) }}"
+  when: expected_stat.stat.exists
+
+- name: "Compare rendered YAML vs expected YAML (unified diff & semantic check)"
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      expected="{{ fixture.expected_file }}"
+      actual="{{ output_dir }}/docker-compose.{{ fixture.name }}.yml"
+      diff -u "$expected" "$actual" > "{{ output_dir }}/docker-compose.{{ fixture.name }}.diff" || diff_rc=$?
+      diff_rc=${diff_rc:-0}
+
+      python3 - "$expected" "$actual" <<'PY'
+      import difflib, sys, yaml
+
+      exp_path, act_path = sys.argv[1], sys.argv[2]
+      with open(exp_path, "r", encoding="utf-8") as f:
+          exp_text = f.read()
+          exp_data = yaml.safe_load(exp_text)
+      with open(act_path, "r", encoding="utf-8") as f:
+          act_text = f.read()
+          act_data = yaml.safe_load(act_text)
+
+      semantic_equal = exp_data == act_data
+      print(f"SEMANTIC_EQUAL={semantic_equal}")
+      if not semantic_equal:
+          exp_dump = yaml.safe_dump(exp_data, sort_keys=True).splitlines(keepends=True)
+          act_dump = yaml.safe_dump(act_data, sort_keys=True).splitlines(keepends=True)
+          print("--- SEMANTIC DIFF (normalized YAML) ---")
+          sys.stdout.writelines(difflib.unified_diff(exp_dump, act_dump, fromfile="expected", tofile="actual"))
+      PY
+
+      exit "$diff_rc"
+  register: yaml_diff_result
+  failed_when: false
+  changed_when: false
+  when: expected_stat.stat.exists
+
+- name: "Display diff summary ({{ fixture.name }})"
+  ansible.builtin.debug:
+    msg:
+      - "Expected exists: {{ expected_stat.stat.exists }}"
+      - "Diff file: {{ output_dir }}/docker-compose.{{ fixture.name }}.diff"
+      - "Diff rc: {{ yaml_diff_result.rc | default('N/A') }}"
+      - "{{ yaml_diff_result.stdout_lines | default(['No expected file; skipped diff']) }}"
+  when: expected_stat.stat.exists
+
+- name: "Fail if rendered YAML differs from expected YAML ({{ fixture.name }})"
+  ansible.builtin.assert:
+    that:
+      - (yaml_diff_result.rc | default(0)) == 0
+    fail_msg: >-
+      Rendered {{ fixture.name }} compose file does not match {{ fixture.expected_file }}.
+      See {{ output_dir }}/docker-compose.{{ fixture.name }}.diff
+  when:
+    - expected_stat.stat.exists
+    - fail_on_diff | bool

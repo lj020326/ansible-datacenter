@@ -74,7 +74,7 @@ Usage: run-molecule-test.sh [options] [MOLECULE_TEST_SCENARIO (default: bootstra
        - default
 
   Examples:
-       run-molecule-test.sh 
+       run-molecule-test.sh
        run-molecule-test.sh -l
        run-molecule-test.sh bootstrap_linux_package
        run-molecule-test.sh -i ubuntu26 bootstrap_ntp
@@ -195,10 +195,10 @@ $ ./run-molecule-test.sh -i centos9 -a destroy bootstrap_webmin
 $ ./run-molecule-test.sh -i centos9 -a converge bootstrap_webmin
 ## if issue occurs with role such that in-container/manual testing needs to be performed/done, log/bash into the container using `login` action
 $ ./run-molecule-test.sh -i centos9 -a login bootstrap_webmin
-## assuming in-container/manual testing resolved the issue and the role has been updated with the necessary changes, 
+## assuming in-container/manual testing resolved the issue and the role has been updated with the necessary changes,
 ## now re-apply the `converge` using the role on the existing container to validate that the changes work as expected (assume idempotent role)
 $ ./run-molecule-test.sh -i centos9 -a converge bootstrap_webmin
-## if successful, destroy and test again using clean container to verify that the role works from image start 
+## if successful, destroy and test again using clean container to verify that the role works from image start
 $ ./run-molecule-test.sh -i centos9 -a destroy bootstrap_webmin
 $ ./run-molecule-test.sh -i centos9 -a converge bootstrap_webmin
 ```
@@ -213,9 +213,9 @@ $ ./run-molecule-test.sh -i centos9 -a login bootstrap_webmin
 $ molecule destroy
 $ ./run-molecule-test.sh -i centos10 -a converge
 $ ./run-molecule-test.sh -i centos10 -a destroy
-## OR 
+## OR
 $ MOLECULE_IMAGE=systemd-python-centos:10 molecule destroy
-$ 
+$
 $ ./run-molecule-test.sh -i ubuntu26 -a converge bootstrap_linux
 $ ./run-molecule-test.sh -i ubuntu26 -a converge bootstrap_pip
 $ ./run-molecule-test.sh -i ubuntu26 -a converge bootstrap_sshd
@@ -379,8 +379,8 @@ $ MOLECULE_IMAGE=systemd-python-ubuntu:26.04 molecule destroy --all
 $ MOLECULE_IMAGE=systemd-python-centos:9 molecule --debug destroy -s bootstrap_linux
 $ MOLECULE_IMAGE_REGISTRY=lj020326 MOLECULE_IMAGE=systemd-python-centos:9 molecule --debug create -s bootstrap_linux
 $ MOLECULE_IMAGE_REGISTRY=lj020326 MOLECULE_IMAGE=systemd-python-centos:9 molecule --debug test -s bootstrap_linux --destroy never
-$ ansible-galaxy collection install -vvv -fr collections/requirements.molecule.yml 
-$ cat requirements.molecule.txt 
+$ ansible-galaxy collection install -vvv -fr collections/requirements.molecule.yml
+$ cat requirements.molecule.txt
 $ echo $MOLECULE_IMAGE
 $ echo $MOLECULE_IMAGE_REGISTRY
 $ molecule --version
@@ -413,7 +413,7 @@ $ MOLECULE_IMAGE=systemd-python-centos:9 molecule --debug converge -s bootstrap_
 ...
 INFO     Confidence checks: 'docker'
 CRITICAL Unable to contact the Docker daemon. Please refer to https://docs.docker.com/config/daemon/ for managing the daemon
-$ 
+$
 $ telnet localhost 2375
 Trying ::1...
 Connection failed: Connection refused
@@ -524,7 +524,7 @@ Server: Docker Desktop 4.48.0 (207573)
  docker-init:
   Version:          0.19.0
   GitCommit:        de40ad0
-ljohnson@lees-mbp:[ansible-datacenter](main)$ 
+ljohnson@lees-mbp:[ansible-datacenter](main)$
 ljohnson@lees-mbp:[ansible-datacenter](main)$ docker info
 Client:
  Version:    28.5.1
@@ -656,12 +656,12 @@ Server: Docker Desktop 4.48.0 (207573)
  docker-init:
   Version:          0.19.0
   GitCommit:        de40ad0
-$ 
+$
 ```
 
 ```shell
 $ molecule --debug test
 ```
 
-Conversely, the environment variable may require setup per: 
-https://stackoverflow.com/questions/70199313/how-to-use-docker-host-error-during-connect 
+Conversely, the environment variable may require setup per:
+https://stackoverflow.com/questions/70199313/how-to-use-docker-host-error-during-connect

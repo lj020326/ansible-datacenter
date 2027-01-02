@@ -26,23 +26,23 @@ The `defaults/main.yml` file contains default variables that can be overridden b
 
 - **boot_domain**: The domain name for the netboot environment.
   - Default: `boot.netboot.xyz`
-  
+
 - **boot_timeout**: Timeout value in milliseconds for booting.
   - Default: `300000`
-  
+
 - **boot_version**: Version of the iPXE bootloader.
   - Default: `2.x`
-  
+
 - **bootloader_disks**: List of disks to build iPXE bootloaders for.
   - Example:
     ```yaml
     bootloader_disks:
       - netboot.xyz
     ```
-  
+
 - **bootloader_http_enabled**: Enable HTTP service for serving bootloaders and assets.
   - Default: `true`
-  
+
 - **bootloader_https_enabled**: Enable HTTPS service for serving bootloaders and assets.
   - Default: `true`
 

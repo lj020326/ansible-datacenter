@@ -1,7 +1,15 @@
+# Ansible Inventory Directory
 
-# Tower inventory repository
+This directory contains the Ansible Tower inventory configuration for multi-environment infrastructure management. It supports `DEV`, `QA`, and `PROD` environments with shared group variables managed via symbolic links.
 
 ## Table of Contents
+* [Directory Structure](#directory-structure)
+  * [Symlink Strategy](#symlink-strategy)
+* [Environment Specific Configuration](#environment-specific-configuration)
+  * [DEV Environment Example](#dev-environment-example-devgroup_varsallenv_specificyml)
+* [Configuration Management](#configuration-management)
+  * [Group Variables](#group-variables)
+  * [Host Variables](#host-variables)
 * [Confidence Checks](#confidence-checks)
   * [1 - Check that the correct hosts appear for the group](#1---check-that-the-correct-hosts-appear-for-the-group)
     * [Check correct hosts appear in the test hosts/groups](#check-correct-hosts-appear-in-the-test-hostsgroups)
@@ -16,11 +24,103 @@
     * [Get groups for a host](#get-groups-for-a-host)
   * [Get info for all hosts in a specified inventory](#get-info-for-all-hosts-in-a-specified-inventory)
 
+## Directory Structure
+
+```
+inventory/
+├── DEV/                     # Development environment inventory
+│   ├── group_vars/          # Symlinks to shared group_vars (see below)
+│   ├── host_vars/           # Host-specific variables
+│   └── README.md            # Environment-specific documentation
+├── QA/                      # Quality Assurance environment inventory
+├── PROD/                    # Production environment inventory
+├── group_vars/              # Shared group variables (source of truth)
+│   ├── all/
+│   ├── docker.yml
+│   ├── docker_stack_admin.yml
+│   ├── docker_stack_dev.yml
+│   ├── docker_stack_prod.yml
+│   ├── docker_stack_qa.yml
+│   └── ... (104+ stack/service configs)
+├── host_vars/               # Host-specific variables
+├── hosts.yml                # Host definitions per environment
+├── xenv_groups.yml          # Cross-environment group definitions
+├── xenv_hosts.yml           # Cross-environment host definitions
+└── .package_dir.inventory.yml  # Package metadata (auto-generated)
+```
+
+### Symlink Strategy
+
+All environment-specific `group_vars/` directories contain **symbolic links** pointing to shared definitions in `../../group_vars/`. This ensures:
+
+- **Consistency**: Single source of truth for stack/service configurations
+- **Maintainability**: Changes propagate across environments automatically
+- **Clarity**: Only environment-specific overrides (if any) should be added as actual files
+
+Example symlink:
+```bash
+DEV/group_vars/docker.yml -> ../../group_vars/docker.yml
+```
+
+### File Statistics (as of commit `62ca23adfdab7fb60579278139104cc9f6acbb5a`)
+
+| Metric | Count |
+|--------|-------|
+| Total files | 244 |
+| Symbolic links | 600 |
+| Total lines | 21,752 |
+
+## Environment-Specific Configuration
+
+Each environment (`DEV`, `QA`, `PROD`) defines its own `group_vars/all/env_specific.yml` with environment-specific overrides:
+
+### DEV Environment Example (`DEV/group_vars/all/env_specific.yml`)
+```yaml
+internal_subdomain: "dev"
+dc_environment: "dev"
+```
+
+Similar files exist for `QA` and `PROD` with their respective values.
+
+## Configuration Management
+
+### Group Variables
+
+- **Shared definitions** reside in `group_vars/`
+- **Environment overrides** (if needed) should be added as actual files in `ENV/group_vars/`
+- All symlinks use relative paths (`../../group_vars/`) for portability
+
+### Host Variables
+
+- Host-specific variables are stored in `host_vars/` per environment
+- Use `inventory/hosts.yml` to define host membership in groups
+
 ## Confidence Checks
+
+Before deploying changes, verify:
+
+1. **No broken symlinks**:
+   ```bash
+   find inventory/DEV/group_vars -type l ! -exec test -e {} \; -print
+   ```
+
+2. **Consistent group membership**:
+   ```bash
+   ansible-inventory -i inventory/hosts.yml --list --yaml | grep -A 5 "^_meta"
+   ```
+
+3. **Variable precedence**:
+   - `host_vars/` > `group_vars/` > `all` group
+   - Environment-specific `env_specific.yml` overrides shared defaults
+
+## CLI Testing Commands
 
 Perform the following CLI based confidence checks whenever making updates/additions to the inventory to confirm the inventory changes are correctly set.
 
-### 1 - Check that the correct hosts appear for the group
+### List hosts in a group
+```bash
+ansible-inventory -i inventory/hosts.yml --list | jq '.DEV.children.dev_docker.hosts'
+```
 
 Using a group with name 'testgroup'
 ```shell
@@ -46,6 +146,11 @@ ansible-inventory -i inventory/DEV/ --yaml --host testhost1s1.dev.example.int
 ansible-inventory -i inventory/DEV/ --graph testgroup_linux
 ansible-inventory -i inventory/DEV/ --graph testgroup_ntp
 ansible-inventory -i inventory/DEV/ --graph dmz
+```
+
+### Test variable resolution for a host
+```bash
+ansible -i inventory/hosts.yml dev-docker-01 -m debug -a "var=dc_environment"
 ```
 
 #### Check the host variable values are correctly set
@@ -204,7 +309,6 @@ testhost1s1.dev.example.int | SUCCESS => {
 testhost3s4.dev.example.int | SUCCESS => {
     "bootstrap_ntp_servers": "VARIABLE IS NOT DEFINED!"
 }
-
 ```
 
 Query hosts for intersecting groups:
@@ -213,7 +317,6 @@ Query hosts for intersecting groups:
 $ ansible -i inventory/DEV/ -m debug -a var=group_names dmz:\&lnx_all
 $ ansible -i inventory/DEV/ -m debug -a var=group_names dmz:\&testgroup_linux
 $ ansible -i inventory/DEV/ -m debug -a var=group_names dmz:\&testgroup_linux:\&ntp
-
 ```
 
 Host based query:
@@ -285,9 +388,7 @@ In the following example, we are updating the ntp client configuration for hosts
 
 ```shell
 ansible -i ./inventory/DEV/SITE1/ -m debug -a var=ntp_servers ntp_client
-
 #ansible -i ./inventory/DEV/SITE1/ -m debug -a var=ntp_servers,some_other_var ntp_client
-
 ```
 
 
@@ -299,7 +400,6 @@ ansible-inventory -i inventory/DEV/ --graph examplegroup
 @examplegroup:
   |--testhost1s1.example.int
   |--testhost1s4.example.int
-
 ```
 
 Other examples:
@@ -501,6 +601,50 @@ webq2.test.example.int | SUCCESS => {
 
 ```
 
+### Validate YAML syntax
+```bash
+yamllint inventory/DEV/group_vars/all/env_specific.yml
+```
+
+### Dry-run playbook execution
+```bash
+ansible-playbook -i inventory/hosts.yml playbooks/deploy.yml --check --diff
+```
+
+## Operational Usage
+
+### Adding a New Host
+
+1. Define host in `inventory/hosts.yml`
+2. Add host-specific vars in `inventory/DEV/host_vars/`
+3. Ensure host is assigned to appropriate groups (`dev_docker`, `dev_k8s`, etc.)
+
+### Modifying a Shared Stack Configuration
+
+1. Edit the source file in `group_vars/docker_stack_*.yml`
+2. Verify all environments inherit changes via symlinks
+3. Test in `DEV` before promoting to `QA`/`PROD`
+
+### Environment-Specific Overrides
+
+If an environment requires divergent behavior:
+
+1. Create a new file in `ENV/group_vars/docker_stack_*.yml`
+2. Add environment-specific values
+3. Document divergence in commit message
+
+## Related Documentation
+
+- `DEV/README.md` – Development environment details
+- `QA/README.md` – Quality Assurance environment details
+- `PROD/README.md` – Production environment details
+
+## Maintenance Notes
+
+- **Do not modify** `.package_dir.inventory.yml` directly – it is auto-generated
+- **Prefer symlinks** over duplicate files to reduce maintenance burden
+- **Test changes** in `DEV` before promoting to higher environments
+- **Update this README** when adding new environment-specific patterns
 
 ## Connectivity testing
 

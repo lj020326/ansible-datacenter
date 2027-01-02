@@ -1,8 +1,5 @@
 ## source: https://github.com/freeipa/ansible-freeipa
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
     "metadata_version": "1.0",
@@ -140,7 +137,7 @@ author:
   - Sergio Oliveira Campos (@seocam)
   - Thomas Woerner (@t-woerner)
   - Rafael Jeffman (@rjeffman)
-"""  # noqa: E501
+"""
 
 EXAMPLES = """
 ---
@@ -203,28 +200,22 @@ dnszone:
 """
 
 from ansible.module_utils.ansible_freeipa_module import (
+    DNSName,
     IPAAnsibleModule,
+    IPAParamMapping,
+    compare_args_ipa,
+    ipalib_errors,
     is_ip_address,
     is_ip_network_address,
     is_valid_port,
-    ipalib_errors,
-    compare_args_ipa,
-    IPAParamMapping,
-    DNSName,
-    netaddr
-)  # noqa: E402
-from ansible.module_utils import six
-
-
-if six.PY3:
-    unicode = str
+    netaddr,
+)
 
 
 class DNSZoneModule(IPAAnsibleModule):
-
     def __init__(self, *args, **kwargs):
         # pylint: disable=super-with-arguments
-        super(DNSZoneModule, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
         ipa_param_mapping = {
             # Direct Mapping
@@ -259,12 +250,15 @@ class DNSZoneModule(IPAAnsibleModule):
 
     def validate_ips(self, ips, error_msg):
         invalid_ips = [
-            ip for ip in ips
-            if not any([
-                is_ip_address(ip),
-                is_ip_network_address(ip),
-                ip in ["any", "localhost", "localnets", "none"]
-            ])
+            ip
+            for ip in ips
+            if not any(
+                [
+                    is_ip_address(ip),
+                    is_ip_network_address(ip),
+                    ip in ["any", "localhost", "localnets", "none"],
+                ]
+            )
         ]
         if any(invalid_ips):
             self.fail_json(msg=error_msg % invalid_ips)
@@ -296,19 +290,16 @@ class DNSZoneModule(IPAAnsibleModule):
 
         # If not hex with even digits or dash then
         #   part4 is invalid
-        if not ((is_hex and even_digits) or is_dash):
-            return False
-
-        return True
+        return is_hex and even_digits or is_dash
 
     def get_ipa_nsec3paramrecord(self, **_kwargs):  # pylint: disable=R1710
         nsec3param_rec = self.ipa_params.nsec3param_rec
         if nsec3param_rec is not None:
             error_msg = (
-                "Invalid nsec3param_rec: %s. "
+                f"Invalid nsec3param_rec: {nsec3param_rec}. "
                 "Expected format: <0-255> <0-255> <0-65535> "
                 "even-length_hexadecimal_digits_or_hyphen"
-            ) % nsec3param_rec
+            )
             if not self.is_valid_nsec3param_rec(nsec3param_rec):
                 self.fail_json(msg=error_msg)
             return nsec3param_rec
@@ -319,20 +310,17 @@ class DNSZoneModule(IPAAnsibleModule):
             for forwarder in self.ipa_params.forwarders:
                 ip_address = forwarder.get("ip_address")
                 if not is_ip_address(ip_address):
-                    self.fail_json(
-                        msg="Invalid IP for DNS forwarder: %s" % ip_address
-                    )
+                    self.fail_json(msg=f"Invalid IP for DNS forwarder: {ip_address}")
 
                 port = forwarder.get("port", None)
                 if port and not is_valid_port(port):
                     self.fail_json(
-                        msg="Invalid port number for DNS forwarder: %s %s"
-                        % (ip_address, port)
+                        msg=f"Invalid port number for DNS forwarder: {ip_address} {port}"
                     )
                 formatted_forwarder = ip_address
                 port = forwarder.get("port")
                 if port:
-                    formatted_forwarder += " port %d" % port
+                    formatted_forwarder += f" port {port}"
                 forwarders.append(formatted_forwarder)
 
             return forwarders
@@ -365,7 +353,7 @@ class DNSZoneModule(IPAAnsibleModule):
         name, domain = rname.split("@")
         name = name.replace(".", r"\.")
 
-        return ".".join((name, domain))
+        return f"{name}.{domain}"
 
     def get_ipa_idnssoarname(self, **_kwargs):  # pylint: disable=R1710
         if self.ipa_params.admin_email is not None:
@@ -378,12 +366,12 @@ class DNSZoneModule(IPAAnsibleModule):
             return DNSName(self.ipa_params.name_server)
 
     def get_ipa_skip_overlap_check(self, **kwargs):  # pylint: disable=R1710
-        zone = kwargs.get('zone')
+        zone = kwargs.get("zone")
         if not zone and self.ipa_params.skip_overlap_check is not None:
             return self.ipa_params.skip_overlap_check
 
     def get_ipa_skip_nameserver_check(self, **kwargs):  # pylint: disable=R1710
-        zone = kwargs.get('zone')
+        zone = kwargs.get("zone")
         if not zone and self.ipa_params.skip_nameserver_check is not None:
             return self.ipa_params.skip_nameserver_check
 
@@ -398,26 +386,24 @@ class DNSZoneModule(IPAAnsibleModule):
             ip = netaddr.IPAddress(str(ipaddress))
         except (netaddr.AddrFormatError, ValueError):
             net = netaddr.IPNetwork(ipaddress)
-            items = net.ip.reverse_dns.split('.')
+            items = net.ip.reverse_dns.split(".")
             prefixlen = net.prefixlen
             ip_version = net.version
         else:
-            items = ip.reverse_dns.split('.')
+            items = ip.reverse_dns.split(".")
             prefixlen = 24 if ip.version == 4 else 64
             ip_version = ip.version
         if ip_version == 4:
-            return u'.'.join(items[4 - prefixlen // 8:])
+            return ".".join(items[4 - prefixlen // 8 :])
         if ip_version == 6:
-            return u'.'.join(items[32 - prefixlen // 4:])
+            return ".".join(items[32 - prefixlen // 4 :])
         self.fail_json(msg="Invalid IP version for reverse zone.")
 
     def get_zone(self, zone_name):
         get_zone_args = {"idnsname": zone_name, "all": True}
 
         try:
-            response = self.ipa_command_no_name(
-                "dnszone_show", args=get_zone_args
-            )
+            response = self.ipa_command_no_name("dnszone_show", args=get_zone_args)
         except ipalib_errors.NotFound:
             zone = None
             is_zone_active = False
@@ -425,9 +411,7 @@ class DNSZoneModule(IPAAnsibleModule):
             zone = response["result"]
             # FreeIPA 4.9.10+ and 4.10 use proper mapping for boolean values.
             # See: https://github.com/freeipa/freeipa/pull/6294
-            is_zone_active = (
-                str(zone.get("idnszoneactive")[0]).upper() == "TRUE"
-            )
+            is_zone_active = str(zone.get("idnszoneactive")[0]).upper() == "TRUE"
 
         return zone, is_zone_active
 
@@ -435,8 +419,10 @@ class DNSZoneModule(IPAAnsibleModule):
         zone_names = self.__get_zone_names_from_params()
         if len(zone_names) > 1 and self.ipa_params.state != "absent":
             self.fail_json(
-                msg=("Please provide a single name. Multiple values for 'name'"
-                     "can only be supplied for state 'absent'.")
+                msg=(
+                    "Please provide a single name. Multiple values for 'name'"
+                    "can only be supplied for state 'absent'."
+                )
             )
 
         return zone_names
@@ -448,13 +434,11 @@ class DNSZoneModule(IPAAnsibleModule):
 
     def check_ipa_params(self):
         if not self.ipa_params.name and not self.ipa_params.name_from_ip:
-            self.fail_json(
-                msg="Either `name` or `name_from_ip` must be provided."
-            )
+            self.fail_json(msg="Either `name` or `name_from_ip` must be provided.")
         # check invalid parameters
         invalid = []
         if self.ipa_params.state != "present":
-            invalid .extend(["name_from_ip"])
+            invalid.extend(["name_from_ip"])
         if self.ipa_params.state == "absent":
             invalid.extend(["permission"])
         self.params_fail_used_invalid(invalid, self.ipa_params.state)
@@ -486,11 +470,11 @@ class DNSZoneModule(IPAAnsibleModule):
                 if self.ipa_params.permission is not None:
                     is_managed = zone.get("managedby")
                     if self.ipa_params.permission and not is_managed:
-                        self.commands.append(
-                            (zone_name, "dnszone_add_permission", {}))
+                        self.commands.append((zone_name, "dnszone_add_permission", {}))
                     if not self.ipa_params.permission and is_managed:
                         self.commands.append(
-                            (zone_name, "dnszone_remove_permission", {}))
+                            (zone_name, "dnszone_remove_permission", {})
+                        )
 
             if self.ipa_params.state == "enabled" and not is_zone_active:
                 self.commands.append((zone_name, "dnszone_enable", {}))
@@ -503,68 +487,83 @@ class DNSZoneModule(IPAAnsibleModule):
 
     def process_results(self, _result, command, name, _args, exit_args):
         if command == "dnszone_add" and self.ipa_params.name_from_ip:
-            exit_args.setdefault('dnszone', {})["name"] = name
+            exit_args.setdefault("dnszone", {})["name"] = name
 
 
 def get_argument_spec():
-    forwarder_spec = dict(
-        ip_address=dict(type="str", required=True),
-        port=dict(type="int", required=False, default=None),
-    )
+    forwarder_spec = {
+        "ip_address": {"type": "str", "required": True},
+        "port": {"type": "int", "required": False, "default": None},
+    }
 
-    return dict(
-        state=dict(
-            type="str",
-            default="present",
-            choices=["present", "absent", "enabled", "disabled"],
-        ),
-        ipaadmin_principal=dict(type="str", default="admin"),
-        ipaadmin_password=dict(type="str", required=False, no_log=True),
-        name=dict(
-            type="list", elements="str", default=None, required=False,
-            aliases=["zone_name"]
-        ),
-        name_from_ip=dict(type="str", default=None, required=False),
-        forwarders=dict(
-            type="list",
-            elements="dict",
-            default=None,
-            required=False,
-            options=dict(**forwarder_spec),
-        ),
-        forward_policy=dict(
-            type="str",
-            required=False,
-            default=None,
-            choices=["only", "first", "none"],
-        ),
-        name_server=dict(type="str", required=False, default=None),
-        admin_email=dict(type="str", required=False, default=None),
-        allow_sync_ptr=dict(type="bool", required=False, default=None),
-        update_policy=dict(type="str", required=False, default=None),
-        dynamic_update=dict(
-            type="bool",
-            required=False,
-            default=None,
-            aliases=["dynamicupdate"],
-        ),
-        dnssec=dict(type="bool", required=False, default=None),
-        allow_transfer=dict(type="list", elements="str", required=False,
-                            default=None),
-        allow_query=dict(type="list", elements="str", required=False,
-                         default=None),
-        refresh=dict(type="int", required=False, default=None),
-        retry=dict(type="int", required=False, default=None),
-        expire=dict(type="int", required=False, default=None),
-        minimum=dict(type="int", required=False, default=None),
-        ttl=dict(type="int", required=False, default=None),
-        default_ttl=dict(type="int", required=False, default=None),
-        nsec3param_rec=dict(type="str", required=False, default=None),
-        permission=dict(type="bool", required=False, default=None,
-                        aliases=["managedby"]),
-        skip_nameserver_check=dict(type="bool", required=False, default=None),
-        skip_overlap_check=dict(type="bool", required=False, default=None),
-    )
+    return {
+        "state": {
+            "type": "str",
+            "default": "present",
+            "choices": ["present", "absent", "enabled", "disabled"],
+        },
+        "ipaadmin_principal": {"type": "str", "default": "admin"},
+        "ipaadmin_password": {"type": "str", "required": False, "no_log": True},
+        "name": {
+            "type": "list",
+            "elements": "str",
+            "default": None,
+            "required": False,
+            "aliases": ["zone_name"],
+        },
+        "name_from_ip": {"type": "str", "default": None, "required": False},
+        "forwarders": {
+            "type": "list",
+            "elements": "dict",
+            "default": None,
+            "required": False,
+            "options": dict(**forwarder_spec),
+        },
+        "forward_policy": {
+            "type": "str",
+            "required": False,
+            "default": None,
+            "choices": ["only", "first", "none"],
+        },
+        "name_server": {"type": "str", "required": False, "default": None},
+        "admin_email": {"type": "str", "required": False, "default": None},
+        "allow_sync_ptr": {"type": "bool", "required": False, "default": None},
+        "update_policy": {"type": "str", "required": False, "default": None},
+        "dynamic_update": {
+            "type": "bool",
+            "required": False,
+            "default": None,
+            "aliases": ["dynamicupdate"],
+        },
+        "dnssec": {"type": "bool", "required": False, "default": None},
+        "allow_transfer": {
+            "type": "list",
+            "elements": "str",
+            "required": False,
+            "default": None,
+        },
+        "allow_query": {
+            "type": "list",
+            "elements": "str",
+            "required": False,
+            "default": None,
+        },
+        "refresh": {"type": "int", "required": False, "default": None},
+        "retry": {"type": "int", "required": False, "default": None},
+        "expire": {"type": "int", "required": False, "default": None},
+        "minimum": {"type": "int", "required": False, "default": None},
+        "ttl": {"type": "int", "required": False, "default": None},
+        "default_ttl": {"type": "int", "required": False, "default": None},
+        "nsec3param_rec": {"type": "str", "required": False, "default": None},
+        "permission": {
+            "type": "bool",
+            "required": False,
+            "default": None,
+            "aliases": ["managedby"],
+        },
+        "skip_nameserver_check": {"type": "bool", "required": False, "default": None},
+        "skip_overlap_check": {"type": "bool", "required": False, "default": None},
+    }
 
 
 def main():
@@ -583,7 +582,7 @@ def main():
         changed = ansible_module.execute_ipa_commands(
             ansible_module.commands,
             result_handler=DNSZoneModule.process_results,
-            exit_args=exit_args
+            exit_args=exit_args,
         )
     ansible_module.exit_json(changed=changed, **exit_args)
 

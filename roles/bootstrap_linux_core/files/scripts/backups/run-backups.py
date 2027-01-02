@@ -1,25 +1,25 @@
 #!/usr/bin/env python3
 
 # import time
-import os
-import subprocess
-import shlex
-from typing import List, Any
-
-import yaml
-import sys
 import argparse
-from argparse import RawTextHelpFormatter
 import logging
 import logging.handlers
+import os
+import shlex
+import subprocess
+import sys
+from argparse import RawTextHelpFormatter
+
 # from StringIO import StringIO
-from subprocess import Popen, PIPE, STDOUT
+from typing import Any
+
+import yaml
 
 # __scriptName__ = sys.argv[0]
 __scriptName__ = os.path.basename(sys.argv[0])
 
-__version__ = '2025.4.15'
-__updated__ = '15 Apr 2025'
+__version__ = "2025.4.15"
+__updated__ = "15 Apr 2025"
 
 progname = __scriptName__.split(".")[0]
 
@@ -36,7 +36,7 @@ log.addHandler(handler)
 
 # configDir = "/opt/scripts"
 configDir = os.path.dirname(os.path.realpath(__file__))
-configFile = os.path.join(configDir, 'backups.yml')
+configFile = os.path.join(configDir, "backups.yml")
 
 
 ## ref: https://www.geeksforgeeks.org/python-merging-two-dictionaries/
@@ -49,14 +49,14 @@ def setLogLevel(args):
     if args.loglevel:
         loglevel = args.loglevel
         log.setLevel(loglevel)
-        log.debug("set loglevel to [%s]" % loglevel)
+        log.debug(f"set loglevel to [{loglevel}]")
 
 
-class Backups(object):
+class Backups:
     def __init__(self, config):
 
         self.config = config
-        self.loglevel = config['loglevel'] if 'loglevel' in config else "INFO"
+        self.loglevel = config.get("loglevel", "INFO")
         # logging.getLogger().setLevel(self.loglevel)
         self.log = logging.getLogger()
         self.log.setLevel(self.loglevel)
@@ -71,7 +71,7 @@ class Backups(object):
         # self.log.info("config =>%s" % yaml.dump(self.config))
 
         # backupGroupConfig = self.config.groups[type]
-        backupGroupConfig = self.config['groups'][type]
+        backupGroupConfig = self.config["groups"][type]
         # self.log.info("backupGroupConfig =>%s" % yaml.dump(backupGroupConfig))
 
         # for key, value in self.config.items():
@@ -79,20 +79,29 @@ class Backups(object):
         #         self.log.info("key=%s, value=%s" % (key, value))
 
         ## ref: https://thispointer.com/different-ways-to-remove-a-key-from-dictionary-in-python/
-        backupGroupConfig = mergeDicts({key: value for key, value in self.config.items() if key != 'groups'},
-                                       backupGroupConfig)
-        backupGroupConfig['scriptPath'] = os.path.join(backupGroupConfig['scriptDir'],
-                                                       backupGroupConfig['backupScript'])
+        backupGroupConfig = mergeDicts(
+            {key: value for key, value in self.config.items() if key != "groups"},
+            backupGroupConfig,
+        )
+        backupGroupConfig["scriptPath"] = os.path.join(
+            backupGroupConfig["scriptDir"], backupGroupConfig["backupScript"]
+        )
 
         # log.info("backupGroupConfig = %s" % pformat(backupGroupConfig))
         # self.log.info("backupGroupConfig =>")
         # self.log.info(yaml.dump(backupGroupConfig))
 
-        for target in backupGroupConfig['targets']:
-            self.log.info("target =>%s" % yaml.dump(target))
+        for target in backupGroupConfig["targets"]:
+            self.log.info(f"target =>{yaml.dump(target)}")
 
-            targetConfig = mergeDicts({key: value for key, value in backupGroupConfig.items() if key != 'targets'},
-                                      target)
+            targetConfig = mergeDicts(
+                {
+                    key: value
+                    for key, value in backupGroupConfig.items()
+                    if key != "targets"
+                },
+                target,
+            )
             self.log.info("targetConfig =>")
             self.log.info(yaml.dump(targetConfig))
 
@@ -101,37 +110,41 @@ class Backups(object):
             # if self.loglevel=="DEBUG":
             #     shell_command_array.append("-x")
 
-            shell_command_array.append(targetConfig['scriptPath'])
+            shell_command_array.append(targetConfig["scriptPath"])
 
-            if 'loglevel' in targetConfig:
-                shell_command_array.append("-L %s" % targetConfig['loglevel'])
+            if "loglevel" in targetConfig:
+                shell_command_array.append("-L {}".format(targetConfig["loglevel"]))
 
-            shell_command_array.append("-b %s" % targetConfig['backupLabel'])
-            shell_command_array.append("-s %s" % targetConfig['srcDir'])
-            shell_command_array.append("-d %s" % targetConfig['destDir'])
+            shell_command_array.append("-b {}".format(targetConfig["backupLabel"]))
+            shell_command_array.append("-s {}".format(targetConfig["srcDir"]))
+            shell_command_array.append("-d {}".format(targetConfig["destDir"]))
 
-            if 'configPath' in targetConfig:
-                shell_command_array.append("-c %s" % targetConfig['configPath'])
-            if 'emailFrom' in targetConfig:
-                shell_command_array.append("-f %s" % targetConfig['emailFrom'])
-            if 'emailTo' in targetConfig:
-                shell_command_array.append("-t %s" % targetConfig['emailTo'])
-            if 'logDir' in targetConfig:
-                shell_command_array.append("-l %s" % targetConfig['logDir'])
+            if "configPath" in targetConfig:
+                shell_command_array.append("-c {}".format(targetConfig["configPath"]))
+            if "emailFrom" in targetConfig:
+                shell_command_array.append("-f {}".format(targetConfig["emailFrom"]))
+            if "emailTo" in targetConfig:
+                shell_command_array.append("-t {}".format(targetConfig["emailTo"]))
+            if "logDir" in targetConfig:
+                shell_command_array.append("-l {}".format(targetConfig["logDir"]))
 
-            shell_command = ' '.join(shell_command_array)
-            self.log.info("shell_command=[%s]" % shell_command)
+            shell_command = " ".join(shell_command_array)
+            self.log.info(f"shell_command=[{shell_command}]")
             self.run_shell_command(shell_command)
-            self.log.info("Finished backup from %s to %s" % (target['srcDir'], target['destDir']))
+            self.log.info(
+                "Finished backup from {} to {}".format(
+                    target["srcDir"], target["destDir"]
+                )
+            )
             self.log.info("===================")
             self.log.info("===================")
 
         return 0
 
     def log_subprocess_output(self, pipe):
-        for line in iter(pipe.readline, b''):  # b'\n'-separated lines
+        for line in iter(pipe.readline, b""):  # b'\n'-separated lines
             # self.log.info('got line from subprocess: %r', line)
-            self.log.info('subprocess: %r', line)
+            self.log.info("subprocess: %r", line)
 
     ## ref: https://stackoverflow.com/questions/21953835/run-subprocess-and-print-output-to-logging
     def run_shell_command(self, command_line):
@@ -149,7 +162,7 @@ class Backups(object):
             with command_line_process.stdout:
                 self.log_subprocess_output(command_line_process.stdout)
             exitcode = command_line_process.wait()
-            self.log.info("Subprocess exitcode [%s]" % exitcode)
+            self.log.info(f"Subprocess exitcode [{exitcode}]")
 
             # process_output, _ =  command_line_process.communicate()
             #
@@ -159,12 +172,12 @@ class Backups(object):
             # log_subprocess_output(process_output)
 
         except (OSError, ChildProcessError) as exception:
-            self.log.info('Exception occurred: ' + str(exception))
-            self.log.info('Subprocess failed')
+            self.log.info("Exception occurred: " + str(exception))
+            self.log.info("Subprocess failed")
             return False
         else:
             # no exception was raised
-            self.log.info('Subprocess finished')
+            self.log.info("Subprocess finished")
 
         return True
 
@@ -174,6 +187,7 @@ class Backups(object):
 # Role: parse CLI args and call function to add/update/remove/list tomcat datasources
 # ------------------------------------------------------
 
+
 def main(argv):
     # Create a folder for dst if one does not already exist
     if not os.path.exists(configDir):
@@ -181,29 +195,35 @@ def main(argv):
 
     # Copy only if there is not a file at the destination location
     if not os.path.exists(configFile):
-        log.error("config file [%s] not found" % configFile)
+        log.error(f"config file [{configFile}] not found")
         return
 
-    prog_usage = '''
+    prog_usage = f"""
 Examples of use:
 
-{0} daily
-{0} monthly
+{__scriptName__} daily
+{__scriptName__} monthly
 
-'''.format(__scriptName__)
+"""
 
-    parser = argparse.ArgumentParser(formatter_class=RawTextHelpFormatter,
-                                     description="Use this script to run backups",
-                                     epilog=prog_usage)
+    parser = argparse.ArgumentParser(
+        formatter_class=RawTextHelpFormatter,
+        description="Use this script to run backups",
+        epilog=prog_usage,
+    )
 
     group = parser.add_mutually_exclusive_group()
     # group.add_argument("-v", "--verbosity", action="count", default=0)
     # group.add_argument("-q", "--quiet", action="store_true")
-    group.add_argument("-l", "--loglevel", choices=['DEBUG', 'INFO', 'WARN', 'ERROR'], help="log level")
+    group.add_argument(
+        "-l", "--loglevel", choices=["DEBUG", "INFO", "WARN", "ERROR"], help="log level"
+    )
     # group.add_argument("-b", "--backuptype", choices=['daily', 'monthly'], help="backup type")
 
-    parser.add_argument('type',
-                        help="Backup config type defined under root 'groups' node in config yaml file - e.g., 'daily', 'monthly', etc")
+    parser.add_argument(
+        "type",
+        help="Backup config type defined under root 'groups' node in config yaml file - e.g., 'daily', 'monthly', etc",
+    )
 
     # parser.add_argument('args', nargs=argparse.REMAINDER)
     # parser.add_argument('args', nargs='?')
@@ -216,14 +236,15 @@ Examples of use:
     log.debug("started")
 
     if additional_args:
-        log.debug("additional args=%s" % additional_args)
+        log.debug(f"additional args={additional_args}")
 
     ## ref: https://www.discoverbits.in/892/yamlloadwarning-calling-yaml-load-without-loader-deprecated
     # config = yaml.load(open(configFile))
-    config = yaml.load(open(configFile), Loader=yaml.FullLoader)
+    with open(configFile) as config_file:
+        config = yaml.load(config_file, Loader=yaml.FullLoader)
 
     if "scriptDir" not in config:
-        config['scriptDir'] = configDir
+        config["scriptDir"] = configDir
 
     backups = Backups(config)
     backups.run(args.type)
@@ -234,7 +255,7 @@ Examples of use:
 # ------------------------------------------
 # Code Execution begins
 # ------------------------------------------
-if (__name__ == '__main__') or (__name__ == 'main'):
+if (__name__ == "__main__") or (__name__ == "main"):
     # main(sys.argv[1:])
     main(sys.argv)
 else:

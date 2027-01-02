@@ -1,8 +1,5 @@
 ## source: https://github.com/freeipa/ansible-freeipa
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
     "metadata_version": "1.0",
@@ -11,7 +8,7 @@ ANSIBLE_METADATA = {
 }
 
 
-DOCUMENTATION = '''
+DOCUMENTATION = """
 ---
 module: ipaautomountmap
 author:
@@ -56,9 +53,9 @@ options:
     required: false
     default: present
     choices: ["present", "absent"]
-'''
+"""
 
-EXAMPLES = '''
+EXAMPLES = """
 - name: ensure map named auto.DMZ in location DMZ is present
   ipaautomountmap:
     ipaadmin_password: SomeADMINpassword
@@ -80,31 +77,30 @@ EXAMPLES = '''
     name: auto.DMZ
     location: DMZ
     state: absent
-'''
+"""
 
-RETURN = '''
-'''
+RETURN = """
+"""
 
 from ansible.module_utils.ansible_freeipa_module import (
-    IPAAnsibleModule, compare_args_ipa
+    IPAAnsibleModule,
+    compare_args_ipa,
+    ipalib_errors,
 )
 
 
 class AutomountMap(IPAAnsibleModule):
-
     def __init__(self, *args, **kwargs):
         # pylint: disable=super-with-arguments
-        super(AutomountMap, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.commands = []
 
     def get_automountmap(self, location, name):
         try:
             response = self.ipa_command(
-                "automountmap_show",
-                location,
-                {"automountmapname": name, "all": True}
+                "automountmap_show", location, {"automountmapname": name, "all": True}
             )
-        except Exception:  # pylint: disable=broad-except
+        except ipalib_errors.NotFound:
             return None
         return response["result"]
 
@@ -112,29 +108,26 @@ class AutomountMap(IPAAnsibleModule):
         """Check if 'name' is an indirect map for 'parentmap'."""
         try:
             maps = self.ipa_command("automountmap_find", location, {})
-        except Exception:  # pylint: disable=broad-except
+        except ipalib_errors.NotFound:
             return []
 
         result = []
         for check_map in maps.get("result", []):
-            _mapname = check_map['automountmapname'][0]
+            _mapname = check_map["automountmapname"][0]
             keys = self.ipa_command(
                 "automountkey_find",
                 location,
-                {
-                    "automountmapautomountmapname": _mapname,
-                    "all": True
-                }
+                {"automountmapautomountmapname": _mapname, "all": True},
             )
-            cmp_value = (
-                name if _mapname == "auto.master" else "ldap:{0}".format(name)
+            cmp_value = name if _mapname == "auto.master" else f"ldap:{name}"
+            result.extend(
+                [
+                    (location, _mapname, key.get("automountkey")[0])
+                    for key in keys.get("result", [])
+                    for mount_info in key.get("automountinformation", [])
+                    if cmp_value in mount_info
+                ]
             )
-            result.extend([
-                (location, _mapname, key.get("automountkey")[0])
-                for key in keys.get("result", [])
-                for mount_info in key.get("automountinformation", [])
-                if cmp_value in mount_info
-            ])
         return result
 
     def check_ipa_params(self):
@@ -143,8 +136,9 @@ class AutomountMap(IPAAnsibleModule):
         state = self.params_get("state")
         if state == "present":
             if len(name) != 1:
-                self.fail_json(msg="Exactly one name must be provided for"
-                                   " 'state: present'.")
+                self.fail_json(
+                    msg="Exactly one name must be provided for 'state: present'."
+                )
             mount = self.params_get("mount") or False
             parentmap = self.params_get("parentmap")
             if parentmap:
@@ -155,12 +149,13 @@ class AutomountMap(IPAAnsibleModule):
                 elif parentmap != "auto.master" and mount[0] == "/":
                     self.fail_json(
                         msg="mount point is relative to parent map, "
-                            "cannot begin with '/'"
+                        "cannot begin with '/'"
                     )
         if state == "absent":
             if len(name) == 0:
-                self.fail_json(msg="At least one 'name' must be provided for"
-                                   " 'state: absent'")
+                self.fail_json(
+                    msg="At least one 'name' must be provided for 'state: absent'"
+                )
             invalid = ["desc", "parentmap", "mount"]
 
         self.params_fail_used_invalid(invalid, state)
@@ -198,39 +193,31 @@ class AutomountMap(IPAAnsibleModule):
                 if automountmap is None:
                     if is_indirect_map:
                         if (
-                            parentmap and
-                            self.get_automountmap(location, parentmap) is None
+                            parentmap
+                            and self.get_automountmap(location, parentmap) is None
                         ):
                             self.fail_json(msg="Parent map does not exist.")
                         self.commands.append(
                             [location, "automountmap_add_indirect", args]
                         )
                     else:
-                        self.commands.append(
-                            [location, "automountmap_add", args]
-                        )
+                        self.commands.append([location, "automountmap_add", args])
                 else:
                     has_changes = not compare_args_ipa(
-                        self, args, automountmap, ['parentmap', 'key']
+                        self, args, automountmap, ["parentmap", "key"]
                     )
                     if is_indirect_map:
-                        map_config = (
-                            location, parentmap or "auto.master", mount
-                        )
-                        indirects = self.get_indirect_map_keys(
-                            location, mapname
-                        )
+                        map_config = (location, parentmap or "auto.master", mount)
+                        indirects = self.get_indirect_map_keys(location, mapname)
                         if map_config not in indirects or has_changes:
                             self.fail_json(
-                                msg="Indirect maps can only be created, "
-                                    "not modified."
+                                msg="Indirect maps can only be created, not modified."
                             )
                     elif has_changes:
-                        self.commands.append(
-                            [location, "automountmap_mod", args]
-                        )
+                        self.commands.append([location, "automountmap_mod", args])
 
             elif state == "absent":
+
                 def find_keys(parent_loc, parent_map, parent_key):
                     return self.ipa_command(
                         "automountkey_show",
@@ -238,30 +225,30 @@ class AutomountMap(IPAAnsibleModule):
                         {
                             "automountmapautomountmapname": parent_map,
                             "automountkey": parent_key,
-                        }
+                        },
                     ).get("result")
 
                 if automountmap is not None:
                     indirects = self.get_indirect_map_keys(location, mapname)
                     # Remove indirect map configurations for this map
-                    self.commands.extend([
-                        (
-                            ploc,
-                            "automountkey_del",
-                            {
-                                "automountmapautomountmapname": pmap,
-                                "automountkey": pkey,
-                            }
-                        )
-                        for ploc, pmap, pkey in indirects
-                        if find_keys(ploc, pmap, pkey)
-                    ])
+                    self.commands.extend(
+                        [
+                            (
+                                ploc,
+                                "automountkey_del",
+                                {
+                                    "automountmapautomountmapname": pmap,
+                                    "automountkey": pkey,
+                                },
+                            )
+                            for ploc, pmap, pkey in indirects
+                            if find_keys(ploc, pmap, pkey)
+                        ]
+                    )
                     # Remove map
-                    self.commands.append([
-                        location,
-                        "automountmap_del",
-                        {"automountmapname": [mapname]}
-                    ])
+                    self.commands.append(
+                        [location, "automountmap_del", {"automountmapname": [mapname]}]
+                    )
 
             # ensure commands are unique and automountkey commands are
             # executed first in the list
@@ -272,41 +259,42 @@ class AutomountMap(IPAAnsibleModule):
                 )
 
             cmds = [
-                (name, cmd, hashable_dict(args))
-                for name, cmd, args in self.commands
+                (name, cmd, hashable_dict(args)) for name, cmd, args in self.commands
             ]
             self.commands = [
                 (name, cmd, dict(args))
-                for name, cmd, args in
-                sorted(set(cmds), key=lambda cmd: cmd[1])
+                for name, cmd, args in sorted(set(cmds), key=lambda cmd: cmd[1])
             ]
 
 
 def main():
     ipa_module = AutomountMap(
-        argument_spec=dict(
-            state=dict(type='str',
-                       default='present',
-                       choices=['present', 'absent']
-                       ),
-            location=dict(type="str",
-                          aliases=["automountlocation", "automountlocationcn"],
-                          required=True
-                          ),
-            name=dict(type="list", elements="str",
-                      aliases=["mapname", "map", "automountmapname"],
-                      required=True
-                      ),
-            desc=dict(type="str",
-                      aliases=["description"],
-                      required=False,
-                      default=None
-                      ),
-            parentmap=dict(
-                type="str", required=False, default=None
-            ),
-            mount=dict(type="str", required=False, default=None),
-        ),
+        argument_spec={
+            "state": {
+                "type": "str",
+                "default": "present",
+                "choices": ["present", "absent"],
+            },
+            "location": {
+                "type": "str",
+                "aliases": ["automountlocation", "automountlocationcn"],
+                "required": True,
+            },
+            "name": {
+                "type": "list",
+                "elements": "str",
+                "aliases": ["mapname", "map", "automountmapname"],
+                "required": True,
+            },
+            "desc": {
+                "type": "str",
+                "aliases": ["description"],
+                "required": False,
+                "default": None,
+            },
+            "parentmap": {"type": "str", "required": False, "default": None},
+            "mount": {"type": "str", "required": False, "default": None},
+        },
     )
     changed = False
     ipaapi_context = ipa_module.params_get("ipaapi_context")

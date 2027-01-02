@@ -1,8 +1,5 @@
 ## source: https://github.com/freeipa/ansible-freeipa
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
     "metadata_version": "1.0",
@@ -104,15 +101,18 @@ RETURN = """
 """
 
 
-from ansible.module_utils.ansible_freeipa_module import \
-    IPAAnsibleModule, compare_args_ipa
+from ansible.module_utils.ansible_freeipa_module import (
+    IPAAnsibleModule,
+    compare_args_ipa,
+    ipalib_errors,
+)
 
 
 def find_delegation(module, name):
     """Find if a delegation with the given name already exist."""
     try:
         _result = module.ipa_command("delegation_show", name, {"all": True})
-    except Exception:  # pylint: disable=broad-except
+    except ipalib_errors.NotFound:
         # An exception is raised if delegation name is not found.
         return None
     return _result["result"]
@@ -133,23 +133,43 @@ def gen_args(permission, attribute, membergroup, group):
 
 def main():
     ansible_module = IPAAnsibleModule(
-        argument_spec=dict(
+        argument_spec={
             # general
-            name=dict(type="list", elements="str", aliases=["aciname"],
-                      required=True),
+            "name": {
+                "type": "list",
+                "elements": "str",
+                "aliases": ["aciname"],
+                "required": True,
+            },
             # present
-            permission=dict(required=False, type='list', elements="str",
-                            aliases=["permissions"], default=None),
-            attribute=dict(required=False, type='list', elements="str",
-                           aliases=["attrs"], default=None),
-            membergroup=dict(type="str", aliases=["memberof"], default=None),
-            group=dict(type="str", default=None),
-            action=dict(type="str", default="delegation",
-                        choices=["member", "delegation"]),
+            "permission": {
+                "required": False,
+                "type": "list",
+                "elements": "str",
+                "aliases": ["permissions"],
+                "default": None,
+            },
+            "attribute": {
+                "required": False,
+                "type": "list",
+                "elements": "str",
+                "aliases": ["attrs"],
+                "default": None,
+            },
+            "membergroup": {"type": "str", "aliases": ["memberof"], "default": None},
+            "group": {"type": "str", "default": None},
+            "action": {
+                "type": "str",
+                "default": "delegation",
+                "choices": ["member", "delegation"],
+            },
             # state
-            state=dict(type="str", default="present",
-                       choices=["present", "absent"]),
-        ),
+            "state": {
+                "type": "str",
+                "default": "present",
+                "choices": ["present", "absent"],
+            },
+        },
         supports_check_mode=True,
     )
 
@@ -175,8 +195,7 @@ def main():
 
     if state == "present":
         if len(names) != 1:
-            ansible_module.fail_json(
-                msg="Only one delegation be added at a time.")
+            ansible_module.fail_json(msg="Only one delegation be added at a time.")
         if action == "member":
             invalid = ["permission", "membergroup", "group"]
 
@@ -192,17 +211,16 @@ def main():
     if permission is not None:
         perm = [p for p in permission if p not in ("read", "write")]
         if perm:
-            ansible_module.fail_json(msg="Invalid permission '%s'" % perm)
+            ansible_module.fail_json(msg=f"Invalid permission '{perm}'")
         if len(set(permission)) != len(permission):
             ansible_module.fail_json(
-                msg="Invalid permission '%s', items are not unique" %
-                repr(permission))
+                msg=f"Invalid permission '{permission!r}', items are not unique"
+            )
 
-    if attribute is not None:
-        if len(set(attribute)) != len(attribute):
-            ansible_module.fail_json(
-                msg="Invalid attribute '%s', items are not unique" %
-                repr(attribute))
+    if attribute is not None and len(set(attribute)) != len(attribute):
+        ansible_module.fail_json(
+            msg=f"Invalid attribute '{attribute!r}', items are not unique"
+        )
 
     # Init
 
@@ -211,7 +229,6 @@ def main():
 
     # Connect to IPA API
     with ansible_module.ipa_connect():
-
         commands = []
         for name in names:
             args = {}
@@ -220,7 +237,6 @@ def main():
 
             # Create command
             if state == "present":
-
                 # Generate args
                 args = gen_args(permission, attribute, membergroup, group)
 
@@ -231,8 +247,7 @@ def main():
 
                 elif action == "member":
                     if res_find is None:
-                        ansible_module.fail_json(
-                            msg="No delegation '%s'" % name)
+                        ansible_module.fail_json(msg=f"No delegation '{name}'")
 
                     if attribute is None:
                         ansible_module.fail_json(msg="No attributes given")
@@ -249,8 +264,7 @@ def main():
 
                 elif action == "member":
                     if res_find is None:
-                        ansible_module.fail_json(
-                            msg="No delegation '%s'" % name)
+                        ansible_module.fail_json(msg=f"No delegation '{name}'")
 
                     if attribute is None:
                         ansible_module.fail_json(msg="No attributes given")
@@ -260,16 +274,18 @@ def main():
                     attrs = list(set(res_find["attrs"]) - set(attribute))
                     if len(attrs) < 1:
                         ansible_module.fail_json(
-                            msg="At minimum one attribute is needed.")
+                            msg="At minimum one attribute is needed."
+                        )
                     args["attrs"] = attrs
 
             else:
-                ansible_module.fail_json(msg="Unkown state '%s'" % state)
+                ansible_module.fail_json(msg=f"Unkown state '{state}'")
 
             # Manage members
             if (
-                args and res_find and
-                not compare_args_ipa(ansible_module, args, res_find)
+                args
+                and res_find
+                and not compare_args_ipa(ansible_module, args, res_find)
             ):
                 commands.append([name, "delegation_mod", args])
 

@@ -17,13 +17,13 @@ The `bootstrap_docker_stack` ansible role used to stand up the docker stack [can
 
 The [`bootstrap_docker_stack` ansible role](https://github.com/lj020326/ansible-datacenter/tree/main/roles/bootstrap_docker_stack) contains the [__jenkins config-as-code (jcac) yaml definition__](https://github.com/lj020326/ansible-datacenter/blob/main/roles/bootstrap_docker_stack/templates/jenkins_jcac/jenkins_casc.yml.j2) in template form used to setup the jenkins jcac instance.
 
-[The jcac definition can be found here](https://github.com/lj020326/ansible-datacenter/blob/main/roles/bootstrap_docker_stack/templates/jenkins_jcac/jenkins_casc.yml.j2).  
+[The jcac definition can be found here](https://github.com/lj020326/ansible-datacenter/blob/main/roles/bootstrap_docker_stack/templates/jenkins_jcac/jenkins_casc.yml.j2).
 
 
 ### Setup pipeline automation library used by all jenkins jobs
 
 The pipeline automation library used can be found [here](https://github.com/lj020326/pipeline-automation-lib).
-[The pipeline automation library](https://github.com/lj020326/pipeline-automation-lib) defines the shared jenkins templates that are used throughout all of the jenkins ansible pipelines.  
+[The pipeline automation library](https://github.com/lj020326/pipeline-automation-lib) defines the shared jenkins templates that are used throughout all of the jenkins ansible pipelines.
 
 Configure the library in jenkins as seen below.
 ![Jenkins - Configure shared Pipeline Automation Library](./img/screenshots/ansible-datacenter-00-pipeline-library.png)
@@ -50,7 +50,7 @@ Each job folder corresponds to a tag defined in the site.yml playbook.
 ![Ansible Tags](./img/screenshots/ansible-datacenter-1aa-tags.png)
 
 To make setting up each folder consistent and simple as possible, the jobs all are exactly the same except the folder name.
-The job folders all use the same pipeline definition as seen below.  Using this method, whenever a new ansible tag is created, adding a corresponding jenkins job folder is as easy as copying an existing one and naming it respectively to match the newly created ansible tag. 
+The job folders all use the same pipeline definition as seen below.  Using this method, whenever a new ansible tag is created, adding a corresponding jenkins job folder is as easy as copying an existing one and naming it respectively to match the newly created ansible tag.
 ![Jenkins Pipeline](./img/screenshots/ansible-datacenter-1b-jenkins-pipeline-definition-ansible-tags.png)
 
 ### Ansible Pipeline Parameters
@@ -90,7 +90,7 @@ Setup jenkins CICD pipeline folders for each repository.
 ![Site Environments](./img/screenshots/ansible-datacenter-10-CICD-dev-pipelines2.png)
 
 The jenkins CICD branch strategy folder is used to automatically pick up the respective branches and merge strategy.
-We are using a clone of the [public ansible repo here](https://github.com/lj020326/ansible-configvars-examples). 
+We are using a clone of the [public ansible repo here](https://github.com/lj020326/ansible-configvars-examples).
 Once the pipeline is configured with the repo, jenkins will scan the repo branches for the existance of the Jenkinsfile and then setup the corresponding branch folders used to run ansible for each branch.
 ![Site Environments](./img/screenshots/ansible-datacenter-10-CICD-dev-pipelines3.png)
 

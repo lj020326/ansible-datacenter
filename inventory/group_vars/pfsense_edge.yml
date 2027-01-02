@@ -1,0 +1,98 @@
+---
+
+bootstrap_pfsense__api:
+  host: pfsense.johnson.int
+  port: 443
+  protocol: https
+  username: "{{ vault__pfsense_api_username | default('', true) }}"
+  password: "{{ vault__pfsense_api_password | default('', true) }}"
+  key: "{{ vault__pfsense_api_key | default('', true) }}"
+  validate_certs: true
+
+bootstrap_pfsense__authoritative: true
+
+bootstrap_pfsense__features:
+  - edge_services
+
+bootstrap_pfsense__haproxy_settings:
+  enable: true
+
+# Public Audiobookshelf route: abs.media.dettonville.cloud enters at the shared
+# TLS listener/VIP and is forwarded to media02 Traefik with the internal ABS
+# hostname used for both the backend Host header and TLS SNI.
+bootstrap_pfsense__haproxy_frontends:
+  - name: dettonville_cloud_443
+    type: https
+    backend_serverpool: ""
+    certificate_refid: 648b59b43206c
+    a_extaddr:
+      - extaddr: custom
+        extaddr_custom: 10.0.24.99
+        extaddr_port: "443"
+        extaddr_ssl: true
+    ha_acls:
+      - name: abs_media_dettonville_cloud
+        expression: host_matches
+        value: abs.media.dettonville.cloud
+        casesensitive: false
+        not: false
+    a_actionitems:
+      - acl: abs_media_dettonville_cloud
+        action: use_backend
+        backend: abs
+        customaction: ""
+        deny_status: ""
+        realm: ""
+        rule: ""
+        lua_function: ""
+        name: ""
+        fmt: ""
+        find: ""
+        replace: ""
+        path: ""
+        status: ""
+        reason: ""
+
+bootstrap_pfsense__haproxy_backends:
+  # This backend targets the existing Traefik HTTPS listener; keep its Host and
+  # SNI identity aligned with the Traefik router for Audiobookshelf.
+  - name: abs
+    mode: http
+    agent_port: ""
+    persist_cookie_name: ""
+    server:
+      name: media02_traefik
+      address: 10.0.0.145
+      port: "443"
+      ssl: true
+      verify_certificate: true
+      sni: abs.media.johnson.int
+      host_header: abs.media.johnson.int
+      forwarded_proto: https
+      tunnel_timeout: 1h
+
+bootstrap_pfsense__virtual_ips:
+  - mode: ipalias
+    type: single
+    interface: lan
+    subnet: 10.0.24.99
+    subnet_bits: 32
+    descr: HAProxy edge VIP
+
+bootstrap_pfsense__nat_port_forwards:
+  - interface: wan
+    protocol: tcp
+    ipprotocol: inet
+    source: any
+    destination: wan:ip
+    destination_port: "443"
+    target: 10.0.24.99
+    associated_rule_id: new
+    descr: WAN HTTPS to HAProxy VIP
+
+bootstrap_pfsense__unbound_host_overrides:
+  - domain: dettonville.cloud
+    host: abs.media
+    ip:
+      - 10.0.24.99
+    descr: Audiobookshelf public name via HAProxy VIP

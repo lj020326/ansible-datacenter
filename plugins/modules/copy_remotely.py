@@ -1,5 +1,5 @@
 #!/usr/bin/python
-DOCUMENTATION = '''
+DOCUMENTATION = """
 ---
 source: https://gist.github.com/aseigneurin/4902819f17218340d11f
 ref: https://fossies.org/linux/ansible/lib/ansible/modules/files/copy.py
@@ -23,47 +23,49 @@ options:
       - Path to the destination file.
     required: true
     default: null
-'''
+"""
 
-EXAMPLES = '''
+EXAMPLES = """
 - copy_remotely: src=/tmp/foo.conf dest=/etc/foo.conf
-'''
+"""
 
+import os
 import shutil
 
+from ansible.module_utils.basic import AnsibleModule
+
+
 def main():
-      module = AnsibleModule(
-          argument_spec = dict(
-              src       = dict(required=True),
-              dest      = dict(required=True),
-          )
-      )
+    module = AnsibleModule(
+        argument_spec={
+            "src": {"required": True},
+            "dest": {"required": True},
+        }
+    )
 
-      src = module.params['src']
-      dest = module.params['dest']
+    src = module.params["src"]
+    dest = module.params["dest"]
 
-      if not os.path.exists(src):
-          module.fail_json(msg="Source file not found: %s" % src)
+    if not os.path.exists(src):
+        module.fail_json(msg=f"Source file not found: {src}")
 
-      src_md5 = module.md5(src)
-      dest_md5 = module.md5(dest)
+    src_md5 = module.md5(src)
+    dest_md5 = module.md5(dest)
 
-      changed = False
+    changed = False
 
-      # create the target directory if missing
-      dest_dir = os.path.dirname(dest)
-      if not os.path.isdir(dest_dir):
-          os.makedirs(dest_dir)
-          changed = True
+    # create the target directory if missing
+    dest_dir = os.path.dirname(dest)
+    if not os.path.isdir(dest_dir):
+        os.makedirs(dest_dir)
+        changed = True
 
-      # copy the file if newer
-      if src_md5 != dest_md5:
-          shutil.copyfile(src, dest)
-          changed = True
+    # copy the file if newer
+    if src_md5 != dest_md5:
+        shutil.copyfile(src, dest)
+        changed = True
 
-      module.exit_json(changed=changed, src_md5=src_md5, dest_md5=dest_md5)
+    module.exit_json(changed=changed, src_md5=src_md5, dest_md5=dest_md5)
 
-
-from ansible.module_utils.basic import *
 
 main()

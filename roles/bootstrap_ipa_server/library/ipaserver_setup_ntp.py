@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-
 # Authors:
 #   Thomas Woerner <twoerner@redhat.com>
 #
@@ -21,17 +19,14 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
-    'metadata_version': '1.0',
-    'supported_by': 'community',
-    'status': ['preview'],
+    "metadata_version": "1.0",
+    "supported_by": "community",
+    "status": ["preview"],
 }
 
-DOCUMENTATION = '''
+DOCUMENTATION = """
 ---
 module: ipaserver_setup_ntp
 short_description: Setup NTP
@@ -48,29 +43,42 @@ options:
     required: no
 author:
     - Thomas Woerner (@t-woerner)
-'''
+"""
 
-EXAMPLES = '''
-'''
+EXAMPLES = """
+"""
 
-RETURN = '''
-'''
+RETURN = """
+"""
 
-from ansible.module_utils.basic import AnsibleModule
 from ansible.module_utils.ansible_ipa_server import (
-    check_imports, AnsibleModuleLog, setup_logging, options, sysrestore, paths,
-    redirect_stdout, time_service, sync_time, ntpinstance, timeconf,
-    getargspec
+    AnsibleModuleLog,
+    check_imports,
+    getargspec,
+    ntpinstance,
+    options,
+    paths,
+    redirect_stdout,
+    setup_logging,
+    sync_time,
+    sysrestore,
+    time_service,
+    timeconf,
 )
+from ansible.module_utils.basic import AnsibleModule
 
 
 def main():
     ansible_module = AnsibleModule(
-        argument_spec=dict(
-            ntp_servers=dict(required=False, type='list', elements='str',
-                             default=None),
-            ntp_pool=dict(required=False, type='str', default=None),
-        ),
+        argument_spec={
+            "ntp_servers": {
+                "required": False,
+                "type": "list",
+                "elements": "str",
+                "default": None,
+            },
+            "ntp_pool": {"required": False, "type": "str", "default": None},
+        },
     )
 
     ansible_module._ansible_debug = True
@@ -80,8 +88,8 @@ def main():
 
     # set values ############################################################
 
-    options.ntp_servers = ansible_module.params.get('ntp_servers')
-    options.ntp_pool = ansible_module.params.get('ntp_pool')
+    options.ntp_servers = ansible_module.params.get("ntp_servers")
+    options.ntp_pool = ansible_module.params.get("ntp_pool")
 
     # init ##########################################################
 
@@ -101,16 +109,16 @@ def main():
         argspec = getargspec(sync_time)
         # pylint: enable=deprecated-method
         if "options" not in argspec.args:
-            synced_ntp = sync_time(options.ntp_servers, options.ntp_pool,
-                                   fstore, sstore)
+            synced_ntp = sync_time(
+                options.ntp_servers, options.ntp_pool, fstore, sstore
+            )
         else:
             synced_ntp = sync_time(options, fstore, sstore)
         if not synced_ntp:
+            ansible_module.log("Warning: IPA was unable to sync time with chrony!")
             ansible_module.log(
-                "Warning: IPA was unable to sync time with chrony!")
-            ansible_module.log(
-                "         Time synchronization is required for IPA "
-                "to work correctly")
+                "         Time synchronization is required for IPA to work correctly"
+            )
     else:
         # Configure ntpd
         timeconf.force_ntpd(sstore)
@@ -125,5 +133,5 @@ def main():
     ansible_module.exit_json(changed=True)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

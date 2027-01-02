@@ -3,6 +3,8 @@ name: Molecule Tests
 permissions:
   contents: read
   checks: write
+  pull-requests: write
+  issues: write
 
 ## ref: https://github.com/marketplace/actions/ansible-molecule
 on:
@@ -10,7 +12,11 @@ on:
   workflow_dispatch:  # allow this workflow to be called from user
 
 env:
-  MOLECULE_TEST_RESULTS_DIR: '.test-results.'
+  MOLECULE_TEST_RESULTS_DIR: '.test-results'
+#  ANSIBLE_COLLECTIONS_PATH: "${{ github.workspace }}/.ansible/collections:~/.ansible/collections:./collections:/usr/share/ansible/collections"
+  ANSIBLE_COLLECTIONS_PATH: "~/.ansible/collections:/usr/share/ansible/collections"
+  PYTHONWARNINGS: "ignore:DSA is deprecated:UserWarning"
+  ENSURE_COLLECTIONS: "true"
 
 jobs:
   molecule_test_platforms:
@@ -49,10 +55,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
-        with:
-          path: "${{ github.repository }}"
 
-      - name: Set up Python 3.
+      - name: Set up Python 3
         uses: actions/setup-python@v6
         with:
           python-version: '3.12'
@@ -65,27 +69,41 @@ jobs:
           python3 -m pip install --upgrade setuptools
           python3 -m pip install --upgrade pip
           python3 -m pip install -r requirements.molecule.txt
-        working-directory: "${{ github.repository }}"
+
+      - name: Cache Molecule Ansible Collections
+        id: cache-molecule-collections
+        uses: actions/cache@v4
+        with:
+          path: ~/.ansible/collections
+          key: ansible-collections-molecule-${{ runner.os }}-py3.12-${{ hashFiles('collections/requirements.molecule.yml', 'collections/requirements.molecule.offline.yml', 'ensure-ansible-collections.sh', '.github/workflows/molecule.yml') }}
+          restore-keys: |
+            ansible-collections-molecule-${{ runner.os }}-py3.12-
+
+      - name: Ensure Molecule Ansible Collections
+        if: env.ENSURE_COLLECTIONS == 'true'
+        env:
+          FORCE_INSTALL: ${{ steps.cache-molecule-collections.outputs.cache-hit != 'true' && 'true' || 'false' }}
+        run: |
+          chmod +x "${{ github.workspace }}/ensure-ansible-collections.sh"
+          "${{ github.workspace }}/ensure-ansible-collections.sh" \
+            --requirements collections/requirements.molecule.yml \
+            --offline-requirements collections/requirements.molecule.offline.yml \
+            --path "${HOME}/.ansible/collections" \
+            --allow-git-fallback
 
       ## ref: https://github.com/robertdebock/ansible-role-python_pip/blob/master/.github/workflows/molecule.yml
-      - name: Run Molecule tests for ${{ matrix.image }} for scenario bootstrap_linux
-#        run: >-
-#          molecule test
-#          --platform-name ${{ matrix.platform }}-${{ matrix.architecture }}
-#          --scenario-name ${{ matrix.scenario }}
-#        run: molecule --debug test -s bootstrap-linux
+      - name: Run Molecule tests for ${{ matrix.image }} for scenario ${{ matrix.scenario }}
         run: molecule test --scenario-name ${{ matrix.scenario }}
         env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PY_COLORS: '1'
           ANSIBLE_FORCE_COLOR: '1'
+          ANSIBLE_COLLECTIONS_PATH: "${{ env.ANSIBLE_COLLECTIONS_PATH }}"
           MOLECULE_IMAGE: ${{ matrix.image }}
           MOLECULE_PLATFORM: ${{ matrix.architecture }}
           MOLECULE_DOCKER_COMMAND: ${{ matrix.command || '/lib/systemd/systemd' }}
           MOLECULE_BUILD_ID: ${{ github.run_number }}
           MOLECULE_TEST_RESULTS_DIR: ${{ env.MOLECULE_TEST_RESULTS_DIR }}
-#          ## ref: https://docs.github.com/en/actions/using-workflows/workflow-syntax-for-github-actions#example-using-a-fallback-value
-#          MOLECULE_DOCKER_GROUP: ${{ matrix.inventory_group || 'molecule_docker_linux_github' }}
-        working-directory: "${{ github.repository }}"
 
       - name: Set image safe name
         id: set-image-safe-name
@@ -95,19 +113,19 @@ jobs:
 
       - name: Archive Test Results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-results-${{ env.IMAGE_NAME_SAFE }}-${{ matrix.scenario }}
           path: ${{ env.MOLECULE_TEST_RESULTS_DIR }}/*.xml
           retention-days: 7
-          if-no-files-found: warn
+          if-no-files-found: ignore
 
       - name: Publish Unit Test Results
-        if: always()
+        if: always() && hashFiles('.test-results/*.xml') != ''
         uses: EnricoMi/publish-unit-test-result-action@v2
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          files: .test-reports/*.xml
+          files: .test-results/*.xml
           check_name: Molecule Verify ${{ matrix.image }} ${{ matrix.scenario }}
           # hard failure on test problems:
           action_fail: true

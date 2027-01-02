@@ -1,8 +1,5 @@
 ## source: https://github.com/freeipa/ansible-freeipa
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
     "metadata_version": "1.0",
@@ -488,14 +485,19 @@ host:
           returned: always
 """
 
-from ansible.module_utils.ansible_freeipa_module import \
-    IPAAnsibleModule, compare_args_ipa, gen_add_del_lists, \
-    encode_certificate, is_ipv4_addr, is_ipv6_addr, ipalib_errors, \
-    gen_add_list, gen_intersection_list, normalize_sshpubkey, \
-    convert_input_certificates
-from ansible.module_utils import six
-if six.PY3:
-    unicode = str
+from ansible.module_utils.ansible_freeipa_module import (
+    IPAAnsibleModule,
+    compare_args_ipa,
+    convert_input_certificates,
+    encode_certificate,
+    gen_add_del_lists,
+    gen_add_list,
+    gen_intersection_list,
+    ipalib_errors,
+    is_ipv4_addr,
+    is_ipv6_addr,
+    normalize_sshpubkey,
+)
 
 
 def find_host(module, name):
@@ -509,13 +511,12 @@ def find_host(module, name):
         msg = str(e)
         if "host not found" in msg:
             return None
-        module.fail_json(msg="host_show failed: %s" % msg)
+        module.fail_json(msg=f"host_show failed: {msg}")
 
     _res = _result["result"]
     certs = _res.get("usercertificate")
     if certs is not None:
-        _res["usercertificate"] = [encode_certificate(cert) for
-                                   cert in certs]
+        _res["usercertificate"] = [encode_certificate(cert) for cert in certs]
     # krbprincipalname is returned as ipapython.kerberos.Principal, convert
     # to string
     principals = _res.get("krbprincipalname")
@@ -531,13 +532,10 @@ def find_dnsrecord(module, name):
     This function may raise ipalib_errors.NotFound in some cases,
     and it should be handled by the caller.
     """
-    domain_name = name[name.find(".") + 1:]
-    host_name = name[:name.find(".")]
+    domain_name = name[name.find(".") + 1 :]
+    host_name = name[: name.find(".")]
 
-    _args = {
-        "all": True,
-        "idnsname": host_name
-    }
+    _args = {"all": True, "idnsname": host_name}
 
     _result = module.ipa_command("dnsrecord_show", domain_name, _args)
 
@@ -549,10 +547,26 @@ def show_host(module, name):
     return _result["result"]
 
 
-def gen_args(description, locality, location, platform, os, password, random,
-             mac_address, sshpubkey, userclass, auth_ind, requires_pre_auth,
-             ok_as_delegate, ok_to_auth_as_delegate, force, _reverse,
-             ip_address, update_dns):
+def gen_args(
+    description,
+    locality,
+    location,
+    platform,
+    os,
+    password,
+    random,
+    mac_address,
+    sshpubkey,
+    userclass,
+    auth_ind,
+    requires_pre_auth,
+    ok_as_delegate,
+    ok_to_auth_as_delegate,
+    force,
+    _reverse,
+    ip_address,
+    update_dns,
+):
     # certificate, managedby_host, principal, create_keytab_* and
     # allow_retrieve_keytab_* are not handled here
     _args = {}
@@ -609,47 +623,104 @@ def gen_dnsrecord_args(module, ip_address, reverse):
             elif is_ipv6_addr(ip):
                 _args.setdefault("aaaarecord", []).append(ip)
             else:
-                module.fail_json(msg="'%s' is not a valid IP address." % ip)
+                module.fail_json(msg=f"'{ip}' is not a valid IP address.")
 
     return _args
 
 
-def check_parameters(   # pylint: disable=unused-argument
-        module, state, action,
-        description, locality, location, platform, os, password, random,
-        certificate, managedby_host, principal, allow_create_keytab_user,
-        allow_create_keytab_group, allow_create_keytab_host,
-        allow_create_keytab_hostgroup, allow_retrieve_keytab_user,
-        allow_retrieve_keytab_group, allow_retrieve_keytab_host,
-        allow_retrieve_keytab_hostgroup, mac_address, sshpubkey,
-        userclass, auth_ind, requires_pre_auth, ok_as_delegate,
-        ok_to_auth_as_delegate, force, reverse, ip_address, update_dns,
-        update_password):
+def check_parameters(  # pylint: disable=unused-argument
+    module,
+    state,
+    action,
+    description,
+    locality,
+    location,
+    platform,
+    os,
+    password,
+    random,
+    certificate,
+    managedby_host,
+    principal,
+    allow_create_keytab_user,
+    allow_create_keytab_group,
+    allow_create_keytab_host,
+    allow_create_keytab_hostgroup,
+    allow_retrieve_keytab_user,
+    allow_retrieve_keytab_group,
+    allow_retrieve_keytab_host,
+    allow_retrieve_keytab_hostgroup,
+    mac_address,
+    sshpubkey,
+    userclass,
+    auth_ind,
+    requires_pre_auth,
+    ok_as_delegate,
+    ok_to_auth_as_delegate,
+    force,
+    reverse,
+    ip_address,
+    update_dns,
+    update_password,
+):
     invalid = []
-    if state == "present":
-        if action == "member":
-            # certificate, managedby_host, principal,
-            # allow_create_keytab_*, allow_retrieve_keytab_*,
-            invalid = ["description", "locality", "location", "platform",
-                       "os", "password", "random", "mac_address", "sshpubkey",
-                       "userclass", "auth_ind", "requires_pre_auth",
-                       "ok_as_delegate", "ok_to_auth_as_delegate", "force",
-                       "reverse", "update_dns", "update_password"]
+    if state == "present" and action == "member":
+        # certificate, managedby_host, principal,
+        # allow_create_keytab_*, allow_retrieve_keytab_*,
+        invalid = [
+            "description",
+            "locality",
+            "location",
+            "platform",
+            "os",
+            "password",
+            "random",
+            "mac_address",
+            "sshpubkey",
+            "userclass",
+            "auth_ind",
+            "requires_pre_auth",
+            "ok_as_delegate",
+            "ok_to_auth_as_delegate",
+            "force",
+            "reverse",
+            "update_dns",
+            "update_password",
+        ]
 
     if state == "absent":
-        invalid = ["description", "locality", "location", "platform", "os",
-                   "password", "random", "mac_address", "sshpubkey",
-                   "userclass", "auth_ind", "requires_pre_auth",
-                   "ok_as_delegate", "ok_to_auth_as_delegate", "force",
-                   "reverse", "update_password"]
+        invalid = [
+            "description",
+            "locality",
+            "location",
+            "platform",
+            "os",
+            "password",
+            "random",
+            "mac_address",
+            "sshpubkey",
+            "userclass",
+            "auth_ind",
+            "requires_pre_auth",
+            "ok_as_delegate",
+            "ok_to_auth_as_delegate",
+            "force",
+            "reverse",
+            "update_password",
+        ]
         if action == "host":
             invalid = [
-                "certificate", "managedby_host", "principal",
-                "allow_create_keytab_user", "allow_create_keytab_group",
-                "allow_create_keytab_host", "allow_create_keytab_hostgroup",
-                "allow_retrieve_keytab_user", "allow_retrieve_keytab_group",
+                "certificate",
+                "managedby_host",
+                "principal",
+                "allow_create_keytab_user",
+                "allow_create_keytab_group",
+                "allow_create_keytab_host",
+                "allow_create_keytab_hostgroup",
+                "allow_retrieve_keytab_user",
+                "allow_retrieve_keytab_group",
                 "allow_retrieve_keytab_host",
-                "allow_retrieve_keytab_hostgroup"
+                "allow_retrieve_keytab_hostgroup",
             ]
 
     module.params_fail_used_invalid(invalid, state, action)
@@ -657,136 +728,210 @@ def check_parameters(   # pylint: disable=unused-argument
 
 def check_authind(module, auth_ind):
     _invalid = module.ipa_command_invalid_param_choices(
-        "host_add", "krbprincipalauthind", auth_ind)
+        "host_add", "krbprincipalauthind", auth_ind
+    )
     if _invalid:
         module.fail_json(
-            msg="The use of krbprincipalauthind '%s' is not supported "
-            "by your IPA version" % "','".join(_invalid))
+            msg="The use of krbprincipalauthind '{}' is not supported "
+            "by your IPA version".format("','".join(_invalid))
+        )
 
 
 # pylint: disable=unused-argument
-def result_handler(module, result, command, name, args, exit_args,
-                   single_host):
-    if "random" in args and command in ["host_add", "host_mod"] \
-       and "randompassword" in result["result"]:
+def result_handler(module, result, command, name, args, exit_args, single_host):
+    if (
+        "random" in args
+        and command in ["host_add", "host_mod"]
+        and "randompassword" in result["result"]
+    ):
         if single_host:
-            exit_args["randompassword"] = \
-                result["result"]["randompassword"]
+            exit_args["randompassword"] = result["result"]["randompassword"]
         else:
-            exit_args.setdefault(name, {})["randompassword"] = \
-                result["result"]["randompassword"]
+            exit_args.setdefault(name, {})["randompassword"] = result["result"][
+                "randompassword"
+            ]
 
 
 def main():
-    host_spec = dict(
+    host_spec = {
         # present
-        description=dict(type="str", default=None),
-        locality=dict(type="str", default=None),
-        location=dict(type="str", aliases=["ns_host_location"],
-                      default=None),
-        platform=dict(type="str", aliases=["ns_hardware_platform"],
-                      default=None),
-        os=dict(type="str", aliases=["ns_os_version"], default=None),
-        password=dict(type="str",
-                      aliases=["user_password", "userpassword"],
-                      default=None, no_log=True),
-        random=dict(type="bool", aliases=["random_password"],
-                    default=None),
-        certificate=dict(type="list", elements="str",
-                         aliases=["usercertificate"], default=None),
-        managedby_host=dict(type="list", elements="str", default=None),
-        principal=dict(type="list", elements="str",
-                       aliases=["principalname", "krbprincipalname"],
-                       default=None),
-        allow_create_keytab_user=dict(
-            type="list", elements="str",
-            aliases=["ipaallowedtoperform_write_keys_user"],
-            default=None, no_log=False),
-        allow_create_keytab_group=dict(
-            type="list", elements="str",
-            aliases=["ipaallowedtoperform_write_keys_group"],
-            default=None, no_log=False),
-        allow_create_keytab_host=dict(
-            type="list", elements="str",
-            aliases=["ipaallowedtoperform_write_keys_host"],
-            default=None, no_log=False),
-        allow_create_keytab_hostgroup=dict(
-            type="list", elements="str",
-            aliases=["ipaallowedtoperform_write_keys_hostgroup"],
-            default=None, no_log=False),
-        allow_retrieve_keytab_user=dict(
-            type="list", elements="str",
-            aliases=["ipaallowedtoperform_read_keys_user"],
-            default=None, no_log=False),
-        allow_retrieve_keytab_group=dict(
-            type="list", elements="str",
-            aliases=["ipaallowedtoperform_read_keys_group"],
-            default=None, no_log=False),
-        allow_retrieve_keytab_host=dict(
-            type="list", elements="str",
-            aliases=["ipaallowedtoperform_read_keys_host"],
-            default=None, no_log=False),
-        allow_retrieve_keytab_hostgroup=dict(
-            type="list", elements="str",
-            aliases=["ipaallowedtoperform_read_keys_hostgroup"],
-            default=None, no_log=False),
-        mac_address=dict(type="list", elements="str", aliases=["macaddress"],
-                         default=None),
-        sshpubkey=dict(type="list", elements="str", aliases=["ipasshpubkey"],
-                       default=None),
-        userclass=dict(type="list", elements="str", aliases=["class"],
-                       default=None),
-        auth_ind=dict(type='list', elements="str",
-                      aliases=["krbprincipalauthind"], default=None,
-                      choices=["radius", "otp", "pkinit", "hardened", "idp",
-                               ""]),
-        requires_pre_auth=dict(type="bool", aliases=["ipakrbrequirespreauth"],
-                               default=None),
-        ok_as_delegate=dict(type="bool", aliases=["ipakrbokasdelegate"],
-                            default=None),
-        ok_to_auth_as_delegate=dict(type="bool",
-                                    aliases=["ipakrboktoauthasdelegate"],
-                                    default=None),
-        force=dict(type='bool', default=None),
-        reverse=dict(type='bool', default=None),
-        ip_address=dict(type="list", elements="str", aliases=["ipaddress"],
-                        default=None),
-        update_dns=dict(type="bool", aliases=["updatedns"],
-                        default=None),
+        "description": {"type": "str", "default": None},
+        "locality": {"type": "str", "default": None},
+        "location": {"type": "str", "aliases": ["ns_host_location"], "default": None},
+        "platform": {
+            "type": "str",
+            "aliases": ["ns_hardware_platform"],
+            "default": None,
+        },
+        "os": {"type": "str", "aliases": ["ns_os_version"], "default": None},
+        "password": {
+            "type": "str",
+            "aliases": ["user_password", "userpassword"],
+            "default": None,
+            "no_log": True,
+        },
+        "random": {"type": "bool", "aliases": ["random_password"], "default": None},
+        "certificate": {
+            "type": "list",
+            "elements": "str",
+            "aliases": ["usercertificate"],
+            "default": None,
+        },
+        "managedby_host": {"type": "list", "elements": "str", "default": None},
+        "principal": {
+            "type": "list",
+            "elements": "str",
+            "aliases": ["principalname", "krbprincipalname"],
+            "default": None,
+        },
+        "allow_create_keytab_user": {
+            "type": "list",
+            "elements": "str",
+            "aliases": ["ipaallowedtoperform_write_keys_user"],
+            "default": None,
+            "no_log": False,
+        },
+        "allow_create_keytab_group": {
+            "type": "list",
+            "elements": "str",
+            "aliases": ["ipaallowedtoperform_write_keys_group"],
+            "default": None,
+            "no_log": False,
+        },
+        "allow_create_keytab_host": {
+            "type": "list",
+            "elements": "str",
+            "aliases": ["ipaallowedtoperform_write_keys_host"],
+            "default": None,
+            "no_log": False,
+        },
+        "allow_create_keytab_hostgroup": {
+            "type": "list",
+            "elements": "str",
+            "aliases": ["ipaallowedtoperform_write_keys_hostgroup"],
+            "default": None,
+            "no_log": False,
+        },
+        "allow_retrieve_keytab_user": {
+            "type": "list",
+            "elements": "str",
+            "aliases": ["ipaallowedtoperform_read_keys_user"],
+            "default": None,
+            "no_log": False,
+        },
+        "allow_retrieve_keytab_group": {
+            "type": "list",
+            "elements": "str",
+            "aliases": ["ipaallowedtoperform_read_keys_group"],
+            "default": None,
+            "no_log": False,
+        },
+        "allow_retrieve_keytab_host": {
+            "type": "list",
+            "elements": "str",
+            "aliases": ["ipaallowedtoperform_read_keys_host"],
+            "default": None,
+            "no_log": False,
+        },
+        "allow_retrieve_keytab_hostgroup": {
+            "type": "list",
+            "elements": "str",
+            "aliases": ["ipaallowedtoperform_read_keys_hostgroup"],
+            "default": None,
+            "no_log": False,
+        },
+        "mac_address": {
+            "type": "list",
+            "elements": "str",
+            "aliases": ["macaddress"],
+            "default": None,
+        },
+        "sshpubkey": {
+            "type": "list",
+            "elements": "str",
+            "aliases": ["ipasshpubkey"],
+            "default": None,
+        },
+        "userclass": {
+            "type": "list",
+            "elements": "str",
+            "aliases": ["class"],
+            "default": None,
+        },
+        "auth_ind": {
+            "type": "list",
+            "elements": "str",
+            "aliases": ["krbprincipalauthind"],
+            "default": None,
+            "choices": ["radius", "otp", "pkinit", "hardened", "idp", ""],
+        },
+        "requires_pre_auth": {
+            "type": "bool",
+            "aliases": ["ipakrbrequirespreauth"],
+            "default": None,
+        },
+        "ok_as_delegate": {
+            "type": "bool",
+            "aliases": ["ipakrbokasdelegate"],
+            "default": None,
+        },
+        "ok_to_auth_as_delegate": {
+            "type": "bool",
+            "aliases": ["ipakrboktoauthasdelegate"],
+            "default": None,
+        },
+        "force": {"type": "bool", "default": None},
+        "reverse": {"type": "bool", "default": None},
+        "ip_address": {
+            "type": "list",
+            "elements": "str",
+            "aliases": ["ipaddress"],
+            "default": None,
+        },
+        "update_dns": {"type": "bool", "aliases": ["updatedns"], "default": None},
         # no_members
-
         # for update:
         # krbprincipalname
-    )
+    }
 
     ansible_module = IPAAnsibleModule(
         argument_spec=dict(
             # general
-            name=dict(type="list", elements="str", aliases=["fqdn"],
-                      default=None, required=False),
-
-            hosts=dict(type="list", default=None,
-                       options=dict(
-                           # Here name is a simple string
-                           name=dict(type="str", aliases=["fqdn"],
-                                     required=True),
-                           # Add host specific parameters
-                           **host_spec
-                       ),
-                       elements='dict', required=False),
-
+            name={
+                "type": "list",
+                "elements": "str",
+                "aliases": ["fqdn"],
+                "default": None,
+                "required": False,
+            },
+            hosts={
+                "type": "list",
+                "default": None,
+                "options": dict(
+                    # Here name is a simple string
+                    name={"type": "str", "aliases": ["fqdn"], "required": True},
+                    # Add host specific parameters
+                    **host_spec,
+                ),
+                "elements": "dict",
+                "required": False,
+            },
             # mod
-            update_password=dict(type='str', default=None, no_log=False,
-                                 choices=['always', 'on_create']),
-
+            update_password={
+                "type": "str",
+                "default": None,
+                "no_log": False,
+                "choices": ["always", "on_create"],
+            },
             # general
-            action=dict(type="str", default="host",
-                        choices=["member", "host"]),
-            state=dict(type="str", default="present",
-                       choices=["present", "absent", "disabled"]),
-
+            action={"type": "str", "default": "host", "choices": ["member", "host"]},
+            state={
+                "type": "str",
+                "default": "present",
+                "choices": ["present", "absent", "disabled"],
+            },
             # Add host specific parameters for simple use case
-            **host_spec
+            **host_spec,
         ),
         mutually_exclusive=[["name", "hosts"]],
         required_one_of=[["name", "hosts"]],
@@ -812,32 +957,27 @@ def main():
     certificate = ansible_module.params_get("certificate")
     managedby_host = ansible_module.params_get("managedby_host")
     principal = ansible_module.params_get("principal")
-    allow_create_keytab_user = ansible_module.params_get(
-        "allow_create_keytab_user")
-    allow_create_keytab_group = ansible_module.params_get(
-        "allow_create_keytab_group")
-    allow_create_keytab_host = ansible_module.params_get(
-        "allow_create_keytab_host")
+    allow_create_keytab_user = ansible_module.params_get("allow_create_keytab_user")
+    allow_create_keytab_group = ansible_module.params_get("allow_create_keytab_group")
+    allow_create_keytab_host = ansible_module.params_get("allow_create_keytab_host")
     allow_create_keytab_hostgroup = ansible_module.params_get(
-        "allow_create_keytab_hostgroup")
-    allow_retrieve_keytab_user = ansible_module.params_get(
-        "allow_retrieve_keytab_user")
+        "allow_create_keytab_hostgroup"
+    )
+    allow_retrieve_keytab_user = ansible_module.params_get("allow_retrieve_keytab_user")
     allow_retrieve_keytab_group = ansible_module.params_get(
-        "allow_retrieve_keytab_group")
-    allow_retrieve_keytab_host = ansible_module.params_get(
-        "allow_retrieve_keytab_host")
+        "allow_retrieve_keytab_group"
+    )
+    allow_retrieve_keytab_host = ansible_module.params_get("allow_retrieve_keytab_host")
     allow_retrieve_keytab_hostgroup = ansible_module.params_get(
-        "allow_retrieve_keytab_hostgroup")
+        "allow_retrieve_keytab_hostgroup"
+    )
     mac_address = ansible_module.params_get("mac_address")
-    sshpubkey = ansible_module.params_get(
-        "sshpubkey", allow_empty_list_item=True)
+    sshpubkey = ansible_module.params_get("sshpubkey", allow_empty_list_item=True)
     userclass = ansible_module.params_get("userclass")
-    auth_ind = ansible_module.params_get(
-        "auth_ind", allow_empty_list_item=True)
+    auth_ind = ansible_module.params_get("auth_ind", allow_empty_list_item=True)
     requires_pre_auth = ansible_module.params_get("requires_pre_auth")
     ok_as_delegate = ansible_module.params_get("ok_as_delegate")
-    ok_to_auth_as_delegate = ansible_module.params_get(
-        "ok_to_auth_as_delegate")
+    ok_to_auth_as_delegate = ansible_module.params_get("ok_to_auth_as_delegate")
     force = ansible_module.params_get("force")
     reverse = ansible_module.params_get("reverse")
     ip_address = ansible_module.params_get("ip_address")
@@ -849,28 +989,49 @@ def main():
 
     # Check parameters
 
-    if (names is None or len(names) < 1) and \
-       (hosts is None or len(hosts) < 1):
+    if (names is None or len(names) < 1) and (hosts is None or len(hosts) < 1):
         ansible_module.fail_json(msg="One of name and hosts is required")
 
-    if state == "present":
-        if names is not None and len(names) != 1:
-            ansible_module.fail_json(
-                msg="Only one host can be added at a time.")
+    if state == "present" and names is not None and len(names) != 1:
+        ansible_module.fail_json(msg="Only one host can be added at a time.")
 
     check_parameters(
-        ansible_module, state, action,
-        description, locality, location, platform, os, password, random,
-        certificate, managedby_host, principal, allow_create_keytab_user,
-        allow_create_keytab_group, allow_create_keytab_host,
-        allow_create_keytab_hostgroup, allow_retrieve_keytab_user,
-        allow_retrieve_keytab_group, allow_retrieve_keytab_host,
-        allow_retrieve_keytab_hostgroup, mac_address, sshpubkey, userclass,
-        auth_ind, requires_pre_auth, ok_as_delegate, ok_to_auth_as_delegate,
-        force, reverse, ip_address, update_dns, update_password)
+        ansible_module,
+        state,
+        action,
+        description,
+        locality,
+        location,
+        platform,
+        os,
+        password,
+        random,
+        certificate,
+        managedby_host,
+        principal,
+        allow_create_keytab_user,
+        allow_create_keytab_group,
+        allow_create_keytab_host,
+        allow_create_keytab_hostgroup,
+        allow_retrieve_keytab_user,
+        allow_retrieve_keytab_group,
+        allow_retrieve_keytab_host,
+        allow_retrieve_keytab_hostgroup,
+        mac_address,
+        sshpubkey,
+        userclass,
+        auth_ind,
+        requires_pre_auth,
+        ok_as_delegate,
+        ok_to_auth_as_delegate,
+        force,
+        reverse,
+        ip_address,
+        update_dns,
+        update_password,
+    )
 
-    certificate = convert_input_certificates(ansible_module, certificate,
-                                             state)
+    certificate = convert_input_certificates(ansible_module, certificate, state)
 
     if sshpubkey is not None:
         sshpubkey = [str(normalize_sshpubkey(key)) for key in sshpubkey]
@@ -886,7 +1047,6 @@ def main():
 
     # Connect to IPA API
     with ansible_module.ipa_connect():
-
         # Check version specific settings
 
         check_authind(ansible_module, auth_ind)
@@ -901,7 +1061,8 @@ def main():
                 name = host.get("name")
                 if name in host_set:
                     ansible_module.fail_json(
-                        msg="host '%s' is used more than once" % name)
+                        msg=f"host '{name}' is used more than once"
+                    )
                 host_set.add(name)
                 description = host.get("description")
                 locality = host.get("locality")
@@ -913,22 +1074,18 @@ def main():
                 certificate = host.get("certificate")
                 managedby_host = host.get("managedby_host")
                 principal = host.get("principal")
-                allow_create_keytab_user = host.get(
-                    "allow_create_keytab_user")
-                allow_create_keytab_group = host.get(
-                    "allow_create_keytab_group")
-                allow_create_keytab_host = host.get(
-                    "allow_create_keytab_host")
+                allow_create_keytab_user = host.get("allow_create_keytab_user")
+                allow_create_keytab_group = host.get("allow_create_keytab_group")
+                allow_create_keytab_host = host.get("allow_create_keytab_host")
                 allow_create_keytab_hostgroup = host.get(
-                    "allow_create_keytab_hostgroup")
-                allow_retrieve_keytab_user = host.get(
-                    "allow_retrieve_keytab_user")
-                allow_retrieve_keytab_group = host.get(
-                    "allow_retrieve_keytab_group")
-                allow_retrieve_keytab_host = host.get(
-                    "allow_retrieve_keytab_host")
+                    "allow_create_keytab_hostgroup"
+                )
+                allow_retrieve_keytab_user = host.get("allow_retrieve_keytab_user")
+                allow_retrieve_keytab_group = host.get("allow_retrieve_keytab_group")
+                allow_retrieve_keytab_host = host.get("allow_retrieve_keytab_host")
                 allow_retrieve_keytab_hostgroup = host.get(
-                    "allow_retrieve_keytab_hostgroup")
+                    "allow_retrieve_keytab_hostgroup"
+                )
                 mac_address = host.get("mac_address")
                 sshpubkey = host.get("sshpubkey")
                 userclass = host.get("userclass")
@@ -946,32 +1103,52 @@ def main():
                 # state is not part of hosts structure
 
                 check_parameters(
-                    ansible_module, state, action,
-                    description, locality, location, platform, os, password,
-                    random, certificate, managedby_host, principal,
-                    allow_create_keytab_user, allow_create_keytab_group,
-                    allow_create_keytab_host, allow_create_keytab_hostgroup,
-                    allow_retrieve_keytab_user, allow_retrieve_keytab_group,
+                    ansible_module,
+                    state,
+                    action,
+                    description,
+                    locality,
+                    location,
+                    platform,
+                    os,
+                    password,
+                    random,
+                    certificate,
+                    managedby_host,
+                    principal,
+                    allow_create_keytab_user,
+                    allow_create_keytab_group,
+                    allow_create_keytab_host,
+                    allow_create_keytab_hostgroup,
+                    allow_retrieve_keytab_user,
+                    allow_retrieve_keytab_group,
                     allow_retrieve_keytab_host,
-                    allow_retrieve_keytab_hostgroup, mac_address, sshpubkey,
-                    userclass, auth_ind, requires_pre_auth, ok_as_delegate,
-                    ok_to_auth_as_delegate, force, reverse, ip_address,
-                    update_dns, update_password)
+                    allow_retrieve_keytab_hostgroup,
+                    mac_address,
+                    sshpubkey,
+                    userclass,
+                    auth_ind,
+                    requires_pre_auth,
+                    ok_as_delegate,
+                    ok_to_auth_as_delegate,
+                    force,
+                    reverse,
+                    ip_address,
+                    update_dns,
+                    update_password,
+                )
 
-                certificate = convert_input_certificates(ansible_module,
-                                                         certificate, state)
+                certificate = convert_input_certificates(
+                    ansible_module, certificate, state
+                )
 
                 if sshpubkey is not None:
-                    sshpubkey = [str(normalize_sshpubkey(key)) for
-                                 key in sshpubkey]
+                    sshpubkey = [str(normalize_sshpubkey(key)) for key in sshpubkey]
 
-            elif (
-                isinstance(host, (str, unicode))  # pylint: disable=W0012,E0606
-            ):
+            elif isinstance(host, str):
                 name = host
             else:
-                ansible_module.fail_json(msg="Host '%s' is not valid" %
-                                         repr(host))
+                ansible_module.fail_json(msg=f"Host '{host!r}' is not valid")
 
             # Make sure host exists
             res_find = find_host(ansible_module, name)
@@ -993,18 +1170,32 @@ def main():
                     # -> Ignore failure
                     res_find_dnsrecord = None
                 else:
-                    ansible_module.fail_json(msg="%s: %s" % (host, msg))
+                    ansible_module.fail_json(msg=f"{host}: {msg}")
 
             # Create command
             if state == "present":
                 # Generate args
                 args = gen_args(
-                    description, locality, location, platform, os, password,
-                    random, mac_address, sshpubkey, userclass, auth_ind,
-                    requires_pre_auth, ok_as_delegate, ok_to_auth_as_delegate,
-                    force, reverse, ip_address, update_dns)
-                dnsrecord_args = gen_dnsrecord_args(
-                    ansible_module, ip_address, reverse)
+                    description,
+                    locality,
+                    location,
+                    platform,
+                    os,
+                    password,
+                    random,
+                    mac_address,
+                    sshpubkey,
+                    userclass,
+                    auth_ind,
+                    requires_pre_auth,
+                    ok_as_delegate,
+                    ok_to_auth_as_delegate,
+                    force,
+                    reverse,
+                    ip_address,
+                    update_dns,
+                )
+                dnsrecord_args = gen_dnsrecord_args(ansible_module, ip_address, reverse)
 
                 if action == "host":
                     # Found the host
@@ -1023,11 +1214,10 @@ def main():
                             # Also do not allow to change the password for an
                             # enrolled host.
 
-                            if not res_find["has_password"] and \
-                               res_find["has_keytab"]:
+                            if not res_find["has_password"] and res_find["has_keytab"]:
                                 ansible_module.fail_json(
-                                    msg="%s: Password cannot be set on "
-                                    "enrolled host." % host
+                                    msg=f"{host}: Password cannot be set on "
+                                    "enrolled host."
                                 )
 
                         # Ignore force, ip_address and no_reverse for mod
@@ -1037,16 +1227,20 @@ def main():
 
                         # Ignore auth_ind if it is empty (for resetting)
                         # and not set in for the host
-                        if "krbprincipalauthind" not in res_find and \
-                           "krbprincipalauthind" in args and \
-                           args["krbprincipalauthind"] == ['']:
+                        if (
+                            "krbprincipalauthind" not in res_find
+                            and "krbprincipalauthind" in args
+                            and args["krbprincipalauthind"] == [""]
+                        ):
                             del args["krbprincipalauthind"]
 
                         # Ignore sshpubkey if it is empty (for resetting)
                         # and not set for the host
-                        if "ipasshpubkey" not in res_find and \
-                           "ipasshpubkey" in args and \
-                           args["ipasshpubkey"] == []:
+                        if (
+                            "ipasshpubkey" not in res_find
+                            and "ipasshpubkey" in args
+                            and args["ipasshpubkey"] == []
+                        ):
                             del args["ipasshpubkey"]
 
                         # Ignore updatedns if it is the only arg
@@ -1056,15 +1250,13 @@ def main():
                         # For all settings is args, check if there are
                         # different settings in the find result.
                         # If yes: modify
-                        if not compare_args_ipa(ansible_module, args,
-                                                res_find):
+                        if not compare_args_ipa(ansible_module, args, res_find):
                             commands.append([name, "host_mod", args])
                         elif random and "userpassword" in res_find:
                             # Host exists and random is set, return
                             # userpassword
                             if len(names) == 1:
-                                exit_args["userpassword"] = \
-                                    res_find["userpassword"]
+                                exit_args["userpassword"] = res_find["userpassword"]
                             else:
                                 exit_args.setdefault("hosts", {})[name] = {
                                     "userpassword": res_find["userpassword"]
@@ -1080,66 +1272,73 @@ def main():
                     # allow_create_keytab and allow_retrieve_keytab
                     if res_find is not None:
                         certificate_add, certificate_del = gen_add_del_lists(
-                            certificate, res_find.get("usercertificate"))
-                        managedby_host_add, managedby_host_del = \
-                            gen_add_del_lists(managedby_host,
-                                              res_find.get("managedby_host"))
+                            certificate, res_find.get("usercertificate")
+                        )
+                        managedby_host_add, managedby_host_del = gen_add_del_lists(
+                            managedby_host, res_find.get("managedby_host")
+                        )
                         principal_add, principal_del = gen_add_del_lists(
-                            principal, res_find.get("krbprincipalname"))
+                            principal, res_find.get("krbprincipalname")
+                        )
                         # Principals are not returned as utf8 for IPA using
                         # python2 using host_show, therefore we need to
                         # convert the principals that we should remove.
-                        principal_del = [unicode(x) for x in principal_del]
+                        principal_del = [str(x) for x in principal_del]
 
-                        (allow_create_keytab_user_add,
-                         allow_create_keytab_user_del) = \
+                        (allow_create_keytab_user_add, allow_create_keytab_user_del) = (
                             gen_add_del_lists(
                                 allow_create_keytab_user,
-                                res_find.get(
-                                    "ipaallowedtoperform_write_keys_user"))
-                        (allow_create_keytab_group_add,
-                         allow_create_keytab_group_del) = \
-                            gen_add_del_lists(
-                                allow_create_keytab_group,
-                                res_find.get(
-                                    "ipaallowedtoperform_write_keys_group"))
-                        (allow_create_keytab_host_add,
-                         allow_create_keytab_host_del) = \
+                                res_find.get("ipaallowedtoperform_write_keys_user"),
+                            )
+                        )
+                        (
+                            allow_create_keytab_group_add,
+                            allow_create_keytab_group_del,
+                        ) = gen_add_del_lists(
+                            allow_create_keytab_group,
+                            res_find.get("ipaallowedtoperform_write_keys_group"),
+                        )
+                        (allow_create_keytab_host_add, allow_create_keytab_host_del) = (
                             gen_add_del_lists(
                                 allow_create_keytab_host,
-                                res_find.get(
-                                    "ipaallowedtoperform_write_keys_host"))
-                        (allow_create_keytab_hostgroup_add,
-                         allow_create_keytab_hostgroup_del) = \
-                            gen_add_del_lists(
-                                allow_create_keytab_hostgroup,
-                                res_find.get(
-                                    "ipaallowedtoperform_write_keys_"
-                                    "hostgroup"))
-                        (allow_retrieve_keytab_user_add,
-                         allow_retrieve_keytab_user_del) = \
-                            gen_add_del_lists(
-                                allow_retrieve_keytab_user,
-                                res_find.get(
-                                    "ipaallowedtoperform_read_keys_user"))
-                        (allow_retrieve_keytab_group_add,
-                         allow_retrieve_keytab_group_del) = \
-                            gen_add_del_lists(
-                                allow_retrieve_keytab_group,
-                                res_find.get(
-                                    "ipaallowedtoperform_read_keys_group"))
-                        (allow_retrieve_keytab_host_add,
-                         allow_retrieve_keytab_host_del) = \
-                            gen_add_del_lists(
-                                allow_retrieve_keytab_host,
-                                res_find.get(
-                                    "ipaallowedtoperform_read_keys_host"))
-                        (allow_retrieve_keytab_hostgroup_add,
-                         allow_retrieve_keytab_hostgroup_del) = \
-                            gen_add_del_lists(
-                                allow_retrieve_keytab_hostgroup,
-                                res_find.get(
-                                    "ipaallowedtoperform_read_keys_hostgroup"))
+                                res_find.get("ipaallowedtoperform_write_keys_host"),
+                            )
+                        )
+                        (
+                            allow_create_keytab_hostgroup_add,
+                            allow_create_keytab_hostgroup_del,
+                        ) = gen_add_del_lists(
+                            allow_create_keytab_hostgroup,
+                            res_find.get("ipaallowedtoperform_write_keys_hostgroup"),
+                        )
+                        (
+                            allow_retrieve_keytab_user_add,
+                            allow_retrieve_keytab_user_del,
+                        ) = gen_add_del_lists(
+                            allow_retrieve_keytab_user,
+                            res_find.get("ipaallowedtoperform_read_keys_user"),
+                        )
+                        (
+                            allow_retrieve_keytab_group_add,
+                            allow_retrieve_keytab_group_del,
+                        ) = gen_add_del_lists(
+                            allow_retrieve_keytab_group,
+                            res_find.get("ipaallowedtoperform_read_keys_group"),
+                        )
+                        (
+                            allow_retrieve_keytab_host_add,
+                            allow_retrieve_keytab_host_del,
+                        ) = gen_add_del_lists(
+                            allow_retrieve_keytab_host,
+                            res_find.get("ipaallowedtoperform_read_keys_host"),
+                        )
+                        (
+                            allow_retrieve_keytab_hostgroup_add,
+                            allow_retrieve_keytab_hostgroup_del,
+                        ) = gen_add_del_lists(
+                            allow_retrieve_keytab_hostgroup,
+                            res_find.get("ipaallowedtoperform_read_keys_hostgroup"),
+                        )
 
                         # IP addresses are not really a member of hosts, but
                         # we will simply treat it as this to enable the
@@ -1147,12 +1346,11 @@ def main():
                         # a simple way.
                         _dnsrec = res_find_dnsrecord or {}
                         dnsrecord_a_add, dnsrecord_a_del = gen_add_del_lists(
-                            dnsrecord_args.get("arecord"),
-                            _dnsrec.get("arecord"))
-                        dnsrecord_aaaa_add, dnsrecord_aaaa_del = \
-                            gen_add_del_lists(
-                                dnsrecord_args.get("aaaarecord"),
-                                _dnsrec.get("aaaarecord"))
+                            dnsrecord_args.get("arecord"), _dnsrec.get("arecord")
+                        )
+                        dnsrecord_aaaa_add, dnsrecord_aaaa_del = gen_add_del_lists(
+                            dnsrecord_args.get("aaaarecord"), _dnsrec.get("aaaarecord")
+                        )
                     else:
                         certificate_add = certificate or []
                         certificate_del = []
@@ -1160,121 +1358,131 @@ def main():
                         managedby_host_del = []
                         principal_add = principal or []
                         principal_del = []
-                        allow_create_keytab_user_add = \
-                            allow_create_keytab_user or []
+                        allow_create_keytab_user_add = allow_create_keytab_user or []
                         allow_create_keytab_user_del = []
-                        allow_create_keytab_group_add = \
-                            allow_create_keytab_group or []
+                        allow_create_keytab_group_add = allow_create_keytab_group or []
                         allow_create_keytab_group_del = []
-                        allow_create_keytab_host_add = \
-                            allow_create_keytab_host or []
+                        allow_create_keytab_host_add = allow_create_keytab_host or []
                         allow_create_keytab_host_del = []
-                        allow_create_keytab_hostgroup_add = \
+                        allow_create_keytab_hostgroup_add = (
                             allow_create_keytab_hostgroup or []
+                        )
                         allow_create_keytab_hostgroup_del = []
-                        allow_retrieve_keytab_user_add = \
+                        allow_retrieve_keytab_user_add = (
                             allow_retrieve_keytab_user or []
+                        )
                         allow_retrieve_keytab_user_del = []
-                        allow_retrieve_keytab_group_add = \
+                        allow_retrieve_keytab_group_add = (
                             allow_retrieve_keytab_group or []
+                        )
                         allow_retrieve_keytab_group_del = []
-                        allow_retrieve_keytab_host_add = \
+                        allow_retrieve_keytab_host_add = (
                             allow_retrieve_keytab_host or []
+                        )
                         allow_retrieve_keytab_host_del = []
-                        allow_retrieve_keytab_hostgroup_add = \
+                        allow_retrieve_keytab_hostgroup_add = (
                             allow_retrieve_keytab_hostgroup or []
+                        )
                         allow_retrieve_keytab_hostgroup_del = []
                         _dnsrec = res_find_dnsrecord or {}
                         dnsrecord_a_add = gen_add_list(
-                            dnsrecord_args.get("arecord"),
-                            _dnsrec.get("arecord"))
+                            dnsrecord_args.get("arecord"), _dnsrec.get("arecord")
+                        )
                         dnsrecord_a_del = []
                         dnsrecord_aaaa_add = gen_add_list(
-                            dnsrecord_args.get("aaaarecord"),
-                            _dnsrec.get("aaaarecord"))
+                            dnsrecord_args.get("aaaarecord"), _dnsrec.get("aaaarecord")
+                        )
                         dnsrecord_aaaa_del = []
 
                 else:
                     # action member
                     if res_find is None:
-                        ansible_module.fail_json(
-                            msg="No host '%s'" % name)
+                        ansible_module.fail_json(msg=f"No host '{name}'")
 
                     certificate_add = gen_add_list(
-                        certificate, res_find.get("usercertificate"))
+                        certificate, res_find.get("usercertificate")
+                    )
                     certificate_del = []
                     managedby_host_add = gen_add_list(
-                        managedby_host, res_find.get("managedby_host"))
+                        managedby_host, res_find.get("managedby_host")
+                    )
                     managedby_host_del = []
                     principal_add = gen_add_list(
-                        principal, res_find.get("krbprincipalname"))
+                        principal, res_find.get("krbprincipalname")
+                    )
                     principal_del = []
                     allow_create_keytab_user_add = gen_add_list(
                         allow_create_keytab_user,
-                        res_find.get(
-                            "ipaallowedtoperform_write_keys_user"))
+                        res_find.get("ipaallowedtoperform_write_keys_user"),
+                    )
                     allow_create_keytab_user_del = []
                     allow_create_keytab_group_add = gen_add_list(
                         allow_create_keytab_group,
-                        res_find.get(
-                            "ipaallowedtoperform_write_keys_group"))
+                        res_find.get("ipaallowedtoperform_write_keys_group"),
+                    )
                     allow_create_keytab_group_del = []
                     allow_create_keytab_host_add = gen_add_list(
                         allow_create_keytab_host,
-                        res_find.get(
-                            "ipaallowedtoperform_write_keys_host"))
+                        res_find.get("ipaallowedtoperform_write_keys_host"),
+                    )
                     allow_create_keytab_host_del = []
                     allow_create_keytab_hostgroup_add = gen_add_list(
                         allow_create_keytab_hostgroup,
-                        res_find.get(
-                            "ipaallowedtoperform_write_keys_hostgroup"))
+                        res_find.get("ipaallowedtoperform_write_keys_hostgroup"),
+                    )
                     allow_create_keytab_hostgroup_del = []
                     allow_retrieve_keytab_user_add = gen_add_list(
                         allow_retrieve_keytab_user,
-                        res_find.get(
-                            "ipaallowedtoperform_read_keys_user"))
+                        res_find.get("ipaallowedtoperform_read_keys_user"),
+                    )
                     allow_retrieve_keytab_user_del = []
                     allow_retrieve_keytab_group_add = gen_add_list(
                         allow_retrieve_keytab_group,
-                        res_find.get(
-                            "ipaallowedtoperform_read_keys_group"))
+                        res_find.get("ipaallowedtoperform_read_keys_group"),
+                    )
                     allow_retrieve_keytab_group_del = []
                     allow_retrieve_keytab_host_add = gen_add_list(
                         allow_retrieve_keytab_host,
-                        res_find.get(
-                            "ipaallowedtoperform_read_keys_host"))
+                        res_find.get("ipaallowedtoperform_read_keys_host"),
+                    )
                     allow_retrieve_keytab_host_del = []
                     allow_retrieve_keytab_hostgroup_add = gen_add_list(
                         allow_retrieve_keytab_hostgroup,
-                        res_find.get(
-                            "ipaallowedtoperform_read_keys_hostgroup"))
+                        res_find.get("ipaallowedtoperform_read_keys_hostgroup"),
+                    )
                     allow_retrieve_keytab_hostgroup_del = []
                     _dnsrec = res_find_dnsrecord or {}
                     dnsrecord_a_add = gen_add_list(
-                        dnsrecord_args.get("arecord"),
-                        _dnsrec.get("arecord"))
+                        dnsrecord_args.get("arecord"), _dnsrec.get("arecord")
+                    )
                     dnsrecord_a_del = []
                     dnsrecord_aaaa_add = gen_add_list(
-                        dnsrecord_args.get("aaaarecord"),
-                        _dnsrec.get("aaaarecord"))
+                        dnsrecord_args.get("aaaarecord"), _dnsrec.get("aaaarecord")
+                    )
                     dnsrecord_aaaa_del = []
 
                 # Remove canonical principal from principal_del
                 canonical_principal = "host/" + name + "@" + server_realm
                 # canonical_principal is also in find_res["krbcanonicalname"]
-                if canonical_principal in principal_del and \
-                   action == "host" and (principal is not None or
-                                         canonical_principal not in principal):
+                if (
+                    canonical_principal in principal_del
+                    and action == "host"
+                    and (principal is not None or canonical_principal not in principal)
+                ):
                     principal_del.remove(canonical_principal)
 
                 # Remove canonical managedby managedby_host_del for
                 # action host if managedby_host is set and the canonical
                 # managedby host is not in the managedby_host list.
                 canonical_managedby_host = name
-                if canonical_managedby_host in managedby_host_del and \
-                   action == "host" and (managedby_host is None or
-                                         canonical_managedby_host not in
-                                         managedby_host):
+                if (
+                    canonical_managedby_host in managedby_host_del
+                    and action == "host"
+                    and (
+                        managedby_host is None
+                        or canonical_managedby_host not in managedby_host
+                    )
+                ):
                     managedby_host_del.remove(canonical_managedby_host)
 
                 # Certificates need to be added and removed one by one,
@@ -1284,18 +1492,26 @@ def main():
 
                 # Add certificates
                 for _certificate in certificate_add:
-                    commands.append([name, "host_add_cert",
-                                     {
-                                         "usercertificate":
-                                         _certificate,
-                                     }])
+                    commands.append(
+                        [
+                            name,
+                            "host_add_cert",
+                            {
+                                "usercertificate": _certificate,
+                            },
+                        ]
+                    )
                 # Remove certificates
                 for _certificate in certificate_del:
-                    commands.append([name, "host_remove_cert",
-                                     {
-                                         "usercertificate":
-                                         _certificate,
-                                     }])
+                    commands.append(
+                        [
+                            name,
+                            "host_remove_cert",
+                            {
+                                "usercertificate": _certificate,
+                            },
+                        ]
+                    )
 
                 # Managedby_Hosts need to be added and removed one by one,
                 # because if entry already exists, the processing of
@@ -1304,18 +1520,26 @@ def main():
 
                 # Add managedby_hosts
                 for _managedby_host in managedby_host_add:
-                    commands.append([name, "host_add_managedby",
-                                     {
-                                         "host":
-                                         _managedby_host,
-                                     }])
+                    commands.append(
+                        [
+                            name,
+                            "host_add_managedby",
+                            {
+                                "host": _managedby_host,
+                            },
+                        ]
+                    )
                 # Remove managedby_hosts
                 for _managedby_host in managedby_host_del:
-                    commands.append([name, "host_remove_managedby",
-                                     {
-                                         "host":
-                                         _managedby_host,
-                                     }])
+                    commands.append(
+                        [
+                            name,
+                            "host_remove_managedby",
+                            {
+                                "host": _managedby_host,
+                            },
+                        ]
+                    )
 
                 # Principals need to be added and removed one by one,
                 # because if entry already exists, the processing of
@@ -1324,78 +1548,110 @@ def main():
 
                 # Add principals
                 for _principal in principal_add:
-                    commands.append([name, "host_add_principal",
-                                     {
-                                         "krbprincipalname":
-                                         _principal,
-                                     }])
+                    commands.append(
+                        [
+                            name,
+                            "host_add_principal",
+                            {
+                                "krbprincipalname": _principal,
+                            },
+                        ]
+                    )
                 # Remove principals
                 for _principal in principal_del:
-                    commands.append([name, "host_remove_principal",
-                                     {
-                                         "krbprincipalname":
-                                         _principal,
-                                     }])
+                    commands.append(
+                        [
+                            name,
+                            "host_remove_principal",
+                            {
+                                "krbprincipalname": _principal,
+                            },
+                        ]
+                    )
 
                 # Allow create keytab
-                if len(allow_create_keytab_user_add) > 0 or \
-                   len(allow_create_keytab_group_add) > 0 or \
-                   len(allow_create_keytab_host_add) > 0 or \
-                   len(allow_create_keytab_hostgroup_add) > 0:
+                if (
+                    len(allow_create_keytab_user_add) > 0
+                    or len(allow_create_keytab_group_add) > 0
+                    or len(allow_create_keytab_host_add) > 0
+                    or len(allow_create_keytab_hostgroup_add) > 0
+                ):
                     commands.append(
-                        [name, "host_allow_create_keytab",
-                         {
-                             "user": allow_create_keytab_user_add,
-                             "group": allow_create_keytab_group_add,
-                             "host": allow_create_keytab_host_add,
-                             "hostgroup": allow_create_keytab_hostgroup_add,
-                         }])
+                        [
+                            name,
+                            "host_allow_create_keytab",
+                            {
+                                "user": allow_create_keytab_user_add,
+                                "group": allow_create_keytab_group_add,
+                                "host": allow_create_keytab_host_add,
+                                "hostgroup": allow_create_keytab_hostgroup_add,
+                            },
+                        ]
+                    )
 
                 # Disallow create keytab
-                if len(allow_create_keytab_user_del) > 0 or \
-                   len(allow_create_keytab_group_del) > 0 or \
-                   len(allow_create_keytab_host_del) > 0 or \
-                   len(allow_create_keytab_hostgroup_del) > 0:
+                if (
+                    len(allow_create_keytab_user_del) > 0
+                    or len(allow_create_keytab_group_del) > 0
+                    or len(allow_create_keytab_host_del) > 0
+                    or len(allow_create_keytab_hostgroup_del) > 0
+                ):
                     commands.append(
-                        [name, "host_disallow_create_keytab",
-                         {
-                             "user": allow_create_keytab_user_del,
-                             "group": allow_create_keytab_group_del,
-                             "host": allow_create_keytab_host_del,
-                             "hostgroup": allow_create_keytab_hostgroup_del,
-                         }])
+                        [
+                            name,
+                            "host_disallow_create_keytab",
+                            {
+                                "user": allow_create_keytab_user_del,
+                                "group": allow_create_keytab_group_del,
+                                "host": allow_create_keytab_host_del,
+                                "hostgroup": allow_create_keytab_hostgroup_del,
+                            },
+                        ]
+                    )
 
                 # Allow retrieve keytab
-                if len(allow_retrieve_keytab_user_add) > 0 or \
-                   len(allow_retrieve_keytab_group_add) > 0 or \
-                   len(allow_retrieve_keytab_host_add) > 0 or \
-                   len(allow_retrieve_keytab_hostgroup_add) > 0:
+                if (
+                    len(allow_retrieve_keytab_user_add) > 0
+                    or len(allow_retrieve_keytab_group_add) > 0
+                    or len(allow_retrieve_keytab_host_add) > 0
+                    or len(allow_retrieve_keytab_hostgroup_add) > 0
+                ):
                     commands.append(
-                        [name, "host_allow_retrieve_keytab",
-                         {
-                             "user": allow_retrieve_keytab_user_add,
-                             "group": allow_retrieve_keytab_group_add,
-                             "host": allow_retrieve_keytab_host_add,
-                             "hostgroup": allow_retrieve_keytab_hostgroup_add,
-                         }])
+                        [
+                            name,
+                            "host_allow_retrieve_keytab",
+                            {
+                                "user": allow_retrieve_keytab_user_add,
+                                "group": allow_retrieve_keytab_group_add,
+                                "host": allow_retrieve_keytab_host_add,
+                                "hostgroup": allow_retrieve_keytab_hostgroup_add,
+                            },
+                        ]
+                    )
 
                 # Disallow retrieve keytab
-                if len(allow_retrieve_keytab_user_del) > 0 or \
-                   len(allow_retrieve_keytab_group_del) > 0 or \
-                   len(allow_retrieve_keytab_host_del) > 0 or \
-                   len(allow_retrieve_keytab_hostgroup_del) > 0:
+                if (
+                    len(allow_retrieve_keytab_user_del) > 0
+                    or len(allow_retrieve_keytab_group_del) > 0
+                    or len(allow_retrieve_keytab_host_del) > 0
+                    or len(allow_retrieve_keytab_hostgroup_del) > 0
+                ):
                     commands.append(
-                        [name, "host_disallow_retrieve_keytab",
-                         {
-                             "user": allow_retrieve_keytab_user_del,
-                             "group": allow_retrieve_keytab_group_del,
-                             "host": allow_retrieve_keytab_host_del,
-                             "hostgroup": allow_retrieve_keytab_hostgroup_del,
-                         }])
+                        [
+                            name,
+                            "host_disallow_retrieve_keytab",
+                            {
+                                "user": allow_retrieve_keytab_user_del,
+                                "group": allow_retrieve_keytab_group_del,
+                                "host": allow_retrieve_keytab_host_del,
+                                "hostgroup": allow_retrieve_keytab_hostgroup_del,
+                            },
+                        ]
+                    )
 
                 if len(dnsrecord_a_add) > 0 or len(dnsrecord_aaaa_add) > 0:
-                    domain_name = name[name.find(".") + 1:]
-                    host_name = name[:name.find(".")]
+                    domain_name = name[name.find(".") + 1 :]
+                    host_name = name[: name.find(".")]
 
                     _args = {"idnsname": host_name}
                     if len(dnsrecord_a_add) > 0:
@@ -1407,12 +1663,11 @@ def main():
                         if reverse is not None:
                             _args["aaaa_extra_create_reverse"] = reverse
 
-                    commands.append([domain_name,
-                                     "dnsrecord_add", _args])
+                    commands.append([domain_name, "dnsrecord_add", _args])
 
                 if len(dnsrecord_a_del) > 0 or len(dnsrecord_aaaa_del) > 0:
-                    domain_name = name[name.find(".") + 1:]
-                    host_name = name[:name.find(".")]
+                    domain_name = name[name.find(".") + 1 :]
+                    host_name = name[: name.find(".")]
 
                     # There seems to be an issue with dnsrecord_del (not
                     # for dnsrecord_add) if aaaarecord is an empty list.
@@ -1423,19 +1678,16 @@ def main():
                     if len(dnsrecord_aaaa_del) > 0:
                         _args["aaaarecord"] = dnsrecord_aaaa_del
 
-                    commands.append([domain_name,
-                                     "dnsrecord_del", _args])
+                    commands.append([domain_name, "dnsrecord_del", _args])
 
             elif state == "absent":
                 if action == "host":
-
                     if res_find is not None:
                         args = {}
                         if update_dns is not None:
                             args["updatedns"] = update_dns
                         commands.append([name, "host_del", args])
                 else:
-
                     # Certificates need to be added and removed one by one,
                     # because if entry already exists, the processing of
                     # the remaining enries is stopped. The same applies to
@@ -1443,14 +1695,19 @@ def main():
 
                     # Remove certificates
                     certificate_del = gen_intersection_list(
-                        certificate, res_find.get("usercertificate"))
+                        certificate, res_find.get("usercertificate")
+                    )
                     if certificate_del is not None:
                         for _certificate in certificate_del:
-                            commands.append([name, "host_remove_cert",
-                                             {
-                                                 "usercertificate":
-                                                 _certificate,
-                                             }])
+                            commands.append(
+                                [
+                                    name,
+                                    "host_remove_cert",
+                                    {
+                                        "usercertificate": _certificate,
+                                    },
+                                ]
+                            )
 
                     # Managedby_Hosts need to be added and removed one by one,
                     # because if entry already exists, the processing of
@@ -1459,14 +1716,19 @@ def main():
 
                     # Remove managedby_hosts
                     managedby_host_del = gen_intersection_list(
-                        managedby_host, res_find.get("managedby_host"))
+                        managedby_host, res_find.get("managedby_host")
+                    )
                     if managedby_host_del is not None:
                         for _managedby_host in managedby_host_del:
-                            commands.append([name, "host_remove_managedby",
-                                             {
-                                                 "host":
-                                                 _managedby_host,
-                                             }])
+                            commands.append(
+                                [
+                                    name,
+                                    "host_remove_managedby",
+                                    {
+                                        "host": _managedby_host,
+                                    },
+                                ]
+                            )
 
                     # Principals need to be added and removed one by one,
                     # because if entry already exists, the processing of
@@ -1475,113 +1737,142 @@ def main():
 
                     # Remove principals
                     principal_del = gen_intersection_list(
-                        principal, res_find.get("krbprincipalname"))
+                        principal, res_find.get("krbprincipalname")
+                    )
                     if principal_del is not None:
                         for _principal in principal_del:
-                            commands.append([name, "host_remove_principal",
-                                             {
-                                                 "krbprincipalname":
-                                                 _principal,
-                                             }])
+                            commands.append(
+                                [
+                                    name,
+                                    "host_remove_principal",
+                                    {
+                                        "krbprincipalname": _principal,
+                                    },
+                                ]
+                            )
 
                     # Disallow create keytab
                     allow_create_keytab_user_del = gen_intersection_list(
                         allow_create_keytab_user,
-                        res_find.get("ipaallowedtoperform_write_keys_user"))
+                        res_find.get("ipaallowedtoperform_write_keys_user"),
+                    )
                     allow_create_keytab_group_del = gen_intersection_list(
                         allow_create_keytab_group,
-                        res_find.get("ipaallowedtoperform_write_keys_group"))
+                        res_find.get("ipaallowedtoperform_write_keys_group"),
+                    )
                     allow_create_keytab_host_del = gen_intersection_list(
                         allow_create_keytab_host,
-                        res_find.get("ipaallowedtoperform_write_keys_host"))
+                        res_find.get("ipaallowedtoperform_write_keys_host"),
+                    )
                     allow_create_keytab_hostgroup_del = gen_intersection_list(
                         allow_create_keytab_hostgroup,
-                        res_find.get(
-                            "ipaallowedtoperform_write_keys_hostgroup"))
-                    if len(allow_create_keytab_user_del) > 0 or \
-                       len(allow_create_keytab_group_del) > 0 or \
-                       len(allow_create_keytab_host_del) > 0 or \
-                       len(allow_create_keytab_hostgroup_del) > 0:
+                        res_find.get("ipaallowedtoperform_write_keys_hostgroup"),
+                    )
+                    if (
+                        len(allow_create_keytab_user_del) > 0
+                        or len(allow_create_keytab_group_del) > 0
+                        or len(allow_create_keytab_host_del) > 0
+                        or len(allow_create_keytab_hostgroup_del) > 0
+                    ):
                         commands.append(
-                            [name, "host_disallow_create_keytab",
-                             {
-                                 "user": allow_create_keytab_user_del,
-                                 "group": allow_create_keytab_group_del,
-                                 "host": allow_create_keytab_host_del,
-                                 "hostgroup":
-                                 allow_create_keytab_hostgroup_del,
-                             }])
+                            [
+                                name,
+                                "host_disallow_create_keytab",
+                                {
+                                    "user": allow_create_keytab_user_del,
+                                    "group": allow_create_keytab_group_del,
+                                    "host": allow_create_keytab_host_del,
+                                    "hostgroup": allow_create_keytab_hostgroup_del,
+                                },
+                            ]
+                        )
 
                     # Disallow retrieve keytab
                     allow_retrieve_keytab_user_del = gen_intersection_list(
                         allow_retrieve_keytab_user,
-                        res_find.get("ipaallowedtoperform_read_keys_user"))
+                        res_find.get("ipaallowedtoperform_read_keys_user"),
+                    )
                     allow_retrieve_keytab_group_del = gen_intersection_list(
                         allow_retrieve_keytab_group,
-                        res_find.get("ipaallowedtoperform_read_keys_group"))
+                        res_find.get("ipaallowedtoperform_read_keys_group"),
+                    )
                     allow_retrieve_keytab_host_del = gen_intersection_list(
                         allow_retrieve_keytab_host,
-                        res_find.get("ipaallowedtoperform_read_keys_host"))
-                    allow_retrieve_keytab_hostgroup_del = \
-                        gen_intersection_list(
-                            allow_retrieve_keytab_hostgroup,
-                            res_find.get(
-                                "ipaallowedtoperform_read_keys_hostgroup"))
-                    if len(allow_retrieve_keytab_user_del) > 0 or \
-                       len(allow_retrieve_keytab_group_del) > 0 or \
-                       len(allow_retrieve_keytab_host_del) > 0 or \
-                       len(allow_retrieve_keytab_hostgroup_del) > 0:
+                        res_find.get("ipaallowedtoperform_read_keys_host"),
+                    )
+                    allow_retrieve_keytab_hostgroup_del = gen_intersection_list(
+                        allow_retrieve_keytab_hostgroup,
+                        res_find.get("ipaallowedtoperform_read_keys_hostgroup"),
+                    )
+                    if (
+                        len(allow_retrieve_keytab_user_del) > 0
+                        or len(allow_retrieve_keytab_group_del) > 0
+                        or len(allow_retrieve_keytab_host_del) > 0
+                        or len(allow_retrieve_keytab_hostgroup_del) > 0
+                    ):
                         commands.append(
-                            [name, "host_disallow_retrieve_keytab",
-                             {
-                                 "user": allow_retrieve_keytab_user_del,
-                                 "group": allow_retrieve_keytab_group_del,
-                                 "host": allow_retrieve_keytab_host_del,
-                                 "hostgroup":
-                                 allow_retrieve_keytab_hostgroup_del,
-                             }])
+                            [
+                                name,
+                                "host_disallow_retrieve_keytab",
+                                {
+                                    "user": allow_retrieve_keytab_user_del,
+                                    "group": allow_retrieve_keytab_group_del,
+                                    "host": allow_retrieve_keytab_host_del,
+                                    "hostgroup": allow_retrieve_keytab_hostgroup_del,
+                                },
+                            ]
+                        )
 
                     if res_find_dnsrecord is not None:
                         dnsrecord_args = gen_dnsrecord_args(
-                            ansible_module, ip_address, reverse)
+                            ansible_module, ip_address, reverse
+                        )
 
                         # Only keep a and aaaa recrords that are part
                         # of res_find_dnsrecord.
                         for _type in ["arecord", "aaaarecord"]:
                             if _type in dnsrecord_args:
                                 recs = gen_intersection_list(
-                                    dnsrecord_args[_type],
-                                    res_find_dnsrecord.get(_type))
+                                    dnsrecord_args[_type], res_find_dnsrecord.get(_type)
+                                )
                                 if len(recs) > 0:
                                     dnsrecord_args[_type] = recs
                                 else:
                                     del dnsrecord_args[_type]
 
-                        if "arecord" in dnsrecord_args or \
-                           "aaaarecord" in dnsrecord_args:
-                            domain_name = name[name.find(".") + 1:]
-                            host_name = name[:name.find(".")]
+                        if (
+                            "arecord" in dnsrecord_args
+                            or "aaaarecord" in dnsrecord_args
+                        ):
+                            domain_name = name[name.find(".") + 1 :]
+                            host_name = name[: name.find(".")]
                             dnsrecord_args["idnsname"] = host_name
 
-                            commands.append([domain_name, "dnsrecord_del",
-                                             dnsrecord_args])
+                            commands.append(
+                                [domain_name, "dnsrecord_del", dnsrecord_args]
+                            )
 
             elif state == "disabled":
                 if res_find is not None:
                     commands.append([name, "host_disable", {}])
                 else:
-                    raise ValueError("No host '%s'" % name)
+                    raise ValueError(f"No host '{name}'")
 
             else:
-                ansible_module.fail_json(msg="Unkown state '%s'" % state)
+                ansible_module.fail_json(msg=f"Unkown state '{state}'")
 
         del host_set
 
         # Execute commands
 
         changed = ansible_module.execute_ipa_commands(
-            commands, result_handler, batch=True, keeponly=["randompassword"],
-            exit_args=exit_args, single_host=hosts is None)
+            commands,
+            result_handler,
+            batch=True,
+            keeponly=["randompassword"],
+            exit_args=exit_args,
+            single_host=hosts is None,
+        )
 
     # Done
 

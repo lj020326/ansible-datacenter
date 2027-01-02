@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-
 # Authors:
 #   Thomas Woerner <twoerner@redhat.com>
 #
@@ -21,17 +19,14 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-from __future__ import (absolute_import, division, print_function)
-
-__metaclass__ = type
 
 ANSIBLE_METADATA = {
-    'metadata_version': '1.0',
-    'supported_by': 'community',
-    'status': ['preview'],
+    "metadata_version": "1.0",
+    "supported_by": "community",
+    "status": ["preview"],
 }
 
-DOCUMENTATION = '''
+DOCUMENTATION = """
 ---
 module: ipaclient_setup_nis
 short_description: Setup NIS for IPA client
@@ -48,30 +43,35 @@ options:
     required: no
 author:
     - Thomas Woerner (@t-woerner)
-'''
+"""
 
-EXAMPLES = '''
+EXAMPLES = """
 - name: Setup NIS for IPA client
   ipaclient_setup_nis:
     domain: example.com
-'''
+"""
 
-RETURN = '''
-'''
+RETURN = """
+"""
 
-from ansible.module_utils.basic import AnsibleModule
 from ansible.module_utils.ansible_ipa_client import (
-    setup_logging, check_imports, options, sysrestore, paths,
-    configure_nisdomain, getargspec
+    check_imports,
+    configure_nisdomain,
+    getargspec,
+    options,
+    paths,
+    setup_logging,
+    sysrestore,
 )
+from ansible.module_utils.basic import AnsibleModule
 
 
 def main():
     module = AnsibleModule(
-        argument_spec=dict(
-            domain=dict(required=True, type='str'),
-            nisdomain=dict(required=False, type='str'),
-        ),
+        argument_spec={
+            "domain": {"required": True, "type": "str"},
+            "nisdomain": {"required": False, "type": "str"},
+        },
         supports_check_mode=False,
     )
 
@@ -79,8 +79,8 @@ def main():
     check_imports(module)
     setup_logging()
 
-    domain = module.params.get('domain')
-    options.nisdomain = module.params.get('nisdomain')
+    domain = module.params.get("domain")
+    options.nisdomain = module.params.get("nisdomain")
 
     statestore = sysrestore.StateFile(paths.IPA_CLIENT_SYSRESTORE)
 
@@ -91,11 +91,10 @@ def main():
         # NUM_VERSION < 40500:
         configure_nisdomain(options=options, domain=domain)
     else:
-        configure_nisdomain(options=options, domain=domain,
-                            statestore=statestore)
+        configure_nisdomain(options=options, domain=domain, statestore=statestore)
 
     module.exit_json(changed=True)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()
